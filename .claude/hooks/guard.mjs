@@ -38,13 +38,15 @@ if (tool === 'Bash') {
     [/\bgit\s+(reset\s+--hard|push\s+(-f|--force)|clean\s+-[a-z]*f)/, 'History-destroying git commands are blocked.'],
     [/\bcurl\b[^|]*\|\s*(sh|bash|php|node)|\biwr\b.*\|\s*iex/i, 'Piping downloads into a shell is blocked.'],
     [/\bgh\s+(secret|variable|auth\s+token|repo\s+delete)\b/, 'GitHub secrets, tokens and repo deletion are off limits.'],
+    [/\bgh\s+(repo\s+(edit|archive|rename)|gist)\b/, 'Changing repo visibility/settings or creating gists is off limits.'],
+    [/\bgit\s+add\s+(.*\s)?(-f|--force)\b/, 'Force-adding ignored files is blocked (they may hold secrets or dumps).'],
   ];
   for (const [re, reason] of deny) if (re.test(cmd)) decide('deny', reason);
   if (/\b(composer\s+(require|update)|npm\s+(install|i)\s+\S|npx\s+\S+@)/.test(cmd)) {
     decide('ask', 'New or updated dependency: confirm the package is real, maintained and needed (slopsquatting check).');
   }
   if (/\bgit\s+push\b/.test(cmd)) {
-    if (/(\s|:)(master|main)(\s|$)/.test(cmd)) decide('deny', 'Claude never pushes to master/main. Push a task/ branch and open a PR; the human merges.');
+    if (/(\s|:|refs\/heads\/)(master|main)(\s|$)/.test(cmd)) decide('deny', 'Claude never pushes to master/main. Push a task/ branch and open a PR; the human merges.');
     if (/^\s*git\s+push\s+(-u\s+)?origin\s+task\/[\w.-]+\s*$/.test(cmd)) process.exit(0);
     decide('ask', 'Push that is not "git push origin task/<name>". Confirm where it goes.');
   }
