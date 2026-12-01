@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Http\Controllers\Settings;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
+use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
+use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
+use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
+use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
+
+class TwoFactorController extends Controller
+{
+    public function show(Request $request): InertiaResponse
+    {
+        return Inertia::render('settings/two-factor', [
+            'enabled' => $request->user()->hasEnabledTwoFactorAuthentication(),
+            'confirmed' => ! is_null($request->user()->two_factor_confirmed_at),
+            'hasSecret' => ! is_null($request->user()->two_factor_secret),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        app(EnableTwoFactorAuthentication::class)($request->user());
+
+        return back();
+    }
+
+    public function confirm(Request $request): RedirectResponse
+    {
+        $request->validate(['code' => ['required', 'string']]);
+
+        try {
+            app(ConfirmTwoFactorAuthentication::class)($request->user(), $request->string('code'));
+        } catch (ValidationException $e) {
+            throw ValidationException::withMessages([
+                'code' => $e->errors()['code'] ?? [__('The provided two factor authentication code was invalid.')],
+            ]);
+        }
+
+        return back();
+    }
+
+    public function qrCode(Request $request): Response
+    {
+        return response($request->user()->twoFactorQrCodeSvg(), 200, [
+            'Content-Type' => 'image/svg+xml',
+            'Cache-Control' => 'no-store',
+        ]);
+    }
+
+    public function recoveryCodes(Request $request): JsonResponse
+    {
+        return response()->json($request->user()->recoveryCodes())
+            ->header('Cache-Control', 'no-store');
+    }
+
+    public function regenerateRecoveryCodes(Request $request): RedirectResponse
+    {
+        app(GenerateNewRecoveryCodes::class)($request->user());
+
+        return back();
+    }
+
+    public function destroy(Request $request): RedirectResponse
+    {
+        app(DisableTwoFactorAuthentication::class)($request->user());
+
+        return back();
+    }
+}
