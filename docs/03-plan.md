@@ -13,11 +13,14 @@ Go-live date: to agree after Phase 2, when real speed is known. Recommended: sta
 
 ## Phase 0 – Foundation (1 week)
 - [ ] 0.1 Create the app: Laravel 12 React starter kit (Inertia, React, TS, shadcn/ui, Tailwind). Commit.
-- [ ] 0.2 Copy this kit (CLAUDE.md, docs/, .claude/) into the repo. Commit.
-- [ ] 0.3 Configure MariaDB connection in `.env` (local DB `amis_v2`, own DB user). Run migrations.
+- [x] 0.2 Copy this kit (CLAUDE.md, docs/, .claude/) into the repo. Commit.
+- [x] 0.3 Configure MariaDB connection in `.env` (local DB `amis_v2`, own DB user). Run migrations.
 - [x] 0.4 Install dev tools: Pest, Larastan (level 6+), Laravel Pint, Laravel Boost (`boost:install`), Laravel Debugbar (dev only).
 - [x] 0.5 GitHub repo (private) + Actions workflow: Pint check, Larastan, Pest, `composer audit`, ESLint, `tsc`, `npm run build`.
 - [x] 0.6 Set `Model::shouldBeStrict()` in local/testing; queue/cache/session drivers = database.
+- [x] 0.7a Security baseline (headers, rate limits, remove registration) — merged.
+- [ ] 0.7b Security baseline (app:create-admin, clean seeder, password strength).
+- [ ] 0.7c Security baseline (2FA with laravel/fortify).
 - [ ] 0.7 Security baseline: security-headers middleware, rate limits on auth routes, 2FA enabled, no default users (artisan `app:create-admin`).
 - [ ] 0.8 App shell: layout, sidebar by role, school branding tokens, light/dark mode.
 Exit: CI green on an empty app; login with 2FA works; `php artisan test` passes.
@@ -78,3 +81,5 @@ Audit log viewer, recycle bin (restore/purge), year rollover wizard, stream tran
 ## Phase 14 – Hardening and go-live (2–3 weeks)
 Security review (OWASP checklist), performance pass, accessibility pass, backups and restore test,
 staging UAT with teachers, parallel run, final import, domain switch, monitoring.
+TODO (from 0.7a): extend Content-Security-Policy with a strict `script-src` directive (requires
+inventory of all inline scripts and CDN origins; deferred until the UI is stable).

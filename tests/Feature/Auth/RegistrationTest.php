@@ -2,21 +2,32 @@
 
 namespace Tests\Feature\Auth;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class RegistrationTest extends TestCase
 {
-    use RefreshDatabase;
-
-    public function test_registration_screen_can_be_rendered()
+    public function test_home_page_renders(): void
     {
-        $response = $this->get('/register');
+        $response = $this->get('/');
 
         $response->assertStatus(200);
     }
 
-    public function test_new_users_can_register()
+    public function test_login_page_renders(): void
+    {
+        $response = $this->get('/login');
+
+        $response->assertStatus(200);
+    }
+
+    public function test_register_get_returns_404(): void
+    {
+        $response = $this->get('/register');
+
+        $response->assertStatus(404);
+    }
+
+    public function test_register_post_returns_404(): void
     {
         $response = $this->post('/register', [
             'name' => 'Test User',
@@ -25,7 +36,6 @@ class RegistrationTest extends TestCase
             'password_confirmation' => 'password',
         ]);
 
-        $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertStatus(404);
     }
 }
