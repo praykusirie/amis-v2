@@ -10,12 +10,13 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Fortify\Fortify;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        Fortify::ignoreRoutes();
     }
 
     public function boot(): void
@@ -38,5 +39,9 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(3)->by(Str::lower($r->input('email', '')).'|'.$r->ip()),
             Limit::perMinute(20)->by($r->ip()),
         ]);
+
+        RateLimiter::for('two-factor', fn (Request $r) => Limit::perMinute(5)->by(
+            $r->session()->get('login.id', '').'|'.$r->ip()
+        ));
     }
 }
