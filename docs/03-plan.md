@@ -17,7 +17,7 @@ Go-live date: to agree after Phase 2, when real speed is known. Recommended: sta
 - [ ] 0.3 Configure MariaDB connection in `.env` (local DB `amis_v2`, own DB user). Run migrations.
 - [x] 0.4 Install dev tools: Pest, Larastan (level 6+), Laravel Pint, Laravel Boost (`boost:install`), Laravel Debugbar (dev only).
 - [x] 0.5 GitHub repo (private) + Actions workflow: Pint check, Larastan, Pest, `composer audit`, ESLint, `tsc`, `npm run build`.
-- [ ] 0.6 Set `Model::shouldBeStrict()` in local/testing; queue/cache/session drivers = database.
+- [x] 0.6 Set `Model::shouldBeStrict()` in local/testing; queue/cache/session drivers = database.
 - [ ] 0.7 Security baseline: security-headers middleware, rate limits on auth routes, 2FA enabled, no default users (artisan `app:create-admin`).
 - [ ] 0.8 App shell: layout, sidebar by role, school branding tokens, light/dark mode.
 Exit: CI green on an empty app; login with 2FA works; `php artisan test` passes.
