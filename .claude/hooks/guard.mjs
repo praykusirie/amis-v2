@@ -1,0 +1,44 @@
+// PreToolUse guard: blocks secrets access and dangerous commands, asks before risky ones.
+// Reads the hook JSON from stdin. Prints a JSON decision. Never prints file contents.
+import { readFileSync } from 'node:fs';
+
+let input = {};
+try { input = JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch { process.exit(0); }
+const tool = input.tool_name || '';
+const ti = input.tool_input || {};
+
+function decide(decision, reason) {
+  process.stdout.write(JSON.stringify({
+    hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: decision, permissionDecisionReason: reason },
+  }));
+  process.exit(0);
+}
+
+const path = String(ti.file_path || ti.path || '').replace(/\\/g, '/');
+const secretFile = /(^|\/)\.env(\.(?!example$)[^/]*)?$|(^|\/)(id_rsa|id_ed25519)[^/]*$|\.(pem|key|p12|pfx)$|(^|\/)auth\.json$/i;
+const dumpFile = /\.(sql|sql\.gz|dump)$/i;
+
+if (['Read', 'Edit', 'Write', 'MultiEdit'].includes(tool) && path) {
+  if (secretFile.test(path)) decide('deny', 'Secrets files (.env, keys, auth.json) are off limits. Use .env.example.');
+  if (dumpFile.test(path) && !/docs\/legacy\/v1_schema_structure_only\.sql$/.test(path)) {
+    decide('ask', 'Database dumps can contain student data. Confirm this file has no personal data.');
+  }
+}
+
+if (tool === 'Bash') {
+  const cmd = String(ti.command || '');
+  const deny = [
+    [/\.env(?!\.example)\b/, 'Commands touching .env are blocked. Ask the human to change secrets.'],
+    [/\b(migrate:fresh|migrate:reset|db:wipe)\b/, 'Destructive database commands are blocked.'],
+    [/\bDROP\s+(DATABASE|TABLE)\b|\bTRUNCATE\s+TABLE\b/i, 'Destructive SQL is blocked.'],
+    [/\brm\s+-[a-z]*r[a-z]*f|\brm\s+-[a-z]*f[a-z]*r|Remove-Item\b.*-Recurse/i, 'Recursive deletes are blocked.'],
+    [/\bgit\s+(reset\s+--hard|push\s+(-f|--force)|clean\s+-[a-z]*f)/, 'History-destroying git commands are blocked.'],
+    [/\bcurl\b[^|]*\|\s*(sh|bash|php|node)|\biwr\b.*\|\s*iex/i, 'Piping downloads into a shell is blocked.'],
+  ];
+  for (const [re, reason] of deny) if (re.test(cmd)) decide('deny', reason);
+  if (/\b(composer\s+(require|update)|npm\s+(install|i)\s+\S|npx\s+\S+@)/.test(cmd)) {
+    decide('ask', 'New or updated dependency: confirm the package is real, maintained and needed (slopsquatting check).');
+  }
+  if (/\bgit\s+push\b/.test(cmd)) decide('ask', 'Pushing leaves your machine. Confirm.');
+}
+process.exit(0);

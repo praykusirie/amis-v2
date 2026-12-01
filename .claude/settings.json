@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(php artisan test*)",
+      "Bash(php artisan route:list*)",
+      "Bash(php artisan make:*)",
+      "Bash(vendor/bin/pint*)",
+      "Bash(vendor/bin/phpstan*)",
+      "Bash(vendor/bin/pest*)",
+      "Bash(npm run lint*)",
+      "Bash(npm run types*)",
+      "Bash(npm run build*)",
+      "Bash(npm run format*)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git add *)",
+      "Bash(git commit *)"
+    ],
+    "ask": [
+      "Bash(git push*)",
+      "Bash(composer require*)",
+      "Bash(composer remove*)",
+      "Bash(composer update*)",
+      "Bash(npm install*)",
+      "Bash(npm uninstall*)",
+      "Bash(php artisan migrate*)",
+      "Bash(php artisan db:*)",
+      "Bash(curl *)",
+      "Bash(wget *)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.production)",
+      "Read(./.env.testing)",
+      "Edit(./.env)",
+      "Read(./**/*.sql.gz)",
+      "Read(./storage/backups/**)",
+      "Bash(php artisan migrate:fresh*)",
+      "Bash(php artisan db:wipe*)",
+      "Bash(rm -rf *)",
+      "Bash(git reset --hard*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Edit|Write|MultiEdit",
+        "hooks": [{ "type": "command", "command": "node .claude/hooks/guard.mjs", "timeout": 10 }]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [{ "type": "command", "command": "node .claude/hooks/format.mjs", "timeout": 60 }]
+      }
+    ]
+  }
+}

@@ -1,0 +1,114 @@
+# AMIS v2 – System Design
+
+Status: DRAFT for approval. Live, editable version: https://claude.ai/artifact/9MkHtQzCSgjf3zeJ722grH
+Requirements are in 01-prd.md; this file says HOW.
+
+## 1. Decisions
+| Topic | Decision |
+|---|---|
+| Backend | Laravel 12, PHP 8.4 on server (8.3+ local) |
+| Frontend | Inertia + React + TypeScript + shadcn/ui + Tailwind, built locally/CI (no Node on server) |
+| Auth | Starter-kit auth / Fortify sessions: login, reset, email verification, 2FA; spatie/laravel-permission for roles |
+| Hosting | Existing cPanel host (PHP 8.4.28, MariaDB 10.11.20) |
+| Database | MariaDB 10.11 everywhere (local too) |
+
+## 2. Architecture
+Modular monolith. Modules under `app/Modules/`:
+Core (sections, classes, years, terms, students, staff) · Identity (users, roles, guardians) ·
+Assessment (schemes, marks, ratings, comments) · Reporting (report cards, dispatch) · Attendance ·
+Admissions & SIS · Planning (schemes of work, lesson plans, homework) · Examinations (windows,
+submissions, printing) · Finance (fees, invoices, payments) · Messaging (email, SMS, WhatsApp) ·
+Admin (settings, branding, audit, recycle bin, rollover).
+
+Each module owns its models, policies, controllers, Form Requests, Actions, Jobs, Inertia pages
+(`resources/js/pages/<module>/`) and tests. Modules talk through Action classes and events
+(e.g. `ReportCardPublished` → Messaging sends notices).
+
+**cPanel constraints**
+- Queue: `database` driver. cPanel cron every minute: `php artisan schedule:run`; scheduler runs
+  `queue:work --stop-when-empty --max-time=50`.
+- Cache and sessions: `database` driver.
+- Files: `storage/app/private`, served through authorized controllers or signed, expiring URLs.
+- PDFs: Dompdf in queued jobs; class batches zipped.
+- Email: SMTP/Resend; SMS: RodSMS through a queued job with idempotency keys.
+
+## 3. Data model
+Start from the v1 schema (docs/legacy/v1_schema_structure_only.sql: 72 tables, 93 FKs) and remove duplication:
+- `students` + `tbl_students` → one `students` table, SIS details in related tables.
+- `student_subjects` + `student_subject_assignments` → one `student_subjects` (assigned_by, assigned_at).
+- Text `academic_year`/`term` columns → `academic_year_id`/`term_id` foreign keys only.
+- `classes.homeroom_teacher_id` + `homeroom_assignments` → one `class_staff` (role: homeroom/assistant).
+- `test_mark_batches`/`test_mark_rows` are test data → not migrated.
+- `parent_accounts` → `users` with role `parent` (same login, reset, 2FA, audit as staff).
+
+Core tables:
+- Structure: `sections` → `year_groups` → `classes`; `academic_years` → `terms` (locked, results_released, edit windows).
+- People: `users`, `staff_profiles`, `students`, `guardians` (user_id, student_id, relation, is_primary, is_fee_payer), `student_enrollments` (student × class × year).
+- Teaching: `subjects` (per section), `teacher_assignments` (teacher × class × subject × year), `class_staff`, `student_subjects`.
+- Assessment: `assessment_schemes`, `scheme_components`, `grade_scales`, `grade_scale_bands`, `scores`, `ratings`, `report_comments`, `comment_rules`, `report_attendance`.
+- Reporting: `report_templates`, `report_cards` (draft/approved/published/sent, pdf_path, data_hash), `report_dispatches`.
+- Carried over from v1: attendance, admissions, SIS (health, SEN, discipline, clearance), planning, homework, examinations, finance, messaging, branding, signatures, audit_events, trash_items.
+
+## 4. Assessment engine
+Every class has one assessment scheme (data, not code):
+- Numeric weighted (secondary): CW1–3 25%, Mid 25%, End 50%; weights editable per section.
+- Numeric primary (Years 1–6): primary percentage/grade rules from the Apps Script code (to confirm).
+- Rating (primary CPA): Needs Improvement / Developing / Proficient per criterion.
+- Competency (Early Years): Skill-4 (Junior, Senior A/B) and Skill-3 (Nursery).
+- Cambridge scales: IGCSE/A-Level A*–U, Lower Secondary A–F (from comment_rules).
+Marks grid, validation, grade calculation, comments and report layout all read the scheme.
+
+## 5. Roles and permissions
+spatie/laravel-permission roles with default permissions, plus per-user grants and revokes (like v1
+`user_permissions`). Every role can be scoped to sections.
+
+Roles: super_admin, head_of_school, section_head, deputy, homeroom_teacher, assistant_teacher,
+subject_teacher, exam_reviewer, print_coordinator, admission_officer, accountant, parent.
+Keep the v1 permission keys where they exist (e.g. `examinations.submit|review|print|edit_copies`,
+`results.save`, `reports.generate`, `trash.restore`, `trash.purge`, `deputy.all_classes`).
+All checks in Policies; the UI only hides. A permission-matrix test covers every role × ability.
+
+## 6. Exam and worksheet printing
+Tables (from v1): `examination_windows`, `examination_submissions`, `examination_excuse_requests`.
+Additions: `document_type` (exam|worksheet), `needed_by` date, print batches.
+States: submitted → approved | rejected → printed. Rejected → resubmitted as new row with `revision_of`.
+1. Admin opens a window (opens_at, closes_at); teachers see a countdown.
+2. Teacher uploads PDF (class, subject, type, copies, instructions).
+3. Exam reviewer approves or rejects with a comment.
+4. Print coordinator queue sorted by needed_by; batch; adjust copies (permission); mark printed with copies.
+5. Notifications to the teacher on each change. Excuse requests when a teacher cannot submit.
+Confidential: private storage, every download logged, never visible to students/parents.
+
+## 7. Parent portal
+One parent user ↔ many children in any section (guardians). Child switcher; reports, attendance,
+homework, exams timetable, notices; family fee statement. Sibling matching prevents duplicate parents.
+
+## 8. Security
+Fortify throttling, password rules, 2FA (required for admins), session timeout; no default accounts
+(first admin via artisan command); Eloquent bindings only; `$fillable` everywhere; Form Requests;
+Policies on every action; CSRF; security headers (CSP, HSTS, X-Frame-Options, Referrer-Policy);
+upload validation + private storage; audit log for marks/reports/students/fees/permissions;
+`composer audit` and `npm audit` in CI; nightly off-server backups with restore tests.
+
+## 9. Performance
+Indexes on FKs and filters; eager loading (enable `Model::preventLazyLoading()` in dev); pagination;
+cached lookups; queued heavy work; versioned assets. Targets: pages < 500 ms; class of reports < 2 min.
+
+## 10. UI/UX
+shadcn/ui on Tailwind with school colours; light/dark; Apple HIG principles (hierarchy, spacing, large
+touch targets, restrained colour, plain language); role dashboards; keyboard-friendly autosaving marks
+grid; mobile-first parent portal; WCAG 2.2 AA; text in translation files (Swahili later).
+
+## 11. Migration
+- v1 → v2: `php artisan legacy:import-v1` reads a second DB connection `legacy`, de-duplicates, maps
+  text years/terms to IDs, merges parents into users (bcrypt hashes kept), copies files; re-runnable;
+  prints a reconciliation report.
+- Primary Sheet → v2: `php artisan legacy:import-primary <xlsx>`; day-first DOB parsing; Parent2Email.
+- Matching by admission number, then email/phone, so siblings share one parent.
+- Cut-over: parallel run, freeze old systems, final import, switch domain.
+
+## 12. Testing and deployment
+Pest feature tests per module, permission matrix, assessment engine unit tests. GitHub Actions on
+every push: Pint, Larastan, Pest, `composer audit`, ESLint, TypeScript, build. Staging subdomain with
+anonymised data. Deploy: CI builds `vendor/` and assets, uploads a release folder, runs migrations,
+switches a symlink; rollback = switch back. Error tracking + uptime check.

@@ -1,0 +1,80 @@
+# AMIS v2 – Implementation Plan
+
+Status: DRAFT. Phase 0 and 1 are broken into tasks. Each later phase gets its own detailed task list
+(written with plan mode / the writing-plans skill) when it starts, so the plan stays accurate.
+
+Rules for working through this plan with Claude Code:
+- One task per session. Start with `/clear`, name the task ("Do task 1.3 in docs/03-plan.md").
+- Use plan mode for any task touching more than one file. Approve the plan before code.
+- A task is done only when its tests pass and the checkbox is ticked in this file in the same commit.
+
+Estimates assume one developer working with Claude Code, full time. Total: about 26–32 weeks.
+Go-live date: to agree after Phase 2, when real speed is known. Recommended: start of a term.
+
+## Phase 0 – Foundation (1 week)
+- [ ] 0.1 Create the app: Laravel 12 React starter kit (Inertia, React, TS, shadcn/ui, Tailwind). Commit.
+- [ ] 0.2 Copy this kit (CLAUDE.md, docs/, .claude/) into the repo. Commit.
+- [ ] 0.3 Configure MariaDB connection in `.env` (local DB `amis_v2`, own DB user). Run migrations.
+- [ ] 0.4 Install dev tools: Pest, Larastan (level 6+), Laravel Pint, Laravel Boost (`boost:install`), Laravel Debugbar (dev only).
+- [ ] 0.5 GitHub repo (private) + Actions workflow: Pint check, Larastan, Pest, `composer audit`, ESLint, `tsc`, `npm run build`.
+- [ ] 0.6 Set `Model::shouldBeStrict()` in local/testing; queue/cache/session drivers = database.
+- [ ] 0.7 Security baseline: security-headers middleware, rate limits on auth routes, 2FA enabled, no default users (artisan `app:create-admin`).
+- [ ] 0.8 App shell: layout, sidebar by role, school branding tokens, light/dark mode.
+Exit: CI green on an empty app; login with 2FA works; `php artisan test` passes.
+
+## Phase 1 – School structure and people (2 weeks)
+- [ ] 1.1 Module skeleton convention (`app/Modules/Core`) and the `new-module` skill verified on it.
+- [ ] 1.2 Sections, year groups, classes, academic years, terms: migrations, models, factories, policies, CRUD pages, tests.
+- [ ] 1.3 Staff profiles and users admin (create, deactivate, reset password, force 2FA for admins).
+- [ ] 1.4 Students + enrollments (one class per year, history kept) with search and filters.
+- [ ] 1.5 Guardians: link parent users to many students; sibling matching by email/phone.
+- [ ] 1.6 Subjects, teacher assignments, class staff (homeroom/assistant), student subjects.
+- [ ] 1.7 CSV/XLSX import for students and staff (queued, with error report).
+Exit: an admin can set up a full year for all sections; permission tests pass.
+
+## Phase 2 – Roles and permissions (1 week)
+- [ ] 2.1 spatie/laravel-permission with section scoping; seed roles and default permissions (keep v1 keys).
+- [ ] 2.2 Per-user grant/revoke UI (like v1 Users screen).
+- [ ] 2.3 Permission-matrix test (every role × ability).
+Exit: matrix test green; a deputy cannot see other sections.
+
+## Phase 3 – Assessment engine and marks entry (3 weeks)
+Schemes, components, grade scales; numeric weighted, numeric primary, CPA ratings, Skill-3/4,
+Cambridge scales; entry windows and requests; spreadsheet-style marks grid with autosave; comment rules.
+Exit: secondary finals match v1 calculations on a sample; primary matches the Apps Script results.
+
+## Phase 4 – Report cards and dispatch (3 weeks)
+Templates per section; queued PDF generation and class zips; homeroom comment required; approval;
+publish; email/SMS dispatch with logs and retries; signed parent download links.
+
+## Phase 5 – Attendance (1 week)
+Daily attendance, term totals feeding reports.
+
+## Phase 6 – Exams and worksheet printing (1.5 weeks)
+Windows with countdown, uploads, review, print queue, batches, revisions, excuse requests, notices,
+download logging.
+
+## Phase 7 – Parent portal (1.5 weeks)
+Child switcher, reports, attendance, homework, exam timetable, notices; mobile first.
+
+## Phase 8 – Planning and homework (2 weeks)
+Schemes of work, lesson plans with approval and framework codes, homework with files.
+
+## Phase 9 – Admissions and SIS (2 weeks)
+Admissions register and history, approve/enroll, health, SEN, discipline, financial clearance.
+
+## Phase 10 – Finance (2.5 weeks)
+Fee structures, invoices, revisions, payments, family statements, accountant messages.
+
+## Phase 11 – Messaging (1 week)
+SMS centre (RodSMS), contacts, departments, logs; email templates; WhatsApp if a provider is chosen.
+
+## Phase 12 – Administration (1.5 weeks)
+Audit log viewer, recycle bin (restore/purge), year rollover wizard, stream transfer, branding, signatures.
+
+## Phase 13 – Data migration (2 weeks)
+`legacy:import-v1` and `legacy:import-primary`, reconciliation reports, file copy, dry-run mode.
+
+## Phase 14 – Hardening and go-live (2–3 weeks)
+Security review (OWASP checklist), performance pass, accessibility pass, backups and restore test,
+staging UAT with teachers, parallel run, final import, domain switch, monitoring.
