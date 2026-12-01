@@ -6,7 +6,7 @@ Status: DRAFT. Phase 0 and 1 are broken into tasks. Each later phase gets its ow
 Rules for working through this plan with Claude Code:
 - One task per session. Start with `/clear`, name the task ("Do task 1.3 in docs/03-plan.md").
 - Use plan mode for any task touching more than one file. Approve the plan before code.
-- A task is done only when its tests pass and the checkbox is ticked in this file in the same commit.
+- A task is done only when its tests pass locally AND its GitHub Actions runs are green; then tick it here.
 
 Estimates assume one developer working with Claude Code, full time. Total: about 26–32 weeks.
 Go-live date: to agree after Phase 2, when real speed is known. Recommended: start of a term.
@@ -16,7 +16,7 @@ Go-live date: to agree after Phase 2, when real speed is known. Recommended: sta
 - [ ] 0.2 Copy this kit (CLAUDE.md, docs/, .claude/) into the repo. Commit.
 - [ ] 0.3 Configure MariaDB connection in `.env` (local DB `amis_v2`, own DB user). Run migrations.
 - [x] 0.4 Install dev tools: Pest, Larastan (level 6+), Laravel Pint, Laravel Boost (`boost:install`), Laravel Debugbar (dev only).
-- [ ] 0.5 GitHub repo (private) + Actions workflow: Pint check, Larastan, Pest, `composer audit`, ESLint, `tsc`, `npm run build`.
+- [x] 0.5 GitHub repo (private) + Actions workflow: Pint check, Larastan, Pest, `composer audit`, ESLint, `tsc`, `npm run build`.
 - [ ] 0.6 Set `Model::shouldBeStrict()` in local/testing; queue/cache/session drivers = database.
 - [ ] 0.7 Security baseline: security-headers middleware, rate limits on auth routes, 2FA enabled, no default users (artisan `app:create-admin`).
 - [ ] 0.8 App shell: layout, sidebar by role, school branding tokens, light/dark mode.

@@ -16,10 +16,22 @@
       "Bash(git diff*)",
       "Bash(git log*)",
       "Bash(git add *)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(gh run list*)",
+      "Bash(gh run view*)",
+      "Bash(gh run watch*)",
+      "Bash(git rev-parse*)",
+      "Bash(git push -u origin task/*)",
+      "Bash(git push origin task/*)",
+      "Bash(git switch*)",
+      "Bash(git checkout -b task/*)",
+      "Bash(git fetch*)",
+      "Bash(git pull*)",
+      "Bash(gh pr create*)",
+      "Bash(gh pr view*)",
+      "Bash(gh pr checks*)"
     ],
     "ask": [
-      "Bash(git push*)",
       "Bash(composer require*)",
       "Bash(composer remove*)",
       "Bash(composer update*)",
@@ -28,7 +40,10 @@
       "Bash(php artisan migrate*)",
       "Bash(php artisan db:*)",
       "Bash(curl *)",
-      "Bash(wget *)"
+      "Bash(wget *)",
+      "Bash(gh api*)",
+      "Bash(gh workflow*)",
+      "Bash(gh run rerun*)"
     ],
     "deny": [
       "Read(./.env)",
@@ -43,20 +58,43 @@
       "Bash(rm -rf *)",
       "Bash(git reset --hard*)",
       "Bash(git push --force*)",
-      "Bash(git push -f*)"
+      "Bash(git push -f*)",
+      "Bash(gh secret*)",
+      "Bash(gh variable*)",
+      "Bash(gh auth token*)",
+      "Bash(gh repo delete*)",
+      "Bash(gh run cancel*)",
+      "Bash(gh pr merge*)",
+      "Bash(gh pr review*)",
+      "Bash(git push origin master*)",
+      "Bash(git push origin main*)",
+      "Bash(git push*:master*)",
+      "Bash(git push*:main*)"
     ]
   },
   "hooks": {
     "PreToolUse": [
       {
         "matcher": "Bash|Read|Edit|Write|MultiEdit",
-        "hooks": [{ "type": "command", "command": "node .claude/hooks/guard.mjs", "timeout": 10 }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/guard.mjs",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [
       {
         "matcher": "Edit|Write|MultiEdit",
-        "hooks": [{ "type": "command", "command": "node .claude/hooks/format.mjs", "timeout": 60 }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/format.mjs",
+            "timeout": 60
+          }
+        ]
       }
     ]
   }
