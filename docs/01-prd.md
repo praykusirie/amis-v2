@@ -88,11 +88,18 @@ Each requirement has acceptance criteria (AC). "Must" = v2 launch, "Should" = so
 ## 6. Out of scope for v2
 Native mobile apps, online payments, multi-school tenancy.
 
-## 7. Open questions
-1. Are the Apps Script primary grading rules still current?
-2. One report card design with section variants, or separate designs?
-3. Who reviews primary exam papers?
-4. One combined fee invoice per family, or one per child?
-5. Parent login by email only, or phone too?
-6. Keep WhatsApp dispatch? Which provider?
-7. Domain PHP version in cPanel MultiPHP Manager.
+## 7. Decisions (answered by the school, 2026-12-01)
+1. **Primary grading:** the current Apps Script rules are correct. v2 reproduces them exactly
+   (components, weights, CPA ratings, Skill-3/Skill-4); Phase 3 tests compare v2 results with the Sheet.
+2. **Report cards:** a separate design per section (Early Years, Primary, Lower Secondary, IGCSE, A-Level),
+   one `report_templates` row each.
+3. **Primary exam review:** the Head of Primary reviews by default. Admin / Super Admin can assign the
+   exam-reviewer role to other staff per section.
+4. **Fees:** one invoice per child. Parents also see a family view with the combined total and balance
+   across all their children (statement only, not a combined invoice).
+5. **Parent login:** by email or phone number. Open detail: phone + password (no running cost) vs a
+   one-time SMS code (costs per SMS). Proposed: phone + password, SMS used only for password reset.
+6. **WhatsApp:** keep it, using the provider v1 is set up for (UltraMsg). Still to confirm the school has an
+   active UltraMsg instance; v1's config only has placeholders.
+7. **PHP version:** not confirmed ("8.1, probably"). Laravel 12 needs PHP 8.2+. Must be checked in cPanel
+   MultiPHP Manager before staging; v2 can run on its own (sub)domain set to PHP 8.4 without touching v1.
