@@ -18,6 +18,7 @@ The current phase and its tasks are in docs/03-plan.md. Do only the task you are
 - Dev server: `composer run dev`
 - All tests: `php artisan test` · one file: `php artisan test --filter=ClassName`
 - PHP format: `vendor/bin/pint --dirty` · TS checks: `npm run lint` and `npm run types`
+- CI status: `gh run list --commit <sha>` · wait: `gh run watch <id> --exit-status` · logs: `gh run view <id> --log-failed`
 - Build assets: `npm run build` · DB reset is done by the human only (`migrate:fresh` is blocked)
 
 ## How we work (every task)
@@ -26,7 +27,8 @@ The current phase and its tasks are in docs/03-plan.md. Do only the task you are
 3. Test first where practical: write a failing Pest test, then make it pass.
 4. Verify: run the tests, Pint and lint for what you changed. Show the output, never just say "tests pass".
 5. Commit small: one logical change per commit, message in imperative mood.
-6. Update docs/03-plan.md checkboxes when a task is done.
+6. Push (the human approves the push), then check CI with the `ci-check` skill. Tick the task in
+   docs/03-plan.md and commit only when every GitHub Actions run for the pushed commit is green.
 
 ## Architecture rules
 - Modular monolith: code lives under `app/Modules/<Module>/` (Models, Http/Controllers, Http/Requests,

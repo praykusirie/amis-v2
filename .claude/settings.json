@@ -16,7 +16,11 @@
       "Bash(git diff*)",
       "Bash(git log*)",
       "Bash(git add *)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(gh run list*)",
+      "Bash(gh run view*)",
+      "Bash(gh run watch*)",
+      "Bash(git rev-parse*)"
     ],
     "ask": [
       "Bash(git push*)",
@@ -28,7 +32,10 @@
       "Bash(php artisan migrate*)",
       "Bash(php artisan db:*)",
       "Bash(curl *)",
-      "Bash(wget *)"
+      "Bash(wget *)",
+      "Bash(gh api*)",
+      "Bash(gh workflow*)",
+      "Bash(gh run rerun*)"
     ],
     "deny": [
       "Read(./.env)",
@@ -43,20 +50,37 @@
       "Bash(rm -rf *)",
       "Bash(git reset --hard*)",
       "Bash(git push --force*)",
-      "Bash(git push -f*)"
+      "Bash(git push -f*)",
+      "Bash(gh secret*)",
+      "Bash(gh variable*)",
+      "Bash(gh auth token*)",
+      "Bash(gh repo delete*)",
+      "Bash(gh run cancel*)"
     ]
   },
   "hooks": {
     "PreToolUse": [
       {
         "matcher": "Bash|Read|Edit|Write|MultiEdit",
-        "hooks": [{ "type": "command", "command": "node .claude/hooks/guard.mjs", "timeout": 10 }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/guard.mjs",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [
       {
         "matcher": "Edit|Write|MultiEdit",
-        "hooks": [{ "type": "command", "command": "node .claude/hooks/format.mjs", "timeout": 60 }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/format.mjs",
+            "timeout": 60
+          }
+        ]
       }
     ]
   }
