@@ -50,6 +50,18 @@ class TwoFactorLoginTest extends TestCase
         $response->assertRedirect(route('dashboard', absolute: false));
     }
 
+    public function test_user_with_unconfirmed_2fa_logs_in_directly(): void
+    {
+        $user = User::factory()->create();
+        app(EnableTwoFactorAuthentication::class)($user);
+        // Secret is set but two_factor_confirmed_at is null — not "enabled"
+
+        $response = $this->post('/login', ['email' => $user->email, 'password' => 'password']);
+
+        $this->assertAuthenticated();
+        $response->assertRedirect(route('dashboard', absolute: false));
+    }
+
     public function test_user_with_2fa_is_redirected_to_challenge_not_logged_in(): void
     {
         $user = $this->createConfirmed2FAUser();
@@ -114,6 +126,50 @@ class TwoFactorLoginTest extends TestCase
 
         $response = $this->post('/two-factor-challenge', ['code' => '000000']);
         $response->assertStatus(429);
+    }
+
+    public function test_two_different_ips_share_the_per_user_limit(): void
+    {
+        $user = $this->createConfirmed2FAUser();
+        $this->startPendingLogin($user);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '1.2.3.4'])
+                ->post('/two-factor-challenge', ['code' => '000000']);
+        }
+
+        // 6th attempt from a different IP — the limiter is keyed by user, not IP
+        $response = $this->withServerVariables(['REMOTE_ADDR' => '5.6.7.8'])
+            ->post('/two-factor-challenge', ['code' => '000000']);
+
+        $response->assertStatus(429);
+    }
+
+    public function test_ten_wrong_codes_clears_pending_login(): void
+    {
+        $user = $this->createConfirmed2FAUser();
+        $this->startPendingLogin($user);
+
+        // 5 failures in minute 1 (counter = 5)
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/two-factor-challenge', ['code' => '000000']);
+        }
+
+        // Travel past the throttle window; pending login expires_at is still 4+ min away
+        $this->travel(61)->seconds();
+
+        // 4 more failures in minute 2 (counter = 9)
+        for ($i = 0; $i < 4; $i++) {
+            $this->post('/two-factor-challenge', ['code' => '000000']);
+        }
+
+        // 10th failure clears pending login and redirects to login
+        $response = $this->post('/two-factor-challenge', ['code' => '000000']);
+        $response->assertRedirect(route('login'));
+        $this->assertGuest();
+
+        // Confirm pending login is gone
+        $this->get('/two-factor-challenge')->assertRedirect(route('login'));
     }
 
     public function test_replay_of_code_across_a_second_pending_login_is_rejected(): void

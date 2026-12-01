@@ -85,6 +85,21 @@ class TwoFactorSettingsTest extends TestCase
         $this->assertFalse($user->hasEnabledTwoFactorAuthentication());
     }
 
+    public function test_enable_does_nothing_when_already_confirmed(): void
+    {
+        $user = User::factory()->create();
+        $this->enable2FA($user);
+        $user->forceFill(['two_factor_confirmed_at' => now()])->save();
+        $user->refresh();
+        $originalSecret = $user->two_factor_secret;
+
+        $this->actingAsWithConfirmedPassword($user)->post('/settings/two-factor');
+
+        $user->refresh();
+        $this->assertSame($originalSecret, $user->two_factor_secret);
+        $this->assertNotNull($user->two_factor_confirmed_at);
+    }
+
     public function test_confirm_with_valid_code_sets_confirmed_at(): void
     {
         $user = User::factory()->create();
@@ -119,12 +134,24 @@ class TwoFactorSettingsTest extends TestCase
     {
         $user = User::factory()->create();
         $this->enable2FA($user);
+        // Not confirmed — QR should be accessible during setup
 
         $response = $this->actingAsWithConfirmedPassword($user)->get('/settings/two-factor/qr-code');
 
         $response->assertStatus(200);
         $response->assertHeader('Content-Type', 'image/svg+xml');
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+    }
+
+    public function test_qr_code_returns_404_when_already_confirmed(): void
+    {
+        $user = User::factory()->create();
+        $this->enable2FA($user);
+        $user->forceFill(['two_factor_confirmed_at' => now()])->save();
+
+        $response = $this->actingAsWithConfirmedPassword($user)->get('/settings/two-factor/qr-code');
+
+        $response->assertStatus(404);
     }
 
     // ── Recovery codes (no-store) ─────────────────────────────────────────────

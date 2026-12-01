@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,7 +29,15 @@ class TwoFactorController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        app(EnableTwoFactorAuthentication::class)($request->user());
+        /** @var User $user */
+        $user = $request->user()->fresh();
+
+        // Don't silently replace a confirmed secret.
+        if (! is_null($user->two_factor_confirmed_at)) {
+            return back();
+        }
+
+        app(EnableTwoFactorAuthentication::class)($user);
 
         return back();
     }
@@ -50,7 +59,15 @@ class TwoFactorController extends Controller
 
     public function qrCode(Request $request): Response
     {
-        return response($request->user()->twoFactorQrCodeSvg(), 200, [
+        /** @var User $user */
+        $user = $request->user()->fresh();
+
+        // QR holds the secret; only show it during setup (before confirmation).
+        if (! is_null($user->two_factor_confirmed_at)) {
+            abort(404);
+        }
+
+        return response($user->twoFactorQrCodeSvg(), 200, [
             'Content-Type' => 'image/svg+xml',
             'Cache-Control' => 'no-store',
         ]);

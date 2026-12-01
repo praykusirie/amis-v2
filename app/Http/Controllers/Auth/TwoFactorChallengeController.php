@@ -7,7 +7,6 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -57,7 +56,6 @@ class TwoFactorChallengeController extends Controller
             $this->clearPendingLogin($request);
             Auth::login($user);
             $request->session()->regenerate();
-            RateLimiter::clear($this->throttleKey($request));
 
             return redirect()->intended(route('dashboard', absolute: false));
         }
@@ -70,7 +68,7 @@ class TwoFactorChallengeController extends Controller
             return redirect()->route('login');
         }
 
-        throw ValidationException::withMessages(['code' => __('auth.failed')]);
+        throw ValidationException::withMessages(['code' => 'The code is invalid.']);
     }
 
     private function hasPendingLogin(Request $request): bool
@@ -88,15 +86,9 @@ class TwoFactorChallengeController extends Controller
         $request->session()->forget(['login.id', 'login.expires_at', 'login.failures']);
     }
 
-    private function throttleKey(Request $request): string
-    {
-        return $request->session()->get('login.id', '').'|'.$request->ip();
-    }
-
     private function verifyCode(User $user, string $code): bool
     {
-        // Verify TOTP — Fortify's provider records used codes in the cache,
-        // so the same code is rejected on subsequent attempts (replay protection).
+        // Fortify's provider records used codes in the cache, rejecting replays.
         if (app(TwoFactorAuthenticationProvider::class)->verify(
             Fortify::currentEncrypter()->decrypt($user->two_factor_secret),
             $code
@@ -104,7 +96,7 @@ class TwoFactorChallengeController extends Controller
             return true;
         }
 
-        // Verify recovery codes with hash_equals (constant-time comparison).
+        // Recovery codes — constant-time comparison.
         foreach ($user->recoveryCodes() as $recoveryCode) {
             if (hash_equals($recoveryCode, $code)) {
                 $user->replaceRecoveryCode($recoveryCode);

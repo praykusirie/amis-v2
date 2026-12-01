@@ -23,7 +23,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('password.confirm')->group(function () {
         Route::get('settings/two-factor', [TwoFactorController::class, 'show'])->name('two-factor.index');
         Route::post('settings/two-factor', [TwoFactorController::class, 'store'])->name('two-factor.enable');
-        Route::post('settings/two-factor/confirm', [TwoFactorController::class, 'confirm'])->name('two-factor.confirm');
+        Route::post('settings/two-factor/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:6,1')->name('two-factor.confirm');
         Route::get('settings/two-factor/qr-code', [TwoFactorController::class, 'qrCode'])->name('two-factor.qr-code');
         Route::get('settings/two-factor/recovery-codes', [TwoFactorController::class, 'recoveryCodes'])->name('two-factor.recovery-codes');
         Route::post('settings/two-factor/recovery-codes', [TwoFactorController::class, 'regenerateRecoveryCodes'])->name('two-factor.recovery-codes.regenerate');

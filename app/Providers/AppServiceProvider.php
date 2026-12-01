@@ -40,8 +40,17 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(20)->by($r->ip()),
         ]);
 
-        RateLimiter::for('two-factor', fn (Request $r) => Limit::perMinute(5)->by(
-            $r->session()->get('login.id', '').'|'.$r->ip()
-        ));
+        RateLimiter::for('two-factor', function (Request $r) {
+            $id = $r->session()->get('login.id');
+
+            if ($id) {
+                return [
+                    Limit::perMinute(5)->by('2fa:'.$id),
+                    Limit::perHour(20)->by('2fa-hour:'.$id),
+                ];
+            }
+
+            return Limit::perMinute(5)->by('2fa-ip:'.$r->ip());
+        });
     }
 }
