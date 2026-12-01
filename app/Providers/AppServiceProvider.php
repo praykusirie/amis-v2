@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -25,8 +26,13 @@ class AppServiceProvider extends ServiceProvider
             TrustProxies::at($proxies);
         }
 
-        RateLimiter::for('login', fn (Request $r) => Limit::perMinute(50)->by($r->ip())
-        );
+        Password::defaults(function () {
+            $rule = Password::min(12)->mixedCase()->numbers();
+
+            return $this->app->isProduction() ? $rule->uncompromised() : $rule;
+        });
+
+        RateLimiter::for('login', fn (Request $r) => Limit::perMinute(50)->by($r->ip()));
 
         RateLimiter::for('password-reset', fn (Request $r) => [
             Limit::perMinute(3)->by(Str::lower($r->input('email', '')).'|'.$r->ip()),
