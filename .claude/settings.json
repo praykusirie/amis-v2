@@ -20,10 +20,18 @@
       "Bash(gh run list*)",
       "Bash(gh run view*)",
       "Bash(gh run watch*)",
-      "Bash(git rev-parse*)"
+      "Bash(git rev-parse*)",
+      "Bash(git push -u origin task/*)",
+      "Bash(git push origin task/*)",
+      "Bash(git switch*)",
+      "Bash(git checkout -b task/*)",
+      "Bash(git fetch*)",
+      "Bash(git pull*)",
+      "Bash(gh pr create*)",
+      "Bash(gh pr view*)",
+      "Bash(gh pr checks*)"
     ],
     "ask": [
-      "Bash(git push*)",
       "Bash(composer require*)",
       "Bash(composer remove*)",
       "Bash(composer update*)",
@@ -55,7 +63,13 @@
       "Bash(gh variable*)",
       "Bash(gh auth token*)",
       "Bash(gh repo delete*)",
-      "Bash(gh run cancel*)"
+      "Bash(gh run cancel*)",
+      "Bash(gh pr merge*)",
+      "Bash(gh pr review*)",
+      "Bash(git push origin master*)",
+      "Bash(git push origin main*)",
+      "Bash(git push*:master*)",
+      "Bash(git push*:main*)"
     ]
   },
   "hooks": {

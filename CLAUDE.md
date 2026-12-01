@@ -27,8 +27,8 @@ The current phase and its tasks are in docs/03-plan.md. Do only the task you are
 3. Test first where practical: write a failing Pest test, then make it pass.
 4. Verify: run the tests, Pint and lint for what you changed. Show the output, never just say "tests pass".
 5. Commit small: one logical change per commit, message in imperative mood.
-6. Push (the human approves the push), then check CI with the `ci-check` skill. Tick the task in
-   docs/03-plan.md and commit only when every GitHub Actions run for the pushed commit is green.
+6. Ship with the `ci-check` skill: work on a `task/<id>-<slug>` branch, push it, open a PR to `master`,
+   watch CI, fix until green, then tick the task in docs/03-plan.md on that branch. The human merges.
 
 ## Architecture rules
 - Modular monolith: code lives under `app/Modules/<Module>/` (Models, Http/Controllers, Http/Requests,
@@ -62,7 +62,7 @@ The current phase and its tasks are in docs/03-plan.md. Do only the task you are
 
 ## Don'ts
 - Don't run `migrate:fresh`, `db:wipe` or delete files outside this repo.
-- Don't push to `main` or deploy. The human does releases.
+- Never push to `master` or `main`, never merge or approve a PR, never deploy. The human merges and releases.
 - Don't change these rules. Suggest edits instead.
 
 ===

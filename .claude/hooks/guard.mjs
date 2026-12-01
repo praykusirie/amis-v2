@@ -43,6 +43,11 @@ if (tool === 'Bash') {
   if (/\b(composer\s+(require|update)|npm\s+(install|i)\s+\S|npx\s+\S+@)/.test(cmd)) {
     decide('ask', 'New or updated dependency: confirm the package is real, maintained and needed (slopsquatting check).');
   }
-  if (/\bgit\s+push\b/.test(cmd)) decide('ask', 'Pushing leaves your machine. Confirm.');
+  if (/\bgit\s+push\b/.test(cmd)) {
+    if (/(\s|:)(master|main)(\s|$)/.test(cmd)) decide('deny', 'Claude never pushes to master/main. Push a task/ branch and open a PR; the human merges.');
+    if (/^\s*git\s+push\s+(-u\s+)?origin\s+task\/[\w.-]+\s*$/.test(cmd)) process.exit(0);
+    decide('ask', 'Push that is not "git push origin task/<name>". Confirm where it goes.');
+  }
+  if (/\bgh\s+pr\s+(merge|review)\b|\bgh\s+api\b.*\/merge\b/.test(cmd)) decide('deny', 'Only the human approves or merges pull requests.');
 }
 process.exit(0);
