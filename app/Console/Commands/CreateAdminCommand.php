@@ -17,8 +17,16 @@ class CreateAdminCommand extends Command
 
     public function handle(): int
     {
-        $name = $this->option('name') ?: $this->ask('Full name');
-        $email = $this->option('email') ?: $this->ask('Email address');
+        $name = trim((string) ($this->option('name') ?: $this->ask('Full name')));
+        $email = strtolower(trim((string) ($this->option('email') ?: $this->ask('Email address'))));
+
+        $nameValidator = Validator::make(['name' => $name], ['name' => ['required', 'string', 'max:255']]);
+
+        if ($nameValidator->fails()) {
+            $this->error('Name is required and may not exceed 255 characters.');
+
+            return self::FAILURE;
+        }
 
         $emailValidator = Validator::make(['email' => $email], ['email' => ['required', 'email']]);
 

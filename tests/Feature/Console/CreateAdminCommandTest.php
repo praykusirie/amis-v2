@@ -53,4 +53,22 @@ class CreateAdminCommandTest extends TestCase
 
         $this->assertDatabaseMissing('users', ['email' => 'newuser@example.com']);
     }
+
+    public function test_it_lowercases_and_trims_the_email(): void
+    {
+        $this->artisan('app:create-admin', ['--name' => 'Jane Admin', '--email' => '  JANE@EXAMPLE.COM  '])
+            ->expectsQuestion('Password', 'SecurePass123')
+            ->expectsQuestion('Confirm password', 'SecurePass123')
+            ->assertExitCode(0);
+
+        $this->assertDatabaseHas('users', ['email' => 'jane@example.com']);
+    }
+
+    public function test_it_rejects_empty_name(): void
+    {
+        $this->artisan('app:create-admin', ['--name' => '   ', '--email' => 'newuser@example.com'])
+            ->assertExitCode(1);
+
+        $this->assertDatabaseMissing('users', ['email' => 'newuser@example.com']);
+    }
 }
