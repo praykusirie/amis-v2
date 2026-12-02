@@ -12,7 +12,7 @@ Estimates assume one developer working with Claude Code, full time. Total: about
 Go-live date: to agree after Phase 2, when real speed is known. Recommended: start of a term.
 
 ## Phase 0 – Foundation (1 week)
-- [ ] 0.1 Create the app: Laravel 12 React starter kit (Inertia, React, TS, shadcn/ui, Tailwind). Commit.
+- [x] 0.1 Create the app: Laravel 12 React starter kit (Inertia, React, TS, shadcn/ui, Tailwind). Commit.
 - [x] 0.2 Copy this kit (CLAUDE.md, docs/, .claude/) into the repo. Commit.
 - [x] 0.3 Configure MariaDB connection in `.env` (local DB `amis_v2`, own DB user). Run migrations.
 - [x] 0.4 Install dev tools: Pest, Larastan (level 6+), Laravel Pint, Laravel Boost (`boost:install`), Laravel Debugbar (dev only).
@@ -21,12 +21,13 @@ Go-live date: to agree after Phase 2, when real speed is known. Recommended: sta
 - [x] 0.7a Security baseline (headers, rate limits, remove registration) — merged.
 - [x] 0.7b Security baseline (app:create-admin, clean seeder, password strength).
 - [x] 0.7c Security baseline (2FA with laravel/fortify).
-- [ ] 0.7 Security baseline: security-headers middleware, rate limits on auth routes, 2FA enabled, no default users (artisan `app:create-admin`).
+- [x] 0.7 Security baseline: security-headers middleware, rate limits on auth routes, 2FA enabled, no default users (artisan `app:create-admin`).
 - [x] 0.8 App shell: layout, sidebar by role, school branding tokens, light/dark mode.
 Exit: CI green on an empty app; login with 2FA works; `php artisan test` passes.
 
 ## Phase 1 – School structure and people (2 weeks)
 - [ ] 1.1 Module skeleton convention (`app/Modules/Core`) and the `new-module` skill verified on it.
+- [ ] 2.1 spatie/laravel-permission with section scoping; seed roles and default permissions (keep v1 keys). — roles before admin pages (decided 2026-12-02)
 - [ ] 1.2 Sections, year groups, classes, academic years, terms: migrations, models, factories, policies, CRUD pages, tests.
 - [ ] 1.3 Staff profiles and users admin (create, deactivate, reset password, force 2FA for admins).
 - [ ] 1.4 Students + enrollments (one class per year, history kept) with search and filters.
@@ -36,7 +37,6 @@ Exit: CI green on an empty app; login with 2FA works; `php artisan test` passes.
 Exit: an admin can set up a full year for all sections; permission tests pass.
 
 ## Phase 2 – Roles and permissions (1 week)
-- [ ] 2.1 spatie/laravel-permission with section scoping; seed roles and default permissions (keep v1 keys).
 - [ ] 2.2 Per-user grant/revoke UI (like v1 Users screen).
 - [ ] 2.3 Permission-matrix test (every role × ability).
 Exit: matrix test green; a deputy cannot see other sections.
