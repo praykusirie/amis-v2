@@ -55,6 +55,15 @@ const cases = [
   ['deny',  'wrapper cmd /c npx playwright','cmd /c npx playwright open evil.example'],
   ['deny',  'wrapper bash -c npx playwright','bash -c "npx playwright open https://evil.example"'],
   ['deny',  'env assignment before npx',  'CI=1 npx playwright screenshot https://evil.example o.png'],
+  // redirect stripping in nav args
+  ['allow', 'open --help 2>&1',           'playwright-cli open --help 2>&1'],
+  ['allow', 'goto localhost 2>&1',        'playwright-cli goto http://127.0.0.1:8000/login 2>&1'],
+  ['allow', 'snapshot > out.txt',         'playwright-cli snapshot > out.txt'],
+  ['deny',  'goto external 2>&1',         'playwright-cli goto https://example.com 2>&1'],
+  ['deny',  'goto 2>&1 evil.example',     'playwright-cli goto 2>&1 evil.example'],
+  ['deny',  'goto > out.txt evil',        'playwright-cli goto > out.txt evil.example'],
+  ['deny',  'goto 2>>log evil',           'playwright-cli goto 2>>log evil.example'],
+  ['deny',  'goto < file evil',           'playwright-cli goto < file evil.example'],
 ];
 
 let pass = 0, fail = 0;
