@@ -97,11 +97,28 @@ if (tool === 'Bash') {
     // 3. For open/goto/tab-new, every non-flag argument must be a localhost URL
     const nm = s.match(/\bplaywright-cli\b((?:\s+-\S+)*)\s+(open|goto|tab-new)\s+(.+)/i);
     if (nm) {
-      for (const arg of nm[3].trim().split(/\s+/)) {
+      const navArgs = nm[3]
+        .replace(/(^|\s)\d*>&\d+(?=\s|$)/g, ' ')
+        .replace(/(^|\s)\d*(?:>>?|<)\s*\S+/g, ' ');
+      for (const arg of navArgs.trim().split(/\s+/)) {
         if (!arg || arg.startsWith('-')) continue;
         if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/\S*)?$/.test(arg.replace(/^["']|["']$/g, ''))) {
           decide('deny', 'playwright-cli: navigation target must be http(s)://127.0.0.1 or localhost (got: ' + arg + ').');
         }
+      }
+    }
+  }
+
+  // Block direct use of the upstream Playwright library (npx playwright / pnpm dlx playwright).
+  // Only playwright-cli (the approved agent browser tool) may be used for navigation.
+  // Skips git-commit, gh-pr-create, and read-only/print commands that mention playwright as text.
+  const directPwRe = /\bnpx\s+(?:--[a-z][a-z-]*\s+)*playwright\b(?![-/]|cli)|(?:pnpm|yarn)\s+dlx\s+playwright\b(?![-/]|cli)/i;
+  if (directPwRe.test(cmd)) {
+    for (const seg of cmd.split(/&&|\|\||;|\|/)) {
+      const s = seg.trim();
+      if (/^(git\s+commit|gh\s+pr\s+(create|edit|comment)|echo|printf|grep|cat|awk)\b/.test(s)) continue;
+      if (directPwRe.test(s)) {
+        decide('deny', 'Use playwright-cli (the approved browser tool), not npx playwright or pnpm dlx playwright directly.');
       }
     }
   }
