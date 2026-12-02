@@ -13,7 +13,7 @@ export function NavMain({ groups = [] }: { groups: AppNavGroup[] }) {
                             <SidebarMenuItem key={item.routeName}>
                                 <SidebarMenuButton asChild isActive={route().current(item.routeName)}>
                                     <Link href={route(item.routeName)} prefetch>
-                                        <item.icon />
+                                        <item.icon aria-hidden="true" />
                                         <span>{item.title}</span>
                                     </Link>
                                 </SidebarMenuButton>

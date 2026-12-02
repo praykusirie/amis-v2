@@ -7,6 +7,13 @@ import { type BreadcrumbItem } from '@/types';
 export default function AppSidebarLayout({ children, breadcrumbs = [] }: { children: React.ReactNode; breadcrumbs?: BreadcrumbItem[] }) {
     return (
         <AppShell variant="sidebar">
+            {/* Must be first in the DOM so the first Tab press lands on it, before sidebar links */}
+            <a
+                href="#main-content"
+                className="focus:bg-primary focus:text-primary-foreground sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:px-3 focus:py-2 focus:outline-none"
+            >
+                Skip to main content
+            </a>
             <AppSidebar />
             <AppContent variant="sidebar">
                 <AppSidebarHeader breadcrumbs={breadcrumbs} />
