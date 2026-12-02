@@ -2,16 +2,23 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
+    /**
+     * Bcrypt hash used when the email is not found, so Hash::check always
+     * runs regardless of whether the user exists (timing equalization).
+     */
+    private const DUMMY_HASH = '$2y$12$hdd5tZAtdNwPW.wwusBpM.alfHXnYJUjCvszzlUVjP0W6yjZV303C';
+
     public function authorize(): bool
     {
         return true;
@@ -29,15 +36,23 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Attempt to authenticate the request's credentials.
+     * Verify credentials and return the matching User without logging them in.
      *
      * @throws ValidationException
      */
-    public function authenticate(): void
+    public function attemptUser(): User
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        $user = User::where('email', $this->string('email'))->first();
+
+        // Always call Hash::check — against the real hash when the user exists,
+        // against DUMMY_HASH otherwise — so the response time is the same in
+        // both cases and an attacker cannot enumerate valid email addresses.
+        $hash = $user ? $user->password : self::DUMMY_HASH;
+        $valid = Hash::check($this->string('password'), $hash);
+
+        if (! $user || ! $valid) {
             RateLimiter::hit($this->throttleKey());
             RateLimiter::hit($this->emailThrottleKey(), 3600);
 
@@ -48,6 +63,8 @@ class LoginRequest extends FormRequest
 
         // Clear per-email|ip on success; never clear the per-email (IP-independent) key
         RateLimiter::clear($this->throttleKey());
+
+        return $user;
     }
 
     /**

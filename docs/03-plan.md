@@ -20,7 +20,7 @@ Go-live date: to agree after Phase 2, when real speed is known. Recommended: sta
 - [x] 0.6 Set `Model::shouldBeStrict()` in local/testing; queue/cache/session drivers = database.
 - [x] 0.7a Security baseline (headers, rate limits, remove registration) — merged.
 - [x] 0.7b Security baseline (app:create-admin, clean seeder, password strength).
-- [ ] 0.7c Security baseline (2FA with laravel/fortify).
+- [x] 0.7c Security baseline (2FA with laravel/fortify).
 - [ ] 0.7 Security baseline: security-headers middleware, rate limits on auth routes, 2FA enabled, no default users (artisan `app:create-admin`).
 - [ ] 0.8 App shell: layout, sidebar by role, school branding tokens, light/dark mode.
 Exit: CI green on an empty app; login with 2FA works; `php artisan test` passes.
