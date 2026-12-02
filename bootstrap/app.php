@@ -28,7 +28,11 @@ return Application::configure(basePath: dirname(__DIR__))
             $status = $response->getStatusCode();
 
             if ($status === 419 && ! $request->expectsJson()) {
-                return redirect()->back()->with('message', 'Your session has expired. Please try again.');
+                if (auth()->check()) {
+                    return redirect()->back()->with('message', 'Your session has expired. Please try again.');
+                }
+
+                return redirect()->route('login')->with('message', 'Your session has expired. Please try again.');
             }
 
             $showErrorPage = in_array($status, [403, 404])

@@ -194,7 +194,7 @@
     input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']),
     textarea,
     select,
-    button,
+    button:not([role='checkbox']):not([role='switch']):not([role='radio']),
     [role='button'],
     [data-sidebar='menu-button'] {
         min-height: 2.75rem;
