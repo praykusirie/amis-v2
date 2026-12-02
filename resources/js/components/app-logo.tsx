@@ -1,14 +1,14 @@
-import AppLogoIcon from './app-logo-icon';
+import crestUrl from '@/../images/amis-crest-80.png';
+import fullLogoUrl from '@/../images/amis-web-logo-304x73.png';
+import { useSidebar } from '@/components/ui/sidebar';
 
 export default function AppLogo() {
-    return (
-        <>
-            <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-md">
-                <AppLogoIcon className="size-5 fill-current text-white dark:text-black" />
-            </div>
-            <div className="ml-1 grid flex-1 text-left text-sm">
-                <span className="mb-0.5 truncate leading-none font-semibold">Laravel Starter Kit</span>
-            </div>
-        </>
+    const { state } = useSidebar();
+    const expanded = state === 'expanded';
+
+    return expanded ? (
+        <img src={fullLogoUrl} width={180} height={43} alt="Arusha Meru International School" className="max-w-[180px] object-contain" />
+    ) : (
+        <img src={crestUrl} width={32} height={32} alt="Arusha Meru International School" />
     );
 }

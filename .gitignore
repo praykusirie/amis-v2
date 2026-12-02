@@ -25,6 +25,7 @@ CLAUDE.local.md
 /public/hot
 /public/storage
 /storage/*.key
+/storage/debugbar
 /storage/pail
 /vendor
 auth.json

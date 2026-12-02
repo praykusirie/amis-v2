@@ -6,11 +6,11 @@ use Tests\TestCase;
 
 class RegistrationTest extends TestCase
 {
-    public function test_home_page_renders(): void
+    public function test_home_page_redirects_guest_to_login(): void
     {
         $response = $this->get('/');
 
-        $response->assertStatus(200);
+        $response->assertRedirect(route('login'));
     }
 
     public function test_login_page_renders(): void
