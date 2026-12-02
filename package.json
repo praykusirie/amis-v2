@@ -9,6 +9,7 @@
         "format:check": "prettier --check resources/",
         "lint": "eslint . --fix",
         "lint:check": "eslint .",
+        "test:unit": "vitest run",
         "types": "tsc --noEmit"
     },
     "devDependencies": {
@@ -20,9 +21,11 @@
         "prettier": "^3.10.1",
         "prettier-plugin-organize-imports": "^4.3.0",
         "prettier-plugin-tailwindcss": "^0.8.1",
-        "typescript-eslint": "^8.23.0"
+        "typescript-eslint": "^8.23.0",
+        "vitest": "^3.2.0"
     },
     "dependencies": {
+        "@fontsource-variable/inter": "^5.0.0",
         "@headlessui/react": "^2.2.10",
         "@inertiajs/react": "^2.3.29",
         "@radix-ui/react-avatar": "^1.3.1",
