@@ -33,3 +33,6 @@ Homestead.json
 Homestead.yaml
 npm-debug.log
 yarn-error.log
+# Playwright CLI — output (snapshots, may contain page data) and screenshots/traces
+.playwright-cli/
+playwright-artifacts/
