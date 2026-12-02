@@ -1,4 +1,4 @@
-import AppLogoIcon from '@/components/app-logo-icon';
+import fullLogoUrl from '@/../images/amis-web-logo-304x73.png';
 import { type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
 
@@ -18,9 +18,13 @@ export default function AuthSimpleLayout({ children, title, description }: AuthL
                 <div className="flex flex-col gap-8">
                     <div className="flex flex-col items-center gap-4">
                         <Link href={route('home')} className="flex flex-col items-center gap-2 font-medium">
-                            <div className="mb-1 flex h-9 w-9 items-center justify-center rounded-md">
-                                <AppLogoIcon className="size-9 fill-current text-[var(--foreground)] dark:text-white" />
-                            </div>
+                            <img
+                                src={fullLogoUrl}
+                                width={200}
+                                height={48}
+                                alt="Arusha Meru International School"
+                                className="max-w-[200px] object-contain"
+                            />
                             <span className="sr-only">{title}</span>
                         </Link>
 
@@ -31,7 +35,7 @@ export default function AuthSimpleLayout({ children, title, description }: AuthL
                     </div>
 
                     {flash.message && (
-                        <div className="rounded-md border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-700 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-300">
+                        <div role="status" className="border-warning/30 bg-warning-bg text-warning rounded-md border px-4 py-3 text-sm">
                             {flash.message}
                         </div>
                     )}

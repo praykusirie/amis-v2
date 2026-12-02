@@ -188,3 +188,15 @@
         }
     }
 }
+
+@media (pointer: coarse) {
+    /* Minimum 44 px touch targets */
+    input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']),
+    textarea,
+    select,
+    button,
+    [role='button'],
+    [data-sidebar='menu-button'] {
+        min-height: 2.75rem;
+    }
+}
