@@ -11,8 +11,9 @@
     --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
     --radius-sm: 0.25rem;
-    --radius-md: 0.75rem;
-    --radius-lg: 1rem;
+    --radius-md: 0.5rem;
+    --radius-lg: 0.75rem;
+    --radius-xl: 1rem;
 
     --color-background: var(--background);
     --color-foreground: var(--foreground);

@@ -111,7 +111,7 @@ class AppShellTest extends TestCase
 
     public function test_registration_is_not_accessible(): void
     {
-        $this->get(route('register'))->assertStatus(404);
+        $this->get('/register')->assertStatus(404);
     }
 
     // ── Task 7: Inertia error pages ───────────────────────────────────────────
@@ -141,6 +141,7 @@ class AppShellTest extends TestCase
 
     public function test_500_renders_inertia_error_page(): void
     {
+        config(['app.debug' => false]);
         Route::get('/__test/broken', fn () => abort(500));
 
         $response = $this->get('/__test/broken');
@@ -162,6 +163,6 @@ class AppShellTest extends TestCase
         $response = $this->from(route('login'))->get('/__test/token-mismatch');
 
         $response->assertRedirect(route('login'));
-        $response->assertSessionHas('message');
+        $response->assertSessionHas('message', 'Your session has expired. Please try again.');
     }
 }

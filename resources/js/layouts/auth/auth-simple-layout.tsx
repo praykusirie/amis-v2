@@ -1,5 +1,6 @@
 import AppLogoIcon from '@/components/app-logo-icon';
-import { Link } from '@inertiajs/react';
+import { type SharedData } from '@/types';
+import { Link, usePage } from '@inertiajs/react';
 
 interface AuthLayoutProps {
     children: React.ReactNode;
@@ -9,6 +10,8 @@ interface AuthLayoutProps {
 }
 
 export default function AuthSimpleLayout({ children, title, description }: AuthLayoutProps) {
+    const { flash } = usePage<SharedData>().props;
+
     return (
         <div className="bg-background flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-10">
             <div className="w-full max-w-sm">
@@ -26,6 +29,13 @@ export default function AuthSimpleLayout({ children, title, description }: AuthL
                             <p className="text-muted-foreground text-center text-sm">{description}</p>
                         </div>
                     </div>
+
+                    {flash.message && (
+                        <div className="rounded-md border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-700 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-300">
+                            {flash.message}
+                        </div>
+                    )}
+
                     {children}
                 </div>
             </div>

@@ -31,7 +31,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 return redirect()->back()->with('message', 'Your session has expired. Please try again.');
             }
 
-            if (in_array($status, [403, 404, 500]) && ! $request->expectsJson()) {
+            $showErrorPage = in_array($status, [403, 404])
+                || ($status === 500 && ! app()->hasDebugModeEnabled());
+
+            if ($showErrorPage && ! $request->expectsJson()) {
                 return Inertia::render('error', ['status' => $status])
                     ->toResponse($request)
                     ->setStatusCode($status);
