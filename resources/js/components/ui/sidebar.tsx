@@ -27,6 +27,7 @@ type SidebarContext = {
     setOpenMobile: (open: boolean) => void;
     isMobile: boolean;
     toggleSidebar: () => void;
+    triggerRef: React.RefObject<HTMLButtonElement | null>;
 };
 
 const SidebarContext = React.createContext<SidebarContext | null>(null);
@@ -50,6 +51,7 @@ const SidebarProvider = React.forwardRef<
 >(({ defaultOpen = true, open: openProp, onOpenChange: setOpenProp, className, style, children, ...props }, ref) => {
     const isMobile = useIsMobile();
     const [openMobile, setOpenMobile] = React.useState(false);
+    const triggerRef = React.useRef<HTMLButtonElement | null>(null);
 
     // This is the internal state of the sidebar.
     // We use openProp and setOpenProp for control from outside the component.
@@ -113,8 +115,9 @@ const SidebarProvider = React.forwardRef<
             openMobile,
             setOpenMobile,
             toggleSidebar,
+            triggerRef,
         }),
-        [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar],
+        [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar, triggerRef],
     );
 
     return (
@@ -148,7 +151,7 @@ const Sidebar = React.forwardRef<
         collapsible?: 'offcanvas' | 'icon' | 'none';
     }
 >(({ side = 'left', variant = 'sidebar', collapsible = 'offcanvas', className, children, ...props }, ref) => {
-    const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+    const { isMobile, state, openMobile, setOpenMobile, triggerRef } = useSidebar();
 
     if (collapsible === 'none') {
         return (
@@ -171,6 +174,10 @@ const Sidebar = React.forwardRef<
                         } as React.CSSProperties
                     }
                     side={side}
+                    onCloseAutoFocus={(e) => {
+                        e.preventDefault();
+                        triggerRef.current?.focus();
+                    }}
                 >
                     <SheetTitle className="sr-only">Sidebar Navigation</SheetTitle>
                     <div className="flex h-full w-full flex-col">{children}</div>
@@ -227,15 +234,19 @@ Sidebar.displayName = 'Sidebar';
 
 const SidebarTrigger = React.forwardRef<React.ElementRef<typeof Button>, React.ComponentProps<typeof Button>>(
     ({ className, onClick, ...props }, ref) => {
-        const { toggleSidebar } = useSidebar();
+        const { toggleSidebar, triggerRef } = useSidebar();
 
         return (
             <Button
-                ref={ref}
+                ref={(el) => {
+                    triggerRef.current = el;
+                    if (typeof ref === 'function') ref(el);
+                    else if (ref) ref.current = el;
+                }}
                 data-sidebar="trigger"
                 variant="ghost"
                 size="icon"
-                className={cn('h-7 w-7', className)}
+                className={cn('h-7 w-7 [@media(pointer:coarse)]:size-11', className)}
                 onClick={(event) => {
                     onClick?.(event);
                     toggleSidebar();
