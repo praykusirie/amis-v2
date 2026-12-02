@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
@@ -118,8 +118,8 @@ class AppShellTest extends TestCase
 
     public function test_404_renders_inertia_error_page(): void
     {
-        $response = $this->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])
-            ->get('/this-route-does-not-exist-xyzzy');
+        // assertInertia() reads viewData('page'), so no X-Inertia header — view response required.
+        $response = $this->get('/this-route-does-not-exist-xyzzy');
 
         $response->assertStatus(404)
             ->assertInertia(fn ($page) => $page
@@ -131,8 +131,7 @@ class AppShellTest extends TestCase
     {
         Route::get('/__test/forbidden', fn () => abort(403));
 
-        $response = $this->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])
-            ->get('/__test/forbidden');
+        $response = $this->get('/__test/forbidden');
 
         $response->assertStatus(403)
             ->assertInertia(fn ($page) => $page
@@ -144,8 +143,7 @@ class AppShellTest extends TestCase
     {
         Route::get('/__test/broken', fn () => abort(500));
 
-        $response = $this->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])
-            ->get('/__test/broken');
+        $response = $this->get('/__test/broken');
 
         $response->assertStatus(500)
             ->assertInertia(fn ($page) => $page
@@ -155,11 +153,15 @@ class AppShellTest extends TestCase
 
     public function test_419_csrf_expiry_redirects_back_with_message(): void
     {
-        $this->withMiddleware(VerifyCsrfToken::class);
+        // VerifyCsrfToken always skips in unit tests (runningUnitTests() == true),
+        // so we throw TokenMismatchException directly through a test route instead.
+        Route::get('/__test/token-mismatch', function () {
+            throw new TokenMismatchException;
+        });
 
-        $response = $this->post('/login', ['_token' => 'invalid-token']);
+        $response = $this->from(route('login'))->get('/__test/token-mismatch');
 
-        $response->assertRedirect();
+        $response->assertRedirect(route('login'));
         $response->assertSessionHas('message');
     }
 }
