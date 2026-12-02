@@ -1,0 +1,228 @@
+<?php
+
+namespace Tests\Feature\Core;
+
+use App\Models\User;
+use App\Modules\Core\Models\Section;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
+use Tests\TestCase;
+
+class SectionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    // ── Route registration ────────────────────────────────────────────────────
+
+    public function test_sections_index_route_is_registered(): void
+    {
+        $this->assertTrue(Route::has('sections.index'), "Route 'sections.index' is not registered.");
+    }
+
+    public function test_sections_store_route_is_registered(): void
+    {
+        $this->assertTrue(Route::has('sections.store'), "Route 'sections.store' is not registered.");
+    }
+
+    public function test_sections_index_route_has_web_auth_verified_middleware(): void
+    {
+        $middleware = collect(Route::getRoutes()->getByName('sections.index')?->gatherMiddleware() ?? []);
+
+        $this->assertTrue($middleware->contains('web'), "Route is missing 'web' middleware.");
+        $this->assertTrue($middleware->contains('auth'), "Route is missing 'auth' middleware.");
+        $this->assertTrue($middleware->contains('verified'), "Route is missing 'verified' middleware.");
+    }
+
+    // ── Guest redirect ────────────────────────────────────────────────────────
+
+    public function test_guest_is_redirected_to_login_on_index(): void
+    {
+        $this->get(route('sections.index'))->assertRedirect(route('login'));
+    }
+
+    public function test_guest_is_redirected_to_login_on_store(): void
+    {
+        $this->post(route('sections.store'), [])->assertRedirect(route('login'));
+    }
+
+    // ── sections.view: 403 without permission ─────────────────────────────────
+
+    public function test_authenticated_user_without_view_permission_gets_403(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->get(route('sections.index'))->assertForbidden();
+    }
+
+    // ── sections.view: happy path ─────────────────────────────────────────────
+
+    public function test_authenticated_user_with_view_permission_gets_index_page(): void
+    {
+        Gate::define('sections.view', fn () => true);
+
+        $this->actingAs(User::factory()->create());
+
+        $this->get(route('sections.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('core/sections/index'));
+    }
+
+    // ── sections.manage: 403 without permission ───────────────────────────────
+
+    public function test_authenticated_user_without_manage_permission_cannot_store(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->post(route('sections.store'), [
+            'code' => 'primary',
+            'name' => 'Primary',
+            'sort_order' => 2,
+        ])->assertForbidden();
+    }
+
+    // ── sections.manage: happy path ───────────────────────────────────────────
+
+    public function test_authenticated_user_with_manage_permission_can_store_section(): void
+    {
+        Gate::define('sections.view', fn () => true);
+        Gate::define('sections.manage', fn () => true);
+
+        $this->actingAs(User::factory()->create());
+
+        $this->post(route('sections.store'), [
+            'code' => 'primary',
+            'name' => 'Primary',
+            'sort_order' => 2,
+        ])->assertRedirect(route('sections.index'));
+
+        $this->assertDatabaseHas('sections', ['code' => 'primary', 'name' => 'Primary']);
+    }
+
+    // ── Validation ────────────────────────────────────────────────────────────
+
+    public function test_duplicate_code_is_rejected(): void
+    {
+        Gate::define('sections.manage', fn () => true);
+
+        Section::factory()->create(['code' => 'primary']);
+
+        $this->actingAs(User::factory()->create());
+
+        $this->post(route('sections.store'), [
+            'code' => 'primary',
+            'name' => 'Primary Duplicate',
+        ])->assertSessionHasErrors('code');
+    }
+
+    public function test_bad_code_format_is_rejected(): void
+    {
+        Gate::define('sections.manage', fn () => true);
+
+        $this->actingAs(User::factory()->create());
+
+        $this->post(route('sections.store'), [
+            'code' => 'Has Spaces',
+            'name' => 'Test',
+        ])->assertSessionHasErrors('code');
+    }
+
+    public function test_code_over_50_chars_is_rejected(): void
+    {
+        Gate::define('sections.manage', fn () => true);
+
+        $this->actingAs(User::factory()->create());
+
+        $this->post(route('sections.store'), [
+            'code' => str_repeat('a', 51),
+            'name' => 'Test',
+        ])->assertSessionHasErrors('code');
+    }
+
+    public function test_name_over_100_chars_is_rejected(): void
+    {
+        Gate::define('sections.manage', fn () => true);
+
+        $this->actingAs(User::factory()->create());
+
+        $this->post(route('sections.store'), [
+            'code' => 'test',
+            'name' => str_repeat('a', 101),
+        ])->assertSessionHasErrors('name');
+    }
+
+    public function test_name_is_trimmed_before_storing(): void
+    {
+        Gate::define('sections.view', fn () => true);
+        Gate::define('sections.manage', fn () => true);
+
+        $this->actingAs(User::factory()->create());
+
+        $this->post(route('sections.store'), [
+            'code' => 'primary',
+            'name' => '  Primary  ',
+        ])->assertRedirect(route('sections.index'));
+
+        $this->assertDatabaseHas('sections', ['name' => 'Primary']);
+    }
+
+    public function test_v1_codes_pass_validation(): void
+    {
+        Gate::define('sections.view', fn () => true);
+        Gate::define('sections.manage', fn () => true);
+
+        $this->actingAs(User::factory()->create());
+
+        foreach (['lower_secondary', 'igcse', 'a_level'] as $i => $code) {
+            $this->post(route('sections.store'), [
+                'code' => $code,
+                'name' => ucfirst(str_replace('_', ' ', $code)),
+                'sort_order' => $i + 3,
+            ])->assertRedirect(route('sections.index'));
+
+            $this->assertDatabaseHas('sections', ['code' => $code]);
+        }
+    }
+
+    // ── Policy unit tests ─────────────────────────────────────────────────────
+
+    public function test_policy_view_any_denied_without_sections_view_ability(): void
+    {
+        $user = User::factory()->create();
+
+        $this->assertFalse($user->can('viewAny', Section::class));
+    }
+
+    public function test_policy_view_denied_without_sections_view_ability(): void
+    {
+        $user = User::factory()->create();
+        $section = Section::factory()->create();
+
+        $this->assertFalse($user->can('view', $section));
+    }
+
+    public function test_policy_create_denied_without_sections_manage_ability(): void
+    {
+        $user = User::factory()->create();
+
+        $this->assertFalse($user->can('create', Section::class));
+    }
+
+    public function test_policy_view_any_granted_with_sections_view_ability(): void
+    {
+        Gate::define('sections.view', fn () => true);
+
+        $user = User::factory()->create();
+
+        $this->assertTrue($user->can('viewAny', Section::class));
+    }
+
+    public function test_policy_create_granted_with_sections_manage_ability(): void
+    {
+        Gate::define('sections.manage', fn () => true);
+
+        $user = User::factory()->create();
+
+        $this->assertTrue($user->can('create', Section::class));
+    }
+}

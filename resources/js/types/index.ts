@@ -37,3 +37,11 @@ export interface User {
     email_verified_at: string | null;
     avatar?: string;
 }
+
+export interface Section {
+    id: number;
+    code: string;
+    name: string;
+    sort_order: number;
+    is_active: boolean;
+}
