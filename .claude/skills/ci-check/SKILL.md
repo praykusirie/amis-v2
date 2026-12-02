@@ -16,6 +16,13 @@ All must pass before any push: `php artisan test`, `vendor/bin/pint --test`,
 `vendor/bin/phpstan analyse --no-progress`, `npm run lint:check`, `npm run types`, `npm run format:check`.
 Show the output. Commit in small, imperative-mood commits.
 
+## 1b. UI changes: browser check
+Before pushing any UI change, run a visual check with playwright-cli:
+open the changed pages at 375 and 1280 px in both light and dark, and report
+what you saw (horizontal overflow, console errors, touch targets under 44 px,
+focus ring visible). Keep screenshots in `playwright-artifacts/`.
+Say clearly what you could not check (e.g. signed-in pages if the user has not logged in).
+
 ## 2. Push and open the PR
 - `git push -u origin task/<id>-<slug>`
 - `gh pr create --base master --title "Task <id>: <summary>" --body "<what changed, tests added, local check output summary>"`

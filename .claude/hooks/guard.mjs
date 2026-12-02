@@ -51,5 +51,44 @@ if (tool === 'Bash') {
     decide('ask', 'Push that is not "git push origin task/<name>". Confirm where it goes.');
   }
   if (/\bgh\s+pr\s+(merge|review)\b|\bgh\s+api\b.*\/merge\b/.test(cmd)) decide('deny', 'Only the human approves or merges pull requests.');
+
+  // playwright-cli: enforce localhost-only URLs.
+  // Checked per command segment so chained commands and wrappers (cmd /c, bash -c, npx, flags) are all covered.
+  // Segments that are free-form text (commit messages, PR bodies) are skipped so mentioning a scheme does not trip the guard.
+  const cmdHasPlaywrightCli = /\bplaywright-cli\b/.test(cmd);
+  for (const seg of cmd.split(/&&|\|\||;|\|/)) {
+    const s = seg.trim();
+    if (/^(git\s+commit|gh\s+pr\s+(create|edit|comment))\b/.test(s)) continue;
+    const segHasPlaywrightCli = /\bplaywright-cli\b/.test(s);
+    // Also catch bare nav-verb segments (goto/open/tab-new without playwright-cli prefix) that
+    // are chained after a playwright-cli invocation earlier in the same command.
+    const isBareNavSeg = !segHasPlaywrightCli && cmdHasPlaywrightCli && /^(open|goto|tab-new)\s+\S/.test(s);
+    if (!segHasPlaywrightCli && !isBareNavSeg) continue;
+    // 1. Dangerous schemes anywhere in the segment
+    if (/(?:^|\s|=|["'])(file|javascript|data|blob|chrome|about):/i.test(s)) {
+      decide('deny', 'playwright-cli: dangerous URL scheme (file:, javascript:, data:, blob:, chrome:, about:) is not allowed.');
+    }
+    if (!segHasPlaywrightCli) continue; // rules 2 and 3 require playwright-cli in this segment
+    // 2. Every scheme:// URL must be http(s) on 127.0.0.1 or localhost, with no credentials
+    for (const [match] of s.matchAll(/[a-zA-Z][a-zA-Z0-9+\-.]*:\/\/[^\s"']+/g)) {
+      let parsed;
+      try { parsed = new URL(match); } catch { decide('deny', 'playwright-cli: unparseable URL.'); }
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') decide('deny', 'playwright-cli: only http/https URLs are allowed.');
+      if (parsed.username || parsed.password) decide('deny', 'playwright-cli: URLs with embedded credentials are not allowed.');
+      if (parsed.hostname !== '127.0.0.1' && parsed.hostname !== 'localhost') {
+        decide('deny', 'playwright-cli: URLs are restricted to 127.0.0.1 and localhost (got: ' + parsed.hostname + ').');
+      }
+    }
+    // 3. For open/goto/tab-new, every non-flag argument must be a localhost URL
+    const nm = s.match(/\bplaywright-cli\b((?:\s+-\S+)*)\s+(open|goto|tab-new)\s+(.+)/);
+    if (nm) {
+      for (const arg of nm[3].trim().split(/\s+/)) {
+        if (!arg || arg.startsWith('-')) continue;
+        if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/\S*)?$/.test(arg.replace(/^["']|["']$/g, ''))) {
+          decide('deny', 'playwright-cli: navigation target must be http(s)://127.0.0.1 or localhost (got: ' + arg + ').');
+        }
+      }
+    }
+  }
 }
 process.exit(0);
