@@ -26,13 +26,24 @@ test('auth layout main-content anchor has tabIndex for focus receipt', function 
         ->toContain('tabIndex={-1}');
 });
 
-test('app layout skip link is present in sidebar header', function () {
-    $src = tsxSource('resources/js/components/app-sidebar-header.tsx');
+test('app layout skip link is first in DOM (in sidebar layout before AppSidebar)', function () {
+    $src = tsxSource('resources/js/layouts/app/app-sidebar-layout.tsx');
 
     expect($src)
         ->toContain('href="#main-content"')
         ->toContain('Skip to main content')
         ->toContain('sr-only');
+
+    // Skip link must appear before <AppSidebar /> in the source so it is first in the DOM
+    $skipPos = strpos($src, 'Skip to main content');
+    $sidebarPos = strpos($src, '<AppSidebar');
+    expect($skipPos)->toBeLessThan($sidebarPos);
+});
+
+test('app sidebar header no longer duplicates the skip link', function () {
+    $src = tsxSource('resources/js/components/app-sidebar-header.tsx');
+
+    expect($src)->not->toContain('Skip to main content');
 });
 
 test('app-content main-content anchor has tabIndex for focus receipt', function () {
@@ -67,4 +78,10 @@ test('settings nav buttons have coarse-pointer min-height', function () {
     $src = tsxSource('resources/js/layouts/settings/layout.tsx');
 
     expect($src)->toContain('[@media(pointer:coarse)]:min-h-11');
+});
+
+test('nav main icons are aria-hidden so adjacent text is the accessible label', function () {
+    $src = tsxSource('resources/js/components/nav-main.tsx');
+
+    expect($src)->toContain('aria-hidden="true"');
 });
