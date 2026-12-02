@@ -27,7 +27,7 @@ Go-live date: to agree after Phase 2, when real speed is known. Recommended: sta
 Exit: CI green on an empty app; login with 2FA works; `php artisan test` passes.
 
 ## Phase 1 – School structure and people (2 weeks)
-- [ ] 1.1 Module skeleton convention (`app/Modules/Core`) and the `new-module` skill verified on it.
+- [x] 1.1 Module skeleton convention (`app/Modules/Core`) and the `new-module` skill verified on it.
 - [ ] 2.1 spatie/laravel-permission with section scoping; seed roles and default permissions (keep v1 keys). — roles before admin pages (decided 2026-12-02)
 - [ ] 1.2 Sections, year groups, classes, academic years, terms: migrations, models, factories, policies, CRUD pages, tests.
 - [ ] 1.3 Staff profiles and users admin (create, deactivate, reset password, force 2FA for admins).
