@@ -70,7 +70,7 @@ if (tool === 'Bash') {
     }
     if (!segHasPlaywrightCli) continue; // rules 2 and 3 require playwright-cli in this segment
     // 2. Every scheme:// URL must be http(s) on 127.0.0.1 or localhost, with no credentials
-    for (const [match] of s.matchAll(/[a-zA-Z][a-zA-Z0-9+\-.]*:\/\/[^\s"']+/g)) {
+    for (const [match] of s.matchAll(/[a-zA-Z][a-zA-Z0-9+\-.]*:\/\/[^\s"'`]+/g)) {
       let parsed;
       try { parsed = new URL(match); } catch { decide('deny', 'playwright-cli: unparseable URL.'); }
       if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') decide('deny', 'playwright-cli: only http/https URLs are allowed.');
