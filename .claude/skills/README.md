@@ -34,7 +34,7 @@ the rules below, follow the rules and note the conflict.
 
 | Skill | Source | Status |
 |---|---|---|
-| `playwright-cli` | Microsoft / Playwright team | Active — installed at `.claude/skills/playwright-cli/` |
+| `playwright-cli` | Microsoft / Playwright team | Active — installed at `.claude/skills/playwright-cli/`. Modified from upstream: the `allowed-tools:` pre-approval header was removed (it allowed every `playwright-cli` and `npx playwright` command, bypassing our allow/ask lists). Direct `npx playwright ...` is denied in `guard.mjs`. Re-running `playwright-cli install --skills` restores the header; remove it again. |
 | `frontend-design` | Anthropic | Active — invoke via `Skill` tool |
 | `impeccable` | Paul Bakaus | **Skipped.** Installs a native binary; hooks bypass model approval; telemetry on by default. All three conflict with CLAUDE.md. |
 | `apple-hig-skills` | raintree-technology | **Deferred.** Repo URL resolves to a renamed project (`hig-doctor`); ships an MCP server and secrets-manager config; individual SKILL.md files not fully audited. Revisit when the repo identity is clear. |

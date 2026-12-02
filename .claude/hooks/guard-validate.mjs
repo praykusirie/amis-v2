@@ -36,6 +36,25 @@ const cases = [
   ['deny',  'wrapper powershell',         'powershell -c "playwright-cli goto evil.example"'],
   ['deny',  'pipe into cli',              'echo x | playwright-cli goto evil.example'],
   ['deny',  'bare goto javascript chain', 'playwright-cli open http://127.0.0.1:8000 && goto javascript:alert(1)'],
+  // direct Playwright (the upstream skill header used to pre-approve "npx playwright:*")
+  ['deny',  'npx playwright screenshot',  'npx playwright screenshot https://evil.example out.png'],
+  ['deny',  'npx playwright open',        'npx playwright open https://evil.example'],
+  ['deny',  'npx playwright codegen',     'npx playwright codegen https://evil.example'],
+  ['deny',  'npx --no-install playwright','npx --no-install playwright open https://evil.example'],
+  ['deny',  'npx playwright test',        'npx playwright test'],
+  ['deny',  'npx playwright install',     'npx playwright install'],
+  ['deny',  'npx playwright cli fallback','npx playwright cli goto https://evil.example'],
+  ['deny',  'chain after git commit (npx)','git commit -m x && npx playwright open evil.example'],
+  ['deny',  'pnpm dlx playwright',        'pnpm dlx playwright open evil.example'],
+  ['deny',  'capitalised verb',           'playwright-cli GOTO evil.example'],
+  ['allow', 'npx playwright-cli localhost','npx playwright-cli goto http://127.0.0.1:8000/'],
+  ['allow', 'commit msg naming npx playwright','git commit -m "docs: do not use npx playwright directly"'],
+  ['allow', 'plain npx vite',             'npx vite build'],
+  ['allow', 'echo mentioning npx playwright','echo "see the note about npx playwright in the README"'],
+  ['allow', 'grep for npx playwright',    'grep -rn "npx playwright" docs'],
+  ['deny',  'wrapper cmd /c npx playwright','cmd /c npx playwright open evil.example'],
+  ['deny',  'wrapper bash -c npx playwright','bash -c "npx playwright open https://evil.example"'],
+  ['deny',  'env assignment before npx',  'CI=1 npx playwright screenshot https://evil.example o.png'],
 ];
 
 let pass = 0, fail = 0;

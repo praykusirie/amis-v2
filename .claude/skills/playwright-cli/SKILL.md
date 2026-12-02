@@ -1,8 +1,14 @@
 ---
 name: playwright-cli
 description: Automate browser interactions, test web pages and work with Playwright tests.
-allowed-tools: Bash(playwright-cli:*) Bash(npx playwright:*) Bash(npx --no-install playwright:*)
 ---
+
+> AMIS project note (modified from upstream): the upstream `allowed-tools:` header, which pre-approved
+> every `playwright-cli` and `npx playwright` command, was REMOVED on purpose. Permissions come only from
+> `.claude/settings.json` (allow/ask lists) and `.claude/hooks/guard.mjs` (localhost-only). Direct
+> `npx playwright ...` is denied by the guard. Re-running `playwright-cli install --skills` restores the
+> upstream header; remove it again after any re-install.
+
 
 # Browser Automation with playwright-cli
 
@@ -407,17 +413,9 @@ playwright-cli kill-all
 
 Package installation and custom `npm` scripts may require separate approval.
 
-If global `playwright-cli` command is not available, try a local version via `npx playwright cli`. It needs Playwright 1.59 or newer:
-
-```bash
-npx --no-install playwright --version
-```
-
-When local version is available, use `npx playwright cli` in all commands. Otherwise, install `playwright-cli` as a global command:
-
-```bash
-npm install -g @playwright/cli@latest
-```
+AMIS project rule: do NOT run `npx playwright ...` (denied by the guard) and do NOT install anything yourself.
+If the global `playwright-cli` command is missing, STOP and ask the user to approve installing the pinned
+version (`npm install -g @playwright/cli@0.1.25`) and the browser download, showing the download source first.
 
 ## Example: Form submission
 
