@@ -23,6 +23,7 @@ Go-live date: to agree after Phase 2, when real speed is known. Recommended: sta
 - [x] 0.7c Security baseline (2FA with laravel/fortify).
 - [x] 0.7 Security baseline: security-headers middleware, rate limits on auth routes, 2FA enabled, no default users (artisan `app:create-admin`).
 - [x] 0.8 App shell: layout, sidebar by role, school branding tokens, light/dark mode.
+- [x] 0.9 Dev tooling: playwright-cli v0.1.25 (global, pinned), localhost-only URL guard with 22-case test suite, design-skills scaffold and skill registry.
 Exit: CI green on an empty app; login with 2FA works; `php artisan test` passes.
 
 ## Phase 1 – School structure and people (2 weeks)
