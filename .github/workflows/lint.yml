@@ -57,3 +57,6 @@ jobs:
 
       - name: TypeScript
         run: npm run types
+
+      - name: Vitest
+        run: npm run test:unit
