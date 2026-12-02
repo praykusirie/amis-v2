@@ -24,6 +24,28 @@ Each module owns its models, policies, controllers, Form Requests, Actions, Jobs
 (`resources/js/pages/<module>/`) and tests. Modules talk through Action classes and events
 (e.g. `ReportCardPublished` → Messaging sends notices).
 
+**Module convention** (established task 1.1)
+- **Autoload**: `"App\\": "app/"` already covers `App\Modules\<Module>\...`. No composer.json change needed.
+- **Service provider**: each module has `app/Modules/<Module>/<Module>ServiceProvider.php`, registered in
+  `bootstrap/providers.php`. It calls `loadRoutesFrom(__DIR__.'/routes.php')` and registers the module policy
+  with `Gate::policy(Model::class, Policy::class)`.
+- **Routes**: `app/Modules/<Module>/routes.php`, wrapped in `Route::middleware(['web', 'auth', 'verified'])`.
+  Explicit `web` is required: routes loaded outside `routes/web.php` don't inherit the web middleware group.
+- **Migrations**: `database/migrations/` standard. No `loadMigrationsFrom` or phpstan config changes needed.
+- **Factories**: `app/Modules/<Module>/Factories/` with namespace `App\Modules\<Module>\Factories\`.
+  Each model overrides `newFactory()`. Larastan annotation: `/** @use HasFactory<ModelFactory> */`.
+- **Seeders**: `database/seeders/` standard.
+- **Permissions bridge** (until task 2.1 adds spatie roles): Policy methods call `$user->can('module.ability')`.
+  Undefined Gate abilities are denied by default. Tests grant/deny with `Gate::define(...)`. When task 2.1
+  ships, spatie's `Gate::before` hook replaces this; remove any placeholder comments in the provider then.
+- **Section codes** (task 1.2 seeds): `early_years`, `primary`, `lower_secondary`, `igcse`, `a_level`.
+
+**Open items**
+- Email verification is not enforced because `User` lacks `MustVerifyEmail`. Do not change here; a later
+  task decides OTP vs password-only parent login (PRD §7.5).
+- Phase 13 import must normalise v1 class names (e.g. "Year 8 C", "Year 12") to match the
+  sections/year-groups structure.
+
 **cPanel constraints**
 - Queue: `database` driver. cPanel cron every minute: `php artisan schedule:run`; scheduler runs
   `queue:work --stop-when-empty --max-time=50`.
