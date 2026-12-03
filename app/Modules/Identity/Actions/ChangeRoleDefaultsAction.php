@@ -66,7 +66,15 @@ class ChangeRoleDefaultsAction
             throw new \InvalidArgumentException('Only super_admin or admin may change role defaults.');
         }
 
-        if (! $isSuperAdmin) {
+        if (! $isSuperAdmin && $roleName === 'super_admin') {
+            throw new \InvalidArgumentException(
+                'Only super_admin may change the super_admin role defaults.'
+            );
+        }
+
+        // super_admin-only permissions may never be a default on any non-super_admin role,
+        // regardless of who the actor is.
+        if ($roleName !== 'super_admin') {
             foreach (self::SUPER_ADMIN_ONLY as $restricted) {
                 if (in_array($restricted, $permissionNames, true)) {
                     throw new \InvalidArgumentException(
@@ -74,11 +82,16 @@ class ChangeRoleDefaultsAction
                     );
                 }
             }
+        }
 
-            if ($roleName === 'super_admin') {
-                throw new \InvalidArgumentException(
-                    'Only super_admin may change the super_admin role defaults.'
-                );
+        // Nobody adds a right to a role that they themselves do not hold.
+        if (! $isSuperAdmin) {
+            foreach ($permissionNames as $perm) {
+                if (! $actor->checkPermissionTo($perm)) {
+                    throw new \InvalidArgumentException(
+                        "You cannot add permission '{$perm}' to a role: you do not hold it."
+                    );
+                }
             }
         }
     }

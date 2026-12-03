@@ -10,15 +10,11 @@ use Illuminate\Support\Facades\DB;
 
 class AssignSectionAction
 {
-    /**
-     * Sections that heads/deputies of secondary may not be assigned to.
-     * head_of_secondary and both deputies are limited to secondary sections only.
-     */
     private const PRIMARY_SECTION_CODES = ['early_years', 'primary'];
 
-    /**
-     * Roles that cannot be assigned to primary/early-years sections.
-     */
+    private const SECONDARY_SECTION_CODES = ['lower_secondary', 'igcse', 'a_level'];
+
+    /** head_of_secondary and deputies: secondary sections only. */
     private const SECONDARY_ONLY_ROLES = [
         'head_of_secondary',
         'deputy_lower_secondary',
@@ -34,7 +30,7 @@ class AssignSectionAction
      */
     public function execute(?User $actor, User $target, array $sectionIds): void
     {
-        $this->authorize($actor);
+        $this->authorize($actor, $target);
 
         $sections = Section::findMany($sectionIds);
 
@@ -55,7 +51,7 @@ class AssignSectionAction
         });
     }
 
-    private function authorize(?User $actor): void
+    private function authorize(?User $actor, User $target): void
     {
         if ($actor === null) {
             throw new \InvalidArgumentException('An actor is required to assign sections.');
@@ -64,24 +60,42 @@ class AssignSectionAction
         if (! $actor->hasRole('super_admin') && ! $actor->hasRole('admin')) {
             throw new \InvalidArgumentException('Only super_admin or admin may assign sections.');
         }
+
+        // Only super_admin may change a super_admin's sections.
+        if ($target->hasRole('super_admin') && ! $actor->hasRole('super_admin')) {
+            throw new \InvalidArgumentException('Only super_admin may change a super_admin\'s sections.');
+        }
     }
 
     /** @param Collection<int, Section> $sections */
     private function validateSectionRestrictions(User $target, $sections): void
     {
-        if (! $target->hasAnyRole(self::SECONDARY_ONLY_ROLES)) {
-            return;
+        // head_of_secondary and deputies: secondary sections only.
+        if ($target->hasAnyRole(self::SECONDARY_ONLY_ROLES)) {
+            $forbidden = $sections->filter(
+                fn (Section $s) => in_array($s->code, self::PRIMARY_SECTION_CODES, true)
+            );
+
+            if ($forbidden->isNotEmpty()) {
+                $names = $forbidden->pluck('name')->join(', ');
+                throw new \InvalidArgumentException(
+                    "head_of_secondary and deputies may not be assigned to primary/early-years sections: {$names}."
+                );
+            }
         }
 
-        $forbidden = $sections->filter(
-            fn (Section $s) => in_array($s->code, self::PRIMARY_SECTION_CODES, true)
-        );
-
-        if ($forbidden->isNotEmpty()) {
-            $names = $forbidden->pluck('name')->join(', ');
-            throw new \InvalidArgumentException(
-                "head_of_secondary and deputies may not be assigned to primary/early-years sections: {$names}."
+        // head_of_primary: primary sections only (early_years and primary).
+        if ($target->hasRole('head_of_primary')) {
+            $forbidden = $sections->filter(
+                fn (Section $s) => in_array($s->code, self::SECONDARY_SECTION_CODES, true)
             );
+
+            if ($forbidden->isNotEmpty()) {
+                $names = $forbidden->pluck('name')->join(', ');
+                throw new \InvalidArgumentException(
+                    "head_of_primary may not be assigned to secondary sections: {$names}."
+                );
+            }
         }
     }
 }

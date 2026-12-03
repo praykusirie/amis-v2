@@ -65,13 +65,14 @@ class GrantPermissionAction
             throw new \InvalidArgumentException('Only super_admin may modify a super_admin account.');
         }
 
-        if (! $isSuperAdmin && in_array($permissionName, self::SUPER_ADMIN_ONLY, true)) {
+        // super_admin-only permissions may never be granted to a non-super_admin user, even by super_admin.
+        if (in_array($permissionName, self::SUPER_ADMIN_ONLY, true) && ! $target->hasRole('super_admin')) {
             throw new \InvalidArgumentException(
-                "'{$permissionName}' may only be granted by super_admin."
+                "'{$permissionName}' may only be held by super_admin."
             );
         }
 
-        // Nobody grants what they don't hold themselves (super_admin exempted by check above).
+        // Nobody grants what they don't hold themselves (super_admin exempted by role bypass above).
         if (! $isSuperAdmin && ! $actor->checkPermissionTo($permissionName)) {
             throw new \InvalidArgumentException(
                 "You cannot grant a permission you do not hold: '{$permissionName}'."
