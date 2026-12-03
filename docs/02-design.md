@@ -95,19 +95,46 @@ spatie/laravel-permission roles with default permissions, plus per-user grants a
 `user_permission_revokes` (permission_id FK). Section scoping via `user_sections` pivot (not spatie teams).
 
 **14 canonical roles** (task 2.1):
-`super_admin`, `admin`, `head_of_school`, `head_of_secondary`, `deputy_lower_secondary`,
-`deputy_upper_secondary`, `form_teacher`, `subject_teacher`, `exam_reviewer`,
-`print_coordinator`, `admission_officer`, `accountant`, `sms_manager`, `parent`.
+`super_admin`, `admin`, `head_of_primary`, `head_of_secondary`, `deputy_lower_secondary`,
+`deputy_upper_secondary`, `homeroom_teacher`, `assistant_teacher`, `subject_teacher`,
+`exam_reviewer`, `print_coordinator`, `admission_officer`, `accountant`, `parent`.
+(v1 `form_teacher` = `homeroom_teacher`. No CPA role; Music/Art/PE use `subject_teacher`.)
 
-- `super_admin` only: `trash.purge`, `sms.manage`. Granting these to any other role is refused.
+Role defaults (from spec):
+- `super_admin`: all permissions.
+- `admin`: all permissions except `trash.purge` and `sms.manage`.
+- `head_of_primary` / `head_of_secondary` (same list): students full + SIS + settings + branding +
+  homeroom.assign/manage + teaching_load + classes + subjects + admission full + attendance.daily full +
+  planning full + accounts + parents + sms.send + trash.view/restore + rules + users.manage + reports.
+- `deputy_lower_secondary` / `deputy_upper_secondary`: subset of heads (no settings/branding/SIS/admission.review/
+  homeroom.assign/teaching_load/attendance.daily.manage/planning.manage); same trash.view/restore.
+- `homeroom_teacher`: students.view/add/edit/photo + attendance.daily full + planning.view/manage +
+  results.save + reports.generate + examinations.submit.
+- `assistant_teacher`: same minus students.photo, planning, and without deputy.all_classes.
+- `subject_teacher`: students.view + results.save + planning.view/manage + examinations.submit.
+- `exam_reviewer`: examinations.review.
+- `print_coordinator`: examinations.print + examinations.edit_copies.
+- `admission_officer`: admission.view/manage + students.view/add/edit/photo + attendance.daily.view.
+- `accountant`: accounts.manage + parents.manage + students.view + sms.send.
 - `parent`: no permissions, no section scope.
-- `head_of_secondary` and deputies: secondary sections only (not `early_years`, `primary`).
-- `print_coordinator`: one primary section + one secondary section max.
-- `exam_reviewer`: only assignable to `head_of_secondary` or deputy users.
 
-v1 permission keys preserved: `examinations.submit|review|print|edit_copies`, `results.save`,
-`reports.generate`, `trash.restore`, `trash.purge`, `deputy.all_classes`, `result_entry_sub_windows`,
-`management.assign_users`, `sms.center`, `sms.audit.all`, `sms.manage`, `files.download`.
+Permission constraints:
+- `trash.purge` and `sms.manage`: super_admin ONLY. Refused on grant/role-default to any other user or role, even if the actor is super_admin.
+- Never a role default below admin: `deputy.all_classes`, `files.download`, `sms.center`, `sms.audit.all`.
+- Admin/super_admin-only defaults: `result_entry_sub_windows`, `sections.manage`, `users.edit_others`,
+  `subjects.assign`, `management.assign_users`, `stream_transfer.manage`, `rollover.manage`.
+
+Section rules:
+- `head_of_primary`: early_years and primary only.
+- `head_of_secondary` and deputies: lower_secondary, igcse, a_level only (primary refused).
+- Assigning a secondary-only role to a user who already has a primary section is refused, and vice versa.
+- Only super_admin may change a super_admin's sections.
+- `exam_reviewer` is an extra role, only assignable to a head or deputy.
+
+`reports.generate` from `homeroom_teacher`/`assistant_teacher` role works for primary/early-years
+classes only. A direct per-user grant allows secondary. Heads/deputies/admin are not limited.
+Enforcement deferred to task 1.6 when classes exist (open item in 03-plan.md).
+
 All checks in Policies via `$user->can('module.ability')`; the UI only hides.
 A permission-matrix test (task 2.3) covers every role × ability.
 
