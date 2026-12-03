@@ -6,13 +6,29 @@ use App\Models\User;
 use App\Modules\Core\Http\Requests\StoreSectionRequest;
 use App\Modules\Core\Models\Section;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
 class SectionTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+
+    private function grantPermissions(User $user, string ...$names): void
+    {
+        foreach ($names as $name) {
+            Permission::firstOrCreate(['name' => $name]);
+        }
+        $user->givePermissionTo($names);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
 
     // ── Route registration ────────────────────────────────────────────────────
 
@@ -60,9 +76,9 @@ class SectionTest extends TestCase
 
     public function test_authenticated_user_with_view_permission_gets_index_page(): void
     {
-        Gate::define('sections.view', fn () => true);
-
-        $this->actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.view');
+        $this->actingAs($user);
 
         $this->get(route('sections.index'))
             ->assertOk()
@@ -86,10 +102,9 @@ class SectionTest extends TestCase
 
     public function test_authenticated_user_with_manage_permission_can_store_section(): void
     {
-        Gate::define('sections.view', fn () => true);
-        Gate::define('sections.manage', fn () => true);
-
-        $this->actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.view', 'sections.manage');
+        $this->actingAs($user);
 
         $this->post(route('sections.store'), [
             'code' => 'primary',
@@ -104,11 +119,11 @@ class SectionTest extends TestCase
 
     public function test_duplicate_code_is_rejected(): void
     {
-        Gate::define('sections.manage', fn () => true);
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.manage');
+        $this->actingAs($user);
 
         Section::factory()->create(['code' => 'primary']);
-
-        $this->actingAs(User::factory()->create());
 
         $this->post(route('sections.store'), [
             'code' => 'primary',
@@ -118,9 +133,9 @@ class SectionTest extends TestCase
 
     public function test_bad_code_format_is_rejected(): void
     {
-        Gate::define('sections.manage', fn () => true);
-
-        $this->actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.manage');
+        $this->actingAs($user);
 
         $this->post(route('sections.store'), [
             'code' => 'Has Spaces',
@@ -130,9 +145,9 @@ class SectionTest extends TestCase
 
     public function test_code_over_50_chars_is_rejected(): void
     {
-        Gate::define('sections.manage', fn () => true);
-
-        $this->actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.manage');
+        $this->actingAs($user);
 
         $this->post(route('sections.store'), [
             'code' => str_repeat('a', 51),
@@ -142,9 +157,9 @@ class SectionTest extends TestCase
 
     public function test_name_over_100_chars_is_rejected(): void
     {
-        Gate::define('sections.manage', fn () => true);
-
-        $this->actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.manage');
+        $this->actingAs($user);
 
         $this->post(route('sections.store'), [
             'code' => 'test',
@@ -158,10 +173,9 @@ class SectionTest extends TestCase
      */
     public function test_name_with_surrounding_spaces_is_stored_trimmed(): void
     {
-        Gate::define('sections.view', fn () => true);
-        Gate::define('sections.manage', fn () => true);
-
-        $this->actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.view', 'sections.manage');
+        $this->actingAs($user);
 
         $this->post(route('sections.store'), [
             'code' => 'primary',
@@ -177,9 +191,9 @@ class SectionTest extends TestCase
      */
     public function test_validated_with_key_returns_the_code_string(): void
     {
-        Gate::define('sections.manage', fn () => true);
-
-        $this->actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.manage');
+        $this->actingAs($user);
 
         Route::post('/__test/validated-key', function (StoreSectionRequest $request) {
             return response()->json(['result' => $request->validated('code')]);
@@ -195,10 +209,9 @@ class SectionTest extends TestCase
 
     public function test_v1_codes_pass_validation(): void
     {
-        Gate::define('sections.view', fn () => true);
-        Gate::define('sections.manage', fn () => true);
-
-        $this->actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.view', 'sections.manage');
+        $this->actingAs($user);
 
         foreach (['lower_secondary', 'igcse', 'a_level'] as $i => $code) {
             $this->post(route('sections.store'), [
@@ -237,18 +250,16 @@ class SectionTest extends TestCase
 
     public function test_policy_view_any_granted_with_sections_view_ability(): void
     {
-        Gate::define('sections.view', fn () => true);
-
         $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.view');
 
         $this->assertTrue($user->can('viewAny', Section::class));
     }
 
     public function test_policy_create_granted_with_sections_manage_ability(): void
     {
-        Gate::define('sections.manage', fn () => true);
-
         $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.manage');
 
         $this->assertTrue($user->can('create', Section::class));
     }

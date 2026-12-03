@@ -35,9 +35,10 @@ Each module owns its models, policies, controllers, Form Requests, Actions, Jobs
 - **Factories**: `app/Modules/<Module>/Factories/` with namespace `App\Modules\<Module>\Factories\`.
   Each model overrides `newFactory()`. Larastan annotation: `/** @use HasFactory<ModelFactory> */`.
 - **Seeders**: `database/seeders/` standard.
-- **Permissions bridge** (until task 2.1 adds spatie roles): Policy methods call `$user->can('module.ability')`.
-  Undefined Gate abilities are denied by default. Tests grant/deny with `Gate::define(...)`. When task 2.1
-  ships, spatie's `Gate::before` hook replaces this; remove any placeholder comments in the provider then.
+- **Permissions** (task 2.1 shipped): spatie/laravel-permission with `register_permission_check_method = false`.
+  One `Gate::before` in `IdentityServiceProvider`: super_admin bypass → revoke check (`user_permission_revokes`)
+  → `checkPermissionTo` fallback. Policy methods call `$user->can('module.ability')` as before.
+  Tests grant permissions with `Permission::firstOrCreate` + `givePermissionTo`; never `Gate::define`.
 - **Section codes** (task 1.2 seeds): `early_years`, `primary`, `lower_secondary`, `igcse`, `a_level`.
 
 **v1 mapping notes** (reference for tasks 1.2 and Phase 13)
@@ -90,14 +91,25 @@ Every class has one assessment scheme (data, not code):
 Marks grid, validation, grade calculation, comments and report layout all read the scheme.
 
 ## 5. Roles and permissions
-spatie/laravel-permission roles with default permissions, plus per-user grants and revokes (like v1
-`user_permissions`). Every role can be scoped to sections.
+spatie/laravel-permission roles with default permissions, plus per-user grants and revokes stored in
+`user_permission_revokes` (permission_id FK). Section scoping via `user_sections` pivot (not spatie teams).
 
-Roles: super_admin, head_of_school, section_head, deputy, homeroom_teacher, assistant_teacher,
-subject_teacher, exam_reviewer, print_coordinator, admission_officer, accountant, parent.
-Keep the v1 permission keys where they exist (e.g. `examinations.submit|review|print|edit_copies`,
-`results.save`, `reports.generate`, `trash.restore`, `trash.purge`, `deputy.all_classes`).
-All checks in Policies; the UI only hides. A permission-matrix test covers every role × ability.
+**14 canonical roles** (task 2.1):
+`super_admin`, `admin`, `head_of_school`, `head_of_secondary`, `deputy_lower_secondary`,
+`deputy_upper_secondary`, `form_teacher`, `subject_teacher`, `exam_reviewer`,
+`print_coordinator`, `admission_officer`, `accountant`, `sms_manager`, `parent`.
+
+- `super_admin` only: `trash.purge`, `sms.manage`. Granting these to any other role is refused.
+- `parent`: no permissions, no section scope.
+- `head_of_secondary` and deputies: secondary sections only (not `early_years`, `primary`).
+- `print_coordinator`: one primary section + one secondary section max.
+- `exam_reviewer`: only assignable to `head_of_secondary` or deputy users.
+
+v1 permission keys preserved: `examinations.submit|review|print|edit_copies`, `results.save`,
+`reports.generate`, `trash.restore`, `trash.purge`, `deputy.all_classes`, `result_entry_sub_windows`,
+`management.assign_users`, `sms.center`, `sms.audit.all`, `sms.manage`, `files.download`.
+All checks in Policies via `$user->can('module.ability')`; the UI only hides.
+A permission-matrix test (task 2.3) covers every role × ability.
 
 ## 6. Exam and worksheet printing
 Tables (from v1): `examination_windows`, `examination_submissions`, `examination_excuse_requests`.
