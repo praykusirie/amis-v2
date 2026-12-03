@@ -29,6 +29,7 @@ The current phase and its tasks are in docs/03-plan.md. Do only the task you are
 5. Commit small: one logical change per commit, message in imperative mood.
 6. Ship with the `ci-check` skill: work on a `task/<id>-<slug>` branch, push it, open a PR to `master`,
    watch CI, fix until green, then tick the task in docs/03-plan.md on that branch. The human merges.
+7. Legacy cross-check (every task): before planning, compare with docs/legacy/v1_schema_structure_only.sql, the v1 PHP (praykusirie/amis-gradebook-new), the primary Apps Script (praykusirie/amis-gradebook) and the primary report templates in the school Drive; put a 'v1 check' table in the plan. The v1 repo lags production, so ask when it is silent. Never open a real data dump or migration data files.
 
 ## Architecture rules
 - Modular monolith: code lives under `app/Modules/<Module>/` (Models, Http/Controllers, Http/Requests,
