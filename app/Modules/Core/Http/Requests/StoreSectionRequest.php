@@ -23,15 +23,4 @@ class StoreSectionRequest extends FormRequest
             'is_active' => ['nullable', 'boolean'],
         ];
     }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function validated($key = null, $default = null): mixed
-    {
-        $data = parent::validated($key, $default);
-        $data['name'] = trim($data['name']);
-
-        return $data;
-    }
 }

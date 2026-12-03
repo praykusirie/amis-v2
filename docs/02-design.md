@@ -40,6 +40,15 @@ Each module owns its models, policies, controllers, Form Requests, Actions, Jobs
   ships, spatie's `Gate::before` hook replaces this; remove any placeholder comments in the provider then.
 - **Section codes** (task 1.2 seeds): `early_years`, `primary`, `lower_secondary`, `igcse`, `a_level`.
 
+**v1 mapping notes** (reference for tasks 1.2 and Phase 13)
+- v1 `academic_stages.stage_key` and `stage_name` become `sections.code` and `sections.name`.
+- v1 `classes` hang directly off a `stage_id`; task 1.2 adds `year_groups` in between.
+- v1 `classes.homeroom_teacher_id` moves to `class_staff` (role: homeroom/assistant).
+- v1 term lifecycle columns (`status`, `results_released`, `is_locked`, `unlock_until`, `allow_edit`) and
+  `academic_years.is_current` must be included in task 1.2's terms and academic-years migrations.
+- Phase 13 import needs a legacy-id mapping table (e.g. `legacy_id_maps`) to link imported v1 rows to
+  their new IDs without storing raw v1 IDs in domain columns.
+
 **Open items**
 - Email verification is not enforced because `User` lacks `MustVerifyEmail`. Do not change here; a later
   task decides OTP vs password-only parent login (PRD §7.5).

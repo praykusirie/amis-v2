@@ -3,6 +3,7 @@
 namespace Tests\Feature\Core;
 
 use App\Models\User;
+use App\Modules\Core\Http\Requests\StoreSectionRequest;
 use App\Modules\Core\Models\Section;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
@@ -151,7 +152,11 @@ class SectionTest extends TestCase
         ])->assertSessionHasErrors('name');
     }
 
-    public function test_name_is_trimmed_before_storing(): void
+    /**
+     * TrimStrings middleware trims all string input before it reaches validation,
+     * so no validated() override is needed in StoreSectionRequest.
+     */
+    public function test_name_with_surrounding_spaces_is_stored_trimmed(): void
     {
         Gate::define('sections.view', fn () => true);
         Gate::define('sections.manage', fn () => true);
@@ -164,6 +169,28 @@ class SectionTest extends TestCase
         ])->assertRedirect(route('sections.index'));
 
         $this->assertDatabaseHas('sections', ['name' => 'Primary']);
+    }
+
+    /**
+     * validated('code') must return a plain string — not broken by an override
+     * that attempts $data['name'] on a non-array value.
+     */
+    public function test_validated_with_key_returns_the_code_string(): void
+    {
+        Gate::define('sections.manage', fn () => true);
+
+        $this->actingAs(User::factory()->create());
+
+        Route::post('/__test/validated-key', function (StoreSectionRequest $request) {
+            return response()->json(['result' => $request->validated('code')]);
+        });
+
+        $this->post('/__test/validated-key', [
+            'code' => 'primary',
+            'name' => 'Primary',
+        ])
+            ->assertOk()
+            ->assertJsonPath('result', 'primary');
     }
 
     public function test_v1_codes_pass_validation(): void
