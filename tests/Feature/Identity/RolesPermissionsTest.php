@@ -13,6 +13,7 @@ use App\Modules\Identity\Models\UserPermissionRevoke;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\SectionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -67,21 +68,11 @@ class RolesPermissionsTest extends TestCase
         }
     }
 
-    public function test_seeder_creates_all_permissions(): void
-    {
-        $this->seed(RolesAndPermissionsSeeder::class);
-
-        foreach (['trash.purge', 'sms.manage', 'sections.view', 'results.save', 'reports.generate'] as $perm) {
-            $this->assertTrue(Permission::where('name', $perm)->exists(), "Permission '{$perm}' was not created.");
-        }
-    }
-
     public function test_parent_role_has_no_permissions(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
 
-        $parent = Role::findByName('parent');
-        $this->assertCount(0, $parent->permissions);
+        $this->assertCount(0, Role::findByName('parent')->permissions);
     }
 
     public function test_trash_purge_only_on_super_admin(): void
@@ -110,15 +101,12 @@ class RolesPermissionsTest extends TestCase
     {
         $this->seed(RolesAndPermissionsSeeder::class);
 
-        // Admin removes all permissions from homeroom_teacher.
         $role = Role::findByName('homeroom_teacher');
         $role->syncPermissions([]);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        // Re-run the seeder.
         $this->seed(RolesAndPermissionsSeeder::class);
 
-        // The role still has no permissions — seeder must NOT restore them.
         $this->assertCount(0, $role->fresh()->permissions);
     }
 
@@ -126,16 +114,159 @@ class RolesPermissionsTest extends TestCase
     {
         $this->seed(RolesAndPermissionsSeeder::class);
 
-        // All roles and permissions now exist. Simulate a new permission being added next time.
-        // We delete it so it appears "new" on re-seed.
         Permission::where('name', 'sections.manage')->delete();
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        // Re-seed — sections.manage is new this time and should go to super_admin and admin.
         $this->seed(RolesAndPermissionsSeeder::class);
 
         $this->assertTrue(Role::findByName('super_admin')->hasPermissionTo('sections.manage'));
         $this->assertTrue(Role::findByName('admin')->hasPermissionTo('sections.manage'));
+    }
+
+    // ── Full role-permissions table (written from spec, not from seeder) ────────
+
+    /**
+     * @return array<string, array{string, string[]}>
+     */
+    public static function rolePermissionsProvider(): array
+    {
+        // Sorted alphabetically within each list for deterministic comparison.
+        $allPermissions = [
+            'accounts.manage', 'admission.manage', 'admission.review', 'admission.view',
+            'attendance.daily.manage', 'attendance.daily.view',
+            'branding.manage', 'classes.manage',
+            'deputy.all_classes',
+            'examinations.edit_copies', 'examinations.print', 'examinations.review', 'examinations.submit',
+            'files.download',
+            'homeroom.assign', 'homeroom.manage',
+            'manage_student_sis_data', 'management.assign_users',
+            'parents.manage', 'planning.approve', 'planning.manage', 'planning.manage_all', 'planning.view',
+            'reports.generate', 'reports.twm_toggle', 'result_entry_sub_windows', 'results.save',
+            'rollover.manage', 'rules.manage',
+            'sections.manage', 'sections.view',
+            'settings.manage',
+            'sms.audit.all', 'sms.center', 'sms.manage', 'sms.send',
+            'stream_transfer.manage', 'students.add', 'students.delete', 'students.edit',
+            'students.photo', 'students.subject_assign', 'students.subjects.manage', 'students.view',
+            'subjects.assign', 'subjects.manage',
+            'teaching_load.manage', 'trash.purge', 'trash.restore', 'trash.view',
+            'users.edit_others', 'users.manage',
+        ];
+
+        // admin = everything except trash.purge and sms.manage
+        $adminPermissions = array_values(array_diff($allPermissions, ['trash.purge', 'sms.manage']));
+
+        $headsPermissions = [
+            'accounts.manage', 'admission.manage', 'admission.review', 'admission.view',
+            'attendance.daily.manage', 'attendance.daily.view',
+            'branding.manage', 'classes.manage',
+            'homeroom.assign', 'homeroom.manage',
+            'manage_student_sis_data',
+            'parents.manage', 'planning.approve', 'planning.manage', 'planning.manage_all', 'planning.view',
+            'reports.generate', 'reports.twm_toggle', 'results.save',
+            'rules.manage',
+            'sections.view', 'settings.manage', 'sms.send',
+            'students.add', 'students.delete', 'students.edit',
+            'students.photo', 'students.subject_assign', 'students.subjects.manage', 'students.view',
+            'subjects.manage',
+            'teaching_load.manage', 'trash.restore', 'trash.view',
+            'users.manage',
+        ];
+
+        $deputiesPermissions = [
+            'accounts.manage', 'admission.manage', 'admission.view',
+            'attendance.daily.view',
+            'classes.manage',
+            'parents.manage', 'planning.approve', 'planning.manage_all', 'planning.view',
+            'reports.generate', 'reports.twm_toggle', 'results.save',
+            'rules.manage',
+            'sections.view', 'sms.send',
+            'students.add', 'students.delete', 'students.edit',
+            'students.photo', 'students.subject_assign', 'students.subjects.manage', 'students.view',
+            'subjects.manage',
+            'trash.restore', 'trash.view',
+            'users.manage',
+        ];
+
+        return [
+            'super_admin' => ['super_admin', $allPermissions],
+            'admin' => ['admin', $adminPermissions],
+            'head_of_primary' => ['head_of_primary', $headsPermissions],
+            'head_of_secondary' => ['head_of_secondary', $headsPermissions],
+            'deputy_lower_secondary' => ['deputy_lower_secondary', $deputiesPermissions],
+            'deputy_upper_secondary' => ['deputy_upper_secondary', $deputiesPermissions],
+            'homeroom_teacher' => ['homeroom_teacher', [
+                'attendance.daily.manage', 'attendance.daily.view',
+                'examinations.submit',
+                'planning.manage', 'planning.view',
+                'reports.generate', 'results.save',
+                'sections.view',
+                'students.add', 'students.edit', 'students.photo', 'students.view',
+            ]],
+            'assistant_teacher' => ['assistant_teacher', [
+                'attendance.daily.manage', 'attendance.daily.view',
+                'examinations.submit',
+                'reports.generate', 'results.save',
+                'sections.view',
+                'students.add', 'students.edit', 'students.view',
+            ]],
+            'subject_teacher' => ['subject_teacher', [
+                'examinations.submit',
+                'planning.manage', 'planning.view',
+                'results.save',
+                'sections.view',
+                'students.view',
+            ]],
+            'exam_reviewer' => ['exam_reviewer', [
+                'examinations.review',
+                'sections.view',
+            ]],
+            'print_coordinator' => ['print_coordinator', [
+                'examinations.edit_copies', 'examinations.print',
+                'sections.view',
+            ]],
+            'admission_officer' => ['admission_officer', [
+                'admission.manage', 'admission.view',
+                'attendance.daily.view',
+                'sections.view',
+                'students.add', 'students.edit', 'students.photo', 'students.view',
+            ]],
+            'accountant' => ['accountant', [
+                'accounts.manage',
+                'parents.manage',
+                'sections.view',
+                'sms.send',
+                'students.view',
+            ]],
+            'parent' => ['parent', []],
+        ];
+    }
+
+    /**
+     * Assert each role has exactly the permissions from the spec — nothing missing, nothing extra.
+     *
+     * @param  string[]  $expectedPermissions
+     */
+    #[DataProvider('rolePermissionsProvider')]
+    public function test_role_has_exact_permissions(string $roleName, array $expectedPermissions): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $role = Role::findByName($roleName);
+        $actual = $role->permissions->pluck('name')->sort()->values()->toArray();
+        sort($expectedPermissions);
+
+        $missing = array_values(array_diff($expectedPermissions, $actual));
+        $extra = array_values(array_diff($actual, $expectedPermissions));
+
+        $this->assertEmpty(
+            $missing,
+            "Role '{$roleName}' is missing permissions: ".implode(', ', $missing)
+        );
+        $this->assertEmpty(
+            $extra,
+            "Role '{$roleName}' has unexpected extra permissions: ".implode(', ', $extra)
+        );
     }
 
     // ── Gate::before ───────────────────────────────────────────────────────────
@@ -147,7 +278,6 @@ class RolesPermissionsTest extends TestCase
         $user = User::factory()->create();
         $user->assignRole('super_admin');
 
-        // Even a permission that doesn't exist as a row is granted to super_admin.
         $this->assertTrue($user->can('some.nonexistent.ability'));
     }
 
@@ -172,7 +302,6 @@ class RolesPermissionsTest extends TestCase
         $teacher = User::factory()->create();
         $teacher->assignRole('homeroom_teacher');
 
-        // Revoke results.save which the homeroom role grants.
         (new RevokePermissionAction)->execute($admin, $teacher, 'results.save');
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -182,9 +311,6 @@ class RolesPermissionsTest extends TestCase
 
     public function test_policy_can_run_when_permission_not_in_db(): void
     {
-        // With no permissions seeded, can('viewAny', Section::class) should reach the SectionPolicy.
-        // SectionPolicy calls $user->can('sections.view') which returns false.
-        // The policy returns false → assertFalse.
         $user = User::factory()->create();
 
         $this->assertFalse($user->can('viewAny', Section::class));
@@ -192,7 +318,40 @@ class RolesPermissionsTest extends TestCase
 
     // ── GrantPermissionAction ──────────────────────────────────────────────────
 
-    public function test_grant_refuses_trash_purge_to_non_super_admin(): void
+    public function test_grant_refuses_trash_purge_to_non_super_admin_user(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $superAdmin = User::factory()->create();
+        $superAdmin->assignRole('super_admin');
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        // Even super_admin actor cannot grant trash.purge to a non-super_admin user.
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/trash\.purge/');
+
+        (new GrantPermissionAction)->execute($superAdmin, $admin, 'trash.purge');
+    }
+
+    public function test_grant_refuses_sms_manage_to_non_super_admin_user(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $superAdmin = User::factory()->create();
+        $superAdmin->assignRole('super_admin');
+
+        $target = User::factory()->create();
+        $target->assignRole('admin');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/sms\.manage/');
+
+        (new GrantPermissionAction)->execute($superAdmin, $target, 'sms.manage');
+    }
+
+    public function test_grant_refuses_trash_purge_even_when_actor_is_admin(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
 
@@ -203,22 +362,8 @@ class RolesPermissionsTest extends TestCase
         $target->assignRole('homeroom_teacher');
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessageMatches('/trash\.purge/');
 
         (new GrantPermissionAction)->execute($admin, $target, 'trash.purge');
-    }
-
-    public function test_grant_refuses_sms_manage_to_non_super_admin(): void
-    {
-        $this->seed(RolesAndPermissionsSeeder::class);
-
-        $admin = User::factory()->create();
-        $admin->assignRole('admin');
-
-        $target = User::factory()->create();
-
-        $this->expectException(\InvalidArgumentException::class);
-        (new GrantPermissionAction)->execute($admin, $target, 'sms.manage');
     }
 
     public function test_grant_refuses_permission_actor_does_not_hold(): void
@@ -228,7 +373,6 @@ class RolesPermissionsTest extends TestCase
         $admin = User::factory()->create();
         $admin->assignRole('admin');
 
-        // Create a permission that is NOT in admin's default role set.
         Permission::create(['name' => 'custom.unreachable']);
 
         $target = User::factory()->create();
@@ -239,7 +383,7 @@ class RolesPermissionsTest extends TestCase
         (new GrantPermissionAction)->execute($admin, $target, 'custom.unreachable');
     }
 
-    public function test_super_admin_can_grant_trash_purge(): void
+    public function test_super_admin_can_grant_trash_purge_to_another_super_admin(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
 
@@ -247,23 +391,13 @@ class RolesPermissionsTest extends TestCase
         $superAdmin->assignRole('super_admin');
 
         $target = User::factory()->create();
-        $target->assignRole('admin');
+        $target->assignRole('super_admin');
 
-        // super_admin granting trash.purge to another super_admin would be normal,
-        // but to admin it should be refused; super_admin granting to themselves is fine.
-        // Test the case explicitly: super_admin grants trash.purge to target admin → refused
-        // because target is admin not super_admin, but the action itself is not blocked for super_admin actor.
-        // The action allows the grant; it's the ChangeRoleDefaults that restricts role defaults.
-        // Per the plan: "ONLY super_admin holds trash.purge" means only super_admin role default has it.
-        // But a super_admin actor CAN grant it directly to anyone (direct grant, not role default).
-        // This is by design — the plan says "granting them to anyone else must be refused" means refused
-        // for non-super_admin actors. A super_admin actor can do anything.
+        // super_admin granting trash.purge to a super_admin user is fine (they already hold it).
         (new GrantPermissionAction)->execute($superAdmin, $target, 'trash.purge');
 
-        // Verify audit was logged.
         $this->assertDatabaseHas('audit_events', [
             'action' => 'permission.granted',
-            'entity_type' => User::class,
             'entity_id' => (string) $target->id,
         ]);
     }
@@ -279,18 +413,17 @@ class RolesPermissionsTest extends TestCase
 
         $perm = Permission::findByName('results.save');
 
-        // Create a revoke first.
         UserPermissionRevoke::create([
             'user_id' => $target->id,
             'permission_id' => $perm->id,
         ]);
 
-        $this->assertDatabaseHas('user_permission_revokes', ['user_id' => $target->id]);
-
-        // Now grant the permission → revoke should be deleted.
         (new GrantPermissionAction)->execute($superAdmin, $target, 'results.save');
 
-        $this->assertDatabaseMissing('user_permission_revokes', ['user_id' => $target->id, 'permission_id' => $perm->id]);
+        $this->assertDatabaseMissing('user_permission_revokes', [
+            'user_id' => $target->id,
+            'permission_id' => $perm->id,
+        ]);
     }
 
     // ── RevokePermissionAction ─────────────────────────────────────────────────
@@ -367,7 +500,6 @@ class RolesPermissionsTest extends TestCase
         $admin = User::factory()->create();
         $admin->assignRole('admin');
 
-        // A plain teacher cannot receive exam_reviewer.
         $teacher = User::factory()->create();
         $teacher->assignRole('homeroom_teacher');
 
@@ -390,6 +522,60 @@ class RolesPermissionsTest extends TestCase
         (new AssignRoleAction)->execute($admin, $deputy, 'exam_reviewer');
 
         $this->assertTrue($deputy->fresh()->hasRole('exam_reviewer'));
+    }
+
+    public function test_assigning_head_of_secondary_role_refused_if_target_has_primary_section(): void
+    {
+        $this->seed(SectionSeeder::class);
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $target = User::factory()->create();
+        // Give target a primary section first.
+        $primary = Section::where('code', 'primary')->firstOrFail();
+        $target->sections()->attach($primary->id);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/primary sections/');
+
+        (new AssignRoleAction)->execute($admin, $target, 'head_of_secondary');
+    }
+
+    public function test_assigning_deputy_role_refused_if_target_has_primary_section(): void
+    {
+        $this->seed(SectionSeeder::class);
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $target = User::factory()->create();
+        $earlyYears = Section::where('code', 'early_years')->firstOrFail();
+        $target->sections()->attach($earlyYears->id);
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        (new AssignRoleAction)->execute($admin, $target, 'deputy_upper_secondary');
+    }
+
+    public function test_assigning_head_of_primary_role_refused_if_target_has_secondary_section(): void
+    {
+        $this->seed(SectionSeeder::class);
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $target = User::factory()->create();
+        $secondary = Section::where('code', 'lower_secondary')->firstOrFail();
+        $target->sections()->attach($secondary->id);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/secondary sections/');
+
+        (new AssignRoleAction)->execute($admin, $target, 'head_of_primary');
     }
 
     public function test_assign_role_logs_audit_event(): void
@@ -450,6 +636,44 @@ class RolesPermissionsTest extends TestCase
         (new AssignSectionAction)->execute($admin, $deputy, [$earlyYears->id]);
     }
 
+    public function test_head_of_primary_cannot_be_assigned_secondary_section(): void
+    {
+        $this->seed(SectionSeeder::class);
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $head = User::factory()->create();
+        $head->assignRole('head_of_primary');
+
+        $secondary = Section::where('code', 'lower_secondary')->firstOrFail();
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/secondary/i');
+
+        (new AssignSectionAction)->execute($admin, $head, [$secondary->id]);
+    }
+
+    public function test_admin_cannot_change_super_admin_sections(): void
+    {
+        $this->seed(SectionSeeder::class);
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $superAdmin = User::factory()->create();
+        $superAdmin->assignRole('super_admin');
+
+        $section = Section::where('code', 'primary')->firstOrFail();
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/super_admin/i');
+
+        (new AssignSectionAction)->execute($admin, $superAdmin, [$section->id]);
+    }
+
     public function test_homeroom_teacher_can_be_assigned_primary_section(): void
     {
         $this->seed(SectionSeeder::class);
@@ -470,29 +694,46 @@ class RolesPermissionsTest extends TestCase
 
     // ── ChangeRoleDefaultsAction ───────────────────────────────────────────────
 
-    public function test_change_role_defaults_refuses_trash_purge_on_non_super_admin_role(): void
+    public function test_change_role_defaults_refuses_trash_purge_on_any_non_super_admin_role(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
 
-        $admin = User::factory()->create();
-        $admin->assignRole('admin');
+        $superAdmin = User::factory()->create();
+        $superAdmin->assignRole('super_admin');
 
+        // Even super_admin actor cannot add trash.purge to the admin role defaults.
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageMatches('/trash\.purge/');
 
-        (new ChangeRoleDefaultsAction)->execute($admin, 'admin', ['results.save', 'trash.purge']);
+        (new ChangeRoleDefaultsAction)->execute($superAdmin, 'admin', ['results.save', 'trash.purge']);
     }
 
-    public function test_change_role_defaults_refuses_sms_manage_on_non_super_admin_role(): void
+    public function test_change_role_defaults_refuses_sms_manage_on_any_non_super_admin_role(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $superAdmin = User::factory()->create();
+        $superAdmin->assignRole('super_admin');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/sms\.manage/');
+
+        (new ChangeRoleDefaultsAction)->execute($superAdmin, 'homeroom_teacher', ['results.save', 'sms.manage']);
+    }
+
+    public function test_change_role_defaults_refuses_permission_actor_does_not_hold(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
 
         $admin = User::factory()->create();
         $admin->assignRole('admin');
 
-        $this->expectException(\InvalidArgumentException::class);
+        Permission::create(['name' => 'custom.unreachable']);
 
-        (new ChangeRoleDefaultsAction)->execute($admin, 'homeroom_teacher', ['results.save', 'sms.manage']);
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/custom\.unreachable/');
+
+        (new ChangeRoleDefaultsAction)->execute($admin, 'homeroom_teacher', ['results.save', 'custom.unreachable']);
     }
 
     // ── UserPolicy ─────────────────────────────────────────────────────────────
@@ -552,6 +793,65 @@ class RolesPermissionsTest extends TestCase
         $this->assertEquals($teacher->id, $visible->first()->id);
     }
 
+    // ── Permission keys that must stay super_admin/admin only ──────────────────
+
+    public function test_deputy_all_classes_is_never_a_role_default_below_admin(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        foreach (['deputy_lower_secondary', 'deputy_upper_secondary', 'homeroom_teacher'] as $role) {
+            $this->assertFalse(
+                Role::findByName($role)->hasPermissionTo('deputy.all_classes'),
+                "Role '{$role}' should NOT have deputy.all_classes."
+            );
+        }
+    }
+
+    public function test_files_download_is_never_a_role_default_below_admin(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        foreach (['head_of_primary', 'homeroom_teacher', 'subject_teacher'] as $role) {
+            $this->assertFalse(
+                Role::findByName($role)->hasPermissionTo('files.download'),
+                "Role '{$role}' should NOT have files.download."
+            );
+        }
+    }
+
+    public function test_stream_transfer_manage_is_super_admin_and_admin_only(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $this->assertTrue(Role::findByName('super_admin')->hasPermissionTo('stream_transfer.manage'));
+        $this->assertTrue(Role::findByName('admin')->hasPermissionTo('stream_transfer.manage'));
+        $this->assertFalse(Role::findByName('head_of_primary')->hasPermissionTo('stream_transfer.manage'));
+        $this->assertFalse(Role::findByName('head_of_secondary')->hasPermissionTo('stream_transfer.manage'));
+    }
+
+    public function test_homeroom_assign_is_on_both_heads_not_deputies(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $this->assertTrue(Role::findByName('head_of_primary')->hasPermissionTo('homeroom.assign'));
+        $this->assertTrue(Role::findByName('head_of_secondary')->hasPermissionTo('homeroom.assign'));
+        $this->assertFalse(Role::findByName('deputy_lower_secondary')->hasPermissionTo('homeroom.assign'));
+    }
+
+    public function test_trash_restore_is_on_heads_and_deputies(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        foreach (['head_of_primary', 'head_of_secondary', 'deputy_lower_secondary', 'deputy_upper_secondary'] as $role) {
+            $this->assertTrue(
+                Role::findByName($role)->hasPermissionTo('trash.restore'),
+                "Role '{$role}' should have trash.restore."
+            );
+        }
+
+        $this->assertFalse(Role::findByName('homeroom_teacher')->hasPermissionTo('trash.restore'));
+    }
+
     // ── CreateAdminCommand ─────────────────────────────────────────────────────
 
     public function test_create_admin_command_assigns_super_admin_role(): void
@@ -567,7 +867,6 @@ class RolesPermissionsTest extends TestCase
 
     public function test_create_admin_command_works_without_seeded_roles(): void
     {
-        // Roles not seeded — the command must create super_admin role on the fly.
         $this->assertDatabaseEmpty('roles');
 
         $this->artisan('app:create-admin', ['--name' => 'Jane Admin', '--email' => 'jane@example.com'])
@@ -576,8 +875,7 @@ class RolesPermissionsTest extends TestCase
             ->assertExitCode(0);
 
         $this->assertDatabaseHas('roles', ['name' => 'super_admin']);
-        $user = User::where('email', 'jane@example.com')->firstOrFail();
-        $this->assertTrue($user->hasRole('super_admin'));
+        $this->assertTrue(User::where('email', 'jane@example.com')->firstOrFail()->hasRole('super_admin'));
     }
 
     public function test_create_admin_command_logs_audit_event_with_null_actor(): void
