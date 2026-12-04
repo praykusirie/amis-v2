@@ -17,10 +17,10 @@ description: Scaffold a new feature module or entity the AMIS way (migration, mo
 - **Factories**: `app/Modules/<Module>/Factories/` with namespace `App\Modules\<Module>\Factories\`.
   Each model overrides `newFactory()` and adds `/** @use HasFactory<ModelFactory> */` for Larastan.
 - **Seeders**: `database/seeders/` standard. No new seeder in skeleton tasks.
-- **Permissions bridge** (until task 2.1 adds spatie roles): Policy methods call `$user->can('module.ability')`.
-  No `Gate::define` defaults — undefined abilities are denied. Tests grant/deny with `Gate::define(...)`.
-  When task 2.1 ships, spatie's `Gate::before` takes over; remove this bridge section from the skill
-  and update tests to use real roles.
+- **Permissions** (task 2.1 shipped): Policy methods call `$user->can('module.ability')`. Never `Gate::define`.
+  Tests create real permissions with `Permission::firstOrCreate(['name' => 'ability.name'])` + `$user->givePermissionTo(...)`,
+  or seed a role and call `$user->assignRole('role_name')`.
+  Call `app(PermissionRegistrar::class)->forgetCachedPermissions()` in `setUp()` and after each permission change.
 - **Input trimming**: Laravel's `TrimStrings` middleware (web stack default) trims all string input before
   validation. Do not override `validated()` in Form Requests to trim; calling `validated('key')` on an
   overridden method returns a scalar, breaking any array access on the result.

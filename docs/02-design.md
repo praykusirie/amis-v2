@@ -35,9 +35,10 @@ Each module owns its models, policies, controllers, Form Requests, Actions, Jobs
 - **Factories**: `app/Modules/<Module>/Factories/` with namespace `App\Modules\<Module>\Factories\`.
   Each model overrides `newFactory()`. Larastan annotation: `/** @use HasFactory<ModelFactory> */`.
 - **Seeders**: `database/seeders/` standard.
-- **Permissions bridge** (until task 2.1 adds spatie roles): Policy methods call `$user->can('module.ability')`.
-  Undefined Gate abilities are denied by default. Tests grant/deny with `Gate::define(...)`. When task 2.1
-  ships, spatie's `Gate::before` hook replaces this; remove any placeholder comments in the provider then.
+- **Permissions** (task 2.1 shipped): spatie/laravel-permission with `register_permission_check_method = false`.
+  One `Gate::before` in `IdentityServiceProvider`: super_admin bypass → revoke check (`user_permission_revokes`)
+  → `checkPermissionTo` fallback. Policy methods call `$user->can('module.ability')` as before.
+  Tests grant permissions with `Permission::firstOrCreate` + `givePermissionTo`; never `Gate::define`.
 - **Section codes** (task 1.2 seeds): `early_years`, `primary`, `lower_secondary`, `igcse`, `a_level`.
 
 **v1 mapping notes** (reference for tasks 1.2 and Phase 13)
@@ -90,14 +91,52 @@ Every class has one assessment scheme (data, not code):
 Marks grid, validation, grade calculation, comments and report layout all read the scheme.
 
 ## 5. Roles and permissions
-spatie/laravel-permission roles with default permissions, plus per-user grants and revokes (like v1
-`user_permissions`). Every role can be scoped to sections.
+spatie/laravel-permission roles with default permissions, plus per-user grants and revokes stored in
+`user_permission_revokes` (permission_id FK). Section scoping via `user_sections` pivot (not spatie teams).
 
-Roles: super_admin, head_of_school, section_head, deputy, homeroom_teacher, assistant_teacher,
-subject_teacher, exam_reviewer, print_coordinator, admission_officer, accountant, parent.
-Keep the v1 permission keys where they exist (e.g. `examinations.submit|review|print|edit_copies`,
-`results.save`, `reports.generate`, `trash.restore`, `trash.purge`, `deputy.all_classes`).
-All checks in Policies; the UI only hides. A permission-matrix test covers every role × ability.
+**14 canonical roles** (task 2.1):
+`super_admin`, `admin`, `head_of_primary`, `head_of_secondary`, `deputy_lower_secondary`,
+`deputy_upper_secondary`, `homeroom_teacher`, `assistant_teacher`, `subject_teacher`,
+`exam_reviewer`, `print_coordinator`, `admission_officer`, `accountant`, `parent`.
+(v1 `form_teacher` = `homeroom_teacher`. No CPA role; Music/Art/PE use `subject_teacher`.)
+
+Role defaults (from spec):
+- `super_admin`: all permissions.
+- `admin`: all permissions except `trash.purge` and `sms.manage`.
+- `head_of_primary` / `head_of_secondary` (same list): students full + SIS + settings + branding +
+  homeroom.assign/manage + teaching_load + classes + subjects + admission full + attendance.daily full +
+  planning full + accounts + parents + sms.send + trash.view/restore + rules + users.manage + reports.
+- `deputy_lower_secondary` / `deputy_upper_secondary`: subset of heads (no settings/branding/SIS/admission.review/
+  homeroom.assign/teaching_load/attendance.daily.manage/planning.manage); same trash.view/restore.
+- `homeroom_teacher`: students.view/add/edit/photo + attendance.daily full + planning.view/manage +
+  results.save + reports.generate + examinations.submit.
+- `assistant_teacher`: same minus students.photo, planning, and without deputy.all_classes.
+- `subject_teacher`: students.view + results.save + planning.view/manage + examinations.submit.
+- `exam_reviewer`: examinations.review.
+- `print_coordinator`: examinations.print + examinations.edit_copies.
+- `admission_officer`: admission.view/manage + students.view/add/edit/photo + attendance.daily.view.
+- `accountant`: accounts.manage + parents.manage + students.view + sms.send.
+- `parent`: no permissions, no section scope.
+
+Permission constraints:
+- `trash.purge` and `sms.manage`: super_admin ONLY. Refused on grant/role-default to any other user or role, even if the actor is super_admin.
+- Never a role default below admin: `deputy.all_classes`, `files.download`, `sms.center`, `sms.audit.all`.
+- Admin/super_admin-only defaults: `result_entry_sub_windows`, `sections.manage`, `users.edit_others`,
+  `subjects.assign`, `management.assign_users`, `stream_transfer.manage`, `rollover.manage`.
+
+Section rules:
+- `head_of_primary`: early_years and primary only.
+- `head_of_secondary` and deputies: lower_secondary, igcse, a_level only (primary refused).
+- Assigning a secondary-only role to a user who already has a primary section is refused, and vice versa.
+- Only super_admin may change a super_admin's sections.
+- `exam_reviewer` is an extra role, only assignable to a head or deputy.
+
+`reports.generate` from `homeroom_teacher`/`assistant_teacher` role works for primary/early-years
+classes only. A direct per-user grant allows secondary. Heads/deputies/admin are not limited.
+Enforcement deferred to task 1.6 when classes exist (open item in 03-plan.md).
+
+All checks in Policies via `$user->can('module.ability')`; the UI only hides.
+A permission-matrix test (task 2.3) covers every role × ability.
 
 ## 6. Exam and worksheet printing
 Tables (from v1): `examination_windows`, `examination_submissions`, `examination_excuse_requests`.

@@ -28,19 +28,24 @@ Exit: CI green on an empty app; login with 2FA works; `php artisan test` passes.
 
 ## Phase 1 – School structure and people (2 weeks)
 - [x] 1.1 Module skeleton convention (`app/Modules/Core`) and the `new-module` skill verified on it.
-- [ ] 2.1 spatie/laravel-permission with section scoping; seed roles and default permissions (keep v1 keys). — roles before admin pages (decided 2026-12-02)
+- [x] 2.1 spatie/laravel-permission with section scoping; seed roles and default permissions (keep v1 keys). — roles before admin pages (decided 2026-12-02)
 - [ ] 1.2 Sections, year groups, classes, academic years, terms: migrations, models, factories, policies, CRUD pages, tests.
 - [ ] 1.3 Staff profiles and users admin (create, deactivate, reset password, force 2FA for admins).
 - [ ] 1.4 Students + enrollments (one class per year, history kept) with search and filters.
 - [ ] 1.5 Guardians: link parent users to many students; sibling matching by email/phone.
 - [ ] 1.6 Subjects, teacher assignments, class staff (homeroom/assistant), student subjects.
+  List-query section scoping and its tests belong here: a multi-section teacher sees exactly their sections, admin sees a newly added section, and head_of_primary cannot see secondary.
 - [ ] 1.7 CSV/XLSX import for students and staff (queued, with error report).
 Exit: an admin can set up a full year for all sections; permission tests pass.
 
 ## Phase 2 – Roles and permissions (1 week)
-- [ ] 2.2 Per-user grant/revoke UI (like v1 Users screen).
+- [ ] 2.2 Role-level permission toggles plus per-user grant and revoke UI (like v1 Users screen), for all 14 roles.
 - [ ] 2.3 Permission-matrix test (every role × ability).
 Exit: matrix test green; a deputy cannot see other sections.
+
+**Open item (task 1.6):** `reports.generate` via the `homeroom_teacher`/`assistant_teacher` role must be
+limited to primary/early-years classes; a direct per-user grant allows secondary. Enforcement requires
+class data (task 1.6). Until then it is not enforced; note it in the Phase 4 report-card task.
 
 ## Phase 3 – Assessment engine and marks entry (3 weeks)
 Schemes, components, grade scales; numeric weighted, numeric primary, CPA ratings, Skill-3/4,
@@ -52,11 +57,16 @@ Templates per section; queued PDF generation and class zips; homeroom comment re
 publish; email/SMS dispatch with logs and retries; signed parent download links.
 
 ## Phase 5 – Attendance (1 week)
-Daily attendance, term totals feeding reports.
+Reception dashboard with day/week/month views. All-classes snapshot per date: students, present,
+absent, late, excused, not recorded, % present, recorded by, updated at. Per-class register as
+saved by homeroom or assistant teachers. Per-student history. Alerts for unrecorded classes and
+consecutive absences. Export. Clearing limited to today. Term totals feeding reports.
 
 ## Phase 6 – Exams and worksheet printing (1.5 weeks)
-Windows with countdown, uploads, review, print queue, batches, revisions, excuse requests, notices,
-download logging.
+Rebuild from the v1 database: examination_windows; submissions (including printing_instructions,
+print_batch, copies_printed, print_count); excuse requests. Additions: document_type (exam|worksheet),
+needed_by date. Good resubmission flow: rejected → resubmit as new row with revision_of.
+Print queue sorted by needed_by; batch; adjust copies; mark printed with copies. Download logging.
 
 ## Phase 7 – Parent portal (1.5 weeks)
 Child switcher, reports, attendance, homework, exam timetable, notices; mobile first.
@@ -68,7 +78,10 @@ Schemes of work, lesson plans with approval and framework codes, homework with f
 Admissions register and history, approve/enroll, health, SEN, discipline, financial clearance.
 
 ## Phase 10 – Finance (2.5 weeks)
-Fee structures, invoices, revisions, payments, family statements, accountant messages.
+Section and class lists with fee balances and drill-down. Server-side search, filters, pagination,
+export. Overdue ageing and defaulters list. Family statement. Void with reason, audited.
+Report-card hold with reason and auto-release on payment. Fee structures per class, stage or all.
+Tuition split 50/35/15, other fees 100% Term 1 (stored as data, not code). SMS reminders.
 
 ## Phase 11 – Messaging (1 week)
 SMS centre (RodSMS), contacts, departments, logs; email templates; WhatsApp if a provider is chosen.
@@ -78,6 +91,13 @@ Audit log viewer, recycle bin (restore/purge), year rollover wizard, stream tran
 
 ## Phase 13 – Data migration (2 weeks)
 `legacy:import-v1` and `legacy:import-primary`, reconciliation reports, file copy, dry-run mode.
+
+v1 permission import strategy:
+- v1 stores grants only (additive). Import grants that exceed v2 role defaults.
+- List conflicts for review before importing: deputy holding trash.purge; receptionist holding
+  delete, SIS, stream_transfer or examinations.print (never auto-convert to print_coordinator).
+- List deputies who reviewed exams as exam_reviewer candidates.
+- CPA teachers become subject_teacher.
 
 ## Phase 14 – Hardening and go-live (2–3 weeks)
 Security review (OWASP checklist), performance pass, accessibility pass, backups and restore test,
