@@ -85,9 +85,10 @@ class ChangeRoleDefaultsAction
         }
 
         // Nobody adds a right to a role that they themselves do not hold.
+        // Use can() so the actor's own revokes are respected.
         if (! $isSuperAdmin) {
             foreach ($permissionNames as $perm) {
-                if (! $actor->checkPermissionTo($perm)) {
+                if (! $actor->can($perm)) {
                     throw new \InvalidArgumentException(
                         "You cannot add permission '{$perm}' to a role: you do not hold it."
                     );

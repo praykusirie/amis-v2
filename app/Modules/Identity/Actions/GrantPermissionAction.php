@@ -73,7 +73,8 @@ class GrantPermissionAction
         }
 
         // Nobody grants what they don't hold themselves (super_admin exempted by role bypass above).
-        if (! $isSuperAdmin && ! $actor->checkPermissionTo($permissionName)) {
+        // Use can() so the actor's own revokes are respected.
+        if (! $isSuperAdmin && ! $actor->can($permissionName)) {
             throw new \InvalidArgumentException(
                 "You cannot grant a permission you do not hold: '{$permissionName}'."
             );

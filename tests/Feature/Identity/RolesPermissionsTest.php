@@ -426,6 +426,66 @@ class RolesPermissionsTest extends TestCase
         ]);
     }
 
+    // ── Audit rows ─────────────────────────────────────────────────────────────
+
+    public function test_grant_permission_logs_audit_row(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $teacher = User::factory()->create();
+
+        (new GrantPermissionAction)->execute($admin, $teacher, 'sections.view');
+
+        $this->assertDatabaseHas('audit_events', [
+            'action' => 'permission.granted',
+            'entity_type' => User::class,
+            'entity_id' => (string) $teacher->id,
+            'actor_id' => $admin->id,
+        ]);
+    }
+
+    public function test_revoke_permission_logs_audit_row(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $teacher = User::factory()->create();
+        $teacher->assignRole('homeroom_teacher');
+
+        (new RevokePermissionAction)->execute($admin, $teacher, 'results.save');
+
+        $this->assertDatabaseHas('audit_events', [
+            'action' => 'permission.revoked',
+            'entity_type' => User::class,
+            'entity_id' => (string) $teacher->id,
+            'actor_id' => $admin->id,
+        ]);
+    }
+
+    public function test_change_role_defaults_logs_audit_row(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $superAdmin = User::factory()->create();
+        $superAdmin->assignRole('super_admin');
+
+        $role = Role::findByName('homeroom_teacher');
+
+        (new ChangeRoleDefaultsAction)->execute($superAdmin, 'homeroom_teacher', ['results.save']);
+
+        $this->assertDatabaseHas('audit_events', [
+            'action' => 'role.permissions_changed',
+            'entity_type' => Role::class,
+            'entity_id' => (string) $role->id,
+            'actor_id' => $superAdmin->id,
+        ]);
+    }
+
     // ── RevokePermissionAction ─────────────────────────────────────────────────
 
     public function test_revoke_creates_row_in_user_permission_revokes(): void
@@ -850,6 +910,128 @@ class RolesPermissionsTest extends TestCase
         }
 
         $this->assertFalse(Role::findByName('homeroom_teacher')->hasPermissionTo('trash.restore'));
+    }
+
+    // ── Revoke isolation and seeder safety ────────────────────────────────────
+
+    public function test_revoke_affects_one_user_only(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $teacher1 = User::factory()->create();
+        $teacher1->assignRole('homeroom_teacher');
+
+        $teacher2 = User::factory()->create();
+        $teacher2->assignRole('homeroom_teacher');
+
+        (new RevokePermissionAction)->execute($admin, $teacher1, 'results.save');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $this->assertFalse($teacher1->can('results.save'));
+        $this->assertTrue($teacher2->can('results.save'));
+    }
+
+    public function test_re_seeding_keeps_user_grants_and_revokes(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $teacher = User::factory()->create();
+        $teacher->assignRole('homeroom_teacher');
+
+        // Direct grant: sections.manage is not in homeroom_teacher defaults.
+        $teacher->givePermissionTo('sections.manage');
+
+        // Direct revoke: remove results.save via revoke table.
+        (new RevokePermissionAction)->execute($admin, $teacher, 'results.save');
+        $perm = Permission::findByName('results.save');
+
+        // Re-seed.
+        $this->seed(RolesAndPermissionsSeeder::class);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        // Direct grant preserved.
+        $this->assertTrue($teacher->fresh()->hasDirectPermission('sections.manage'));
+
+        // Revoke row preserved.
+        $this->assertDatabaseHas('user_permission_revokes', [
+            'user_id' => $teacher->id,
+            'permission_id' => $perm->id,
+        ]);
+    }
+
+    // ── Revoked right blocks real HTTP route ──────────────────────────────────
+
+    public function test_revoked_right_returns_403_on_real_route(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $teacher = User::factory()->create();
+        $teacher->assignRole('homeroom_teacher'); // sections.view is in homeroom_teacher defaults
+
+        // Before revoke: access is allowed.
+        $this->actingAs($teacher)->get(route('sections.index'))->assertOk();
+
+        // Revoke sections.view.
+        (new RevokePermissionAction)->execute($admin, $teacher, 'sections.view');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        // After revoke: 403.
+        $this->actingAs($teacher)->get(route('sections.index'))->assertForbidden();
+    }
+
+    // ── Grant/change-defaults check respects actor revokes ────────────────────
+
+    public function test_grant_check_uses_actors_own_revokes(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $superAdmin = User::factory()->create();
+        $superAdmin->assignRole('super_admin');
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        // Revoke sections.manage from the admin actor.
+        (new RevokePermissionAction)->execute($superAdmin, $admin, 'sections.manage');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $target = User::factory()->create();
+
+        // Admin no longer holds sections.manage (revoked) so cannot grant it.
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/sections\.manage/');
+
+        (new GrantPermissionAction)->execute($admin, $target, 'sections.manage');
+    }
+
+    public function test_change_role_defaults_check_uses_actors_own_revokes(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $superAdmin = User::factory()->create();
+        $superAdmin->assignRole('super_admin');
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        // Revoke sections.manage from the admin actor.
+        (new RevokePermissionAction)->execute($superAdmin, $admin, 'sections.manage');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        // Admin no longer holds sections.manage so cannot add it to a role.
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/sections\.manage/');
+
+        (new ChangeRoleDefaultsAction)->execute($admin, 'homeroom_teacher', ['results.save', 'sections.manage']);
     }
 
     // ── CreateAdminCommand ─────────────────────────────────────────────────────

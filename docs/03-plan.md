@@ -34,6 +34,7 @@ Exit: CI green on an empty app; login with 2FA works; `php artisan test` passes.
 - [ ] 1.4 Students + enrollments (one class per year, history kept) with search and filters.
 - [ ] 1.5 Guardians: link parent users to many students; sibling matching by email/phone.
 - [ ] 1.6 Subjects, teacher assignments, class staff (homeroom/assistant), student subjects.
+  List-query section scoping and its tests belong here: a multi-section teacher sees exactly their sections, admin sees a newly added section, and head_of_primary cannot see secondary.
 - [ ] 1.7 CSV/XLSX import for students and staff (queued, with error report).
 Exit: an admin can set up a full year for all sections; permission tests pass.
 
