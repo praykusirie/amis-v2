@@ -7,7 +7,11 @@ use App\Modules\Core\Factories\LevelTermFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property Carbon|null $unlock_until
+ */
 class LevelTerm extends Model
 {
     /** @use HasFactory<LevelTermFactory> */

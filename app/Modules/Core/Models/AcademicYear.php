@@ -6,7 +6,12 @@ use App\Modules\Core\Factories\AcademicYearFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property Carbon $start_date
+ * @property Carbon $end_date
+ */
 class AcademicYear extends Model
 {
     /** @use HasFactory<AcademicYearFactory> */
