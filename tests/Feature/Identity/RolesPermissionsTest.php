@@ -132,6 +132,7 @@ class RolesPermissionsTest extends TestCase
     {
         // Sorted alphabetically within each list for deterministic comparison.
         $allPermissions = [
+            'academic_years.manage', 'academic_years.view',
             'accounts.manage', 'admission.manage', 'admission.review', 'admission.view',
             'attendance.daily.manage', 'attendance.daily.view',
             'branding.manage', 'classes.manage',
@@ -139,6 +140,7 @@ class RolesPermissionsTest extends TestCase
             'examinations.edit_copies', 'examinations.print', 'examinations.review', 'examinations.submit',
             'files.download',
             'homeroom.assign', 'homeroom.manage',
+            'level_terms.manage', 'level_terms.view',
             'manage_student_sis_data', 'management.assign_users',
             'parents.manage', 'planning.approve', 'planning.manage', 'planning.manage_all', 'planning.view',
             'reports.generate', 'reports.twm_toggle', 'result_entry_sub_windows', 'results.save',
@@ -149,7 +151,8 @@ class RolesPermissionsTest extends TestCase
             'stream_transfer.manage', 'students.add', 'students.delete', 'students.edit',
             'students.photo', 'students.subject_assign', 'students.subjects.manage', 'students.view',
             'subjects.assign', 'subjects.manage',
-            'teaching_load.manage', 'trash.purge', 'trash.restore', 'trash.view',
+            'teaching_load.manage', 'terms.manage', 'terms.view',
+            'trash.purge', 'trash.restore', 'trash.view',
             'users.edit_others', 'users.manage',
         ];
 
@@ -157,10 +160,12 @@ class RolesPermissionsTest extends TestCase
         $adminPermissions = array_values(array_diff($allPermissions, ['trash.purge', 'sms.manage']));
 
         $headsPermissions = [
+            'academic_years.view',
             'accounts.manage', 'admission.manage', 'admission.review', 'admission.view',
             'attendance.daily.manage', 'attendance.daily.view',
             'branding.manage', 'classes.manage',
             'homeroom.assign', 'homeroom.manage',
+            'level_terms.manage', 'level_terms.view',
             'manage_student_sis_data',
             'parents.manage', 'planning.approve', 'planning.manage', 'planning.manage_all', 'planning.view',
             'reports.generate', 'reports.twm_toggle', 'results.save',
@@ -169,14 +174,17 @@ class RolesPermissionsTest extends TestCase
             'students.add', 'students.delete', 'students.edit',
             'students.photo', 'students.subject_assign', 'students.subjects.manage', 'students.view',
             'subjects.manage',
-            'teaching_load.manage', 'trash.restore', 'trash.view',
+            'teaching_load.manage', 'terms.view',
+            'trash.restore', 'trash.view',
             'users.manage',
         ];
 
         $deputiesPermissions = [
+            'academic_years.view',
             'accounts.manage', 'admission.manage', 'admission.view',
             'attendance.daily.view',
             'classes.manage',
+            'level_terms.manage', 'level_terms.view',
             'parents.manage', 'planning.approve', 'planning.manage_all', 'planning.view',
             'reports.generate', 'reports.twm_toggle', 'results.save',
             'rules.manage',
@@ -184,6 +192,7 @@ class RolesPermissionsTest extends TestCase
             'students.add', 'students.delete', 'students.edit',
             'students.photo', 'students.subject_assign', 'students.subjects.manage', 'students.view',
             'subjects.manage',
+            'terms.view',
             'trash.restore', 'trash.view',
             'users.manage',
         ];
@@ -196,47 +205,68 @@ class RolesPermissionsTest extends TestCase
             'deputy_lower_secondary' => ['deputy_lower_secondary', $deputiesPermissions],
             'deputy_upper_secondary' => ['deputy_upper_secondary', $deputiesPermissions],
             'homeroom_teacher' => ['homeroom_teacher', [
+                'academic_years.view',
                 'attendance.daily.manage', 'attendance.daily.view',
                 'examinations.submit',
+                'level_terms.view',
                 'planning.manage', 'planning.view',
                 'reports.generate', 'results.save',
                 'sections.view',
                 'students.add', 'students.edit', 'students.photo', 'students.view',
+                'terms.view',
             ]],
             'assistant_teacher' => ['assistant_teacher', [
+                'academic_years.view',
                 'attendance.daily.manage', 'attendance.daily.view',
                 'examinations.submit',
+                'level_terms.view',
                 'reports.generate', 'results.save',
                 'sections.view',
                 'students.add', 'students.edit', 'students.view',
+                'terms.view',
             ]],
             'subject_teacher' => ['subject_teacher', [
+                'academic_years.view',
                 'examinations.submit',
+                'level_terms.view',
                 'planning.manage', 'planning.view',
                 'results.save',
                 'sections.view',
                 'students.view',
+                'terms.view',
             ]],
             'exam_reviewer' => ['exam_reviewer', [
+                'academic_years.view',
                 'examinations.review',
+                'level_terms.view',
                 'sections.view',
+                'terms.view',
             ]],
             'print_coordinator' => ['print_coordinator', [
+                'academic_years.view',
                 'examinations.edit_copies', 'examinations.print',
+                'level_terms.view',
                 'sections.view',
+                'terms.view',
             ]],
             'admission_officer' => ['admission_officer', [
+                'academic_years.view',
                 'admission.manage', 'admission.view',
                 'attendance.daily.view',
+                'level_terms.view',
                 'sections.view',
                 'students.add', 'students.edit', 'students.photo', 'students.view',
+                'terms.view',
             ]],
             'accountant' => ['accountant', [
+                'academic_years.view',
                 'accounts.manage',
+                'level_terms.view',
                 'parents.manage',
                 'sections.view',
                 'sms.send',
                 'students.view',
+                'terms.view',
             ]],
             'parent' => ['parent', []],
         ];
