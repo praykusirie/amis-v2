@@ -4,12 +4,16 @@ namespace App\Modules\Core;
 
 use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\LevelTerm;
+use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Models\YearGroup;
 use App\Modules\Core\Policies\AcademicYearPolicy;
+use App\Modules\Core\Policies\ClassPolicy;
 use App\Modules\Core\Policies\LevelTermPolicy;
 use App\Modules\Core\Policies\SectionPolicy;
 use App\Modules\Core\Policies\TermPolicy;
+use App\Modules\Core\Policies\YearGroupPolicy;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -20,6 +24,8 @@ class CoreServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__.'/routes.php');
 
         Gate::policy(Section::class, SectionPolicy::class);
+        Gate::policy(YearGroup::class, YearGroupPolicy::class);
+        Gate::policy(SchoolClass::class, ClassPolicy::class);
         Gate::policy(AcademicYear::class, AcademicYearPolicy::class);
         Gate::policy(Term::class, TermPolicy::class);
         Gate::policy(LevelTerm::class, LevelTermPolicy::class);

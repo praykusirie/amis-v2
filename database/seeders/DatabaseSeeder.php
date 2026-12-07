@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             SectionSeeder::class,
             RolesAndPermissionsSeeder::class,
             AcademicYearSeeder::class,
+            YearGroupSeeder::class,
         ]);
     }
 }

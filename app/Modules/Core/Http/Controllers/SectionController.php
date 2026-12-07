@@ -3,8 +3,11 @@
 namespace App\Modules\Core\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Core\Actions\DeleteSectionAction;
 use App\Modules\Core\Actions\StoreSectionAction;
+use App\Modules\Core\Actions\UpdateSectionAction;
 use App\Modules\Core\Http\Requests\StoreSectionRequest;
+use App\Modules\Core\Http\Requests\UpdateSectionRequest;
 use App\Modules\Core\Models\Section;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -21,6 +24,7 @@ class SectionController extends Controller
 
         return Inertia::render('core/sections/index', [
             'sections' => Section::orderBy('sort_order')->orderBy('name')->get(),
+            'canManage' => request()->user()->can('sections.manage'),
         ]);
     }
 
@@ -28,7 +32,38 @@ class SectionController extends Controller
     {
         $this->authorize('create', Section::class);
 
-        $action->execute($request->validated());
+        $action->execute($request->validated(), $request->user());
+
+        return to_route('sections.index');
+    }
+
+    public function edit(Section $section): Response
+    {
+        $this->authorize('update', $section);
+
+        return Inertia::render('core/sections/edit', [
+            'section' => $section,
+        ]);
+    }
+
+    public function update(UpdateSectionRequest $request, Section $section, UpdateSectionAction $action): RedirectResponse
+    {
+        try {
+            $action->execute($section, $request->validated(), $request->user());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->withErrors(['section' => $e->getMessage()])->withInput();
+        }
+
+        return to_route('sections.index');
+    }
+
+    public function destroy(Section $section, DeleteSectionAction $action): RedirectResponse
+    {
+        try {
+            $action->execute($section, request()->user());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->withErrors(['section' => $e->getMessage()]);
+        }
 
         return to_route('sections.index');
     }

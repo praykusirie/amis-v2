@@ -75,6 +75,31 @@ export interface Term {
     level_terms?: LevelTerm[];
 }
 
+export interface YearGroup {
+    id: number;
+    section_id: number;
+    name: string;
+    separate_stream: boolean;
+    sort_order: number;
+    is_active: boolean;
+    created_at: string;
+    updated_at: string;
+    section?: Section;
+    classes?: SchoolClass[];
+}
+
+export interface SchoolClass {
+    id: number;
+    year_group_id: number;
+    stream: string | null;
+    stream_key: string;
+    is_active: boolean;
+    display_name: string;
+    created_at: string;
+    updated_at: string;
+    year_group?: YearGroup;
+}
+
 export interface AcademicYear {
     id: number;
     year_label: string;
