@@ -257,6 +257,44 @@ class RolesAndPermissionsSeeder extends Seeder
         ],
         'sections.manage' => ['super_admin', 'admin'],
 
+        // ── Academic years ────────────────────────────────────────────────────────
+        'academic_years.view' => [
+            'super_admin', 'admin',
+            'head_of_primary', 'head_of_secondary',
+            'deputy_lower_secondary', 'deputy_upper_secondary',
+            'homeroom_teacher', 'assistant_teacher', 'subject_teacher',
+            'exam_reviewer', 'print_coordinator',
+            'admission_officer', 'accountant',
+        ],
+        'academic_years.manage' => ['super_admin', 'admin'],
+
+        // ── Terms ─────────────────────────────────────────────────────────────────
+        'terms.view' => [
+            'super_admin', 'admin',
+            'head_of_primary', 'head_of_secondary',
+            'deputy_lower_secondary', 'deputy_upper_secondary',
+            'homeroom_teacher', 'assistant_teacher', 'subject_teacher',
+            'exam_reviewer', 'print_coordinator',
+            'admission_officer', 'accountant',
+        ],
+        'terms.manage' => ['super_admin', 'admin'],
+
+        // ── Level terms ───────────────────────────────────────────────────────────
+        'level_terms.view' => [
+            'super_admin', 'admin',
+            'head_of_primary', 'head_of_secondary',
+            'deputy_lower_secondary', 'deputy_upper_secondary',
+            'homeroom_teacher', 'assistant_teacher', 'subject_teacher',
+            'exam_reviewer', 'print_coordinator',
+            'admission_officer', 'accountant',
+        ],
+        // LevelTermPolicy also enforces section-scoping on top of this permission
+        'level_terms.manage' => [
+            'super_admin', 'admin',
+            'head_of_primary', 'head_of_secondary',
+            'deputy_lower_secondary', 'deputy_upper_secondary',
+        ],
+
         // ── Admin/super_admin-only operations ────────────────────────────────────
         'stream_transfer.manage' => ['super_admin', 'admin'],
         'rollover.manage' => ['super_admin', 'admin'],

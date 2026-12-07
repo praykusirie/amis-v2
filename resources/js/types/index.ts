@@ -45,3 +45,44 @@ export interface Section {
     sort_order: number;
     is_active: boolean;
 }
+
+export type TermLevel = 'primary' | 'secondary';
+export type LevelTermStatus = 'open' | 'closed';
+
+export interface LevelTerm {
+    id: number;
+    term_id: number;
+    level: TermLevel;
+    status: LevelTermStatus;
+    is_locked: boolean;
+    results_released: boolean;
+    allow_edit: boolean;
+    unlock_until: string | null;
+    updated_by: number | null;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface Term {
+    id: number;
+    academic_year_id: number;
+    name: string;
+    sort_order: number;
+    start_date: string;
+    end_date: string;
+    created_at: string;
+    updated_at: string;
+    level_terms?: LevelTerm[];
+}
+
+export interface AcademicYear {
+    id: number;
+    year_label: string;
+    start_date: string;
+    end_date: string;
+    is_current: boolean;
+    created_at: string;
+    updated_at: string;
+    terms?: Term[];
+    terms_count?: number;
+}
