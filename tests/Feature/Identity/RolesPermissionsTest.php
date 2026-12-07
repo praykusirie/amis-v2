@@ -131,11 +131,12 @@ class RolesPermissionsTest extends TestCase
     public static function rolePermissionsProvider(): array
     {
         // Sorted alphabetically within each list for deterministic comparison.
+        // 3 new permissions added in task 1.2b: classes.view, year_groups.view, year_groups.manage
         $allPermissions = [
             'academic_years.manage', 'academic_years.view',
             'accounts.manage', 'admission.manage', 'admission.review', 'admission.view',
             'attendance.daily.manage', 'attendance.daily.view',
-            'branding.manage', 'classes.manage',
+            'branding.manage', 'classes.manage', 'classes.view',
             'deputy.all_classes',
             'examinations.edit_copies', 'examinations.print', 'examinations.review', 'examinations.submit',
             'files.download',
@@ -154,6 +155,7 @@ class RolesPermissionsTest extends TestCase
             'teaching_load.manage', 'terms.manage', 'terms.view',
             'trash.purge', 'trash.restore', 'trash.view',
             'users.edit_others', 'users.manage',
+            'year_groups.manage', 'year_groups.view',
         ];
 
         // admin = everything except trash.purge and sms.manage
@@ -163,7 +165,7 @@ class RolesPermissionsTest extends TestCase
             'academic_years.view',
             'accounts.manage', 'admission.manage', 'admission.review', 'admission.view',
             'attendance.daily.manage', 'attendance.daily.view',
-            'branding.manage', 'classes.manage',
+            'branding.manage', 'classes.manage', 'classes.view',
             'homeroom.assign', 'homeroom.manage',
             'level_terms.manage', 'level_terms.view',
             'manage_student_sis_data',
@@ -177,13 +179,14 @@ class RolesPermissionsTest extends TestCase
             'teaching_load.manage', 'terms.view',
             'trash.restore', 'trash.view',
             'users.manage',
+            'year_groups.manage', 'year_groups.view',
         ];
 
         $deputiesPermissions = [
             'academic_years.view',
             'accounts.manage', 'admission.manage', 'admission.view',
             'attendance.daily.view',
-            'classes.manage',
+            'classes.manage', 'classes.view',
             'level_terms.manage', 'level_terms.view',
             'parents.manage', 'planning.approve', 'planning.manage_all', 'planning.view',
             'reports.generate', 'reports.twm_toggle', 'results.save',
@@ -195,6 +198,7 @@ class RolesPermissionsTest extends TestCase
             'terms.view',
             'trash.restore', 'trash.view',
             'users.manage',
+            'year_groups.manage', 'year_groups.view',
         ];
 
         return [
@@ -207,6 +211,7 @@ class RolesPermissionsTest extends TestCase
             'homeroom_teacher' => ['homeroom_teacher', [
                 'academic_years.view',
                 'attendance.daily.manage', 'attendance.daily.view',
+                'classes.view',
                 'examinations.submit',
                 'level_terms.view',
                 'planning.manage', 'planning.view',
@@ -214,19 +219,23 @@ class RolesPermissionsTest extends TestCase
                 'sections.view',
                 'students.add', 'students.edit', 'students.photo', 'students.view',
                 'terms.view',
+                'year_groups.view',
             ]],
             'assistant_teacher' => ['assistant_teacher', [
                 'academic_years.view',
                 'attendance.daily.manage', 'attendance.daily.view',
+                'classes.view',
                 'examinations.submit',
                 'level_terms.view',
                 'reports.generate', 'results.save',
                 'sections.view',
                 'students.add', 'students.edit', 'students.view',
                 'terms.view',
+                'year_groups.view',
             ]],
             'subject_teacher' => ['subject_teacher', [
                 'academic_years.view',
+                'classes.view',
                 'examinations.submit',
                 'level_terms.view',
                 'planning.manage', 'planning.view',
@@ -234,39 +243,48 @@ class RolesPermissionsTest extends TestCase
                 'sections.view',
                 'students.view',
                 'terms.view',
+                'year_groups.view',
             ]],
             'exam_reviewer' => ['exam_reviewer', [
                 'academic_years.view',
+                'classes.view',
                 'examinations.review',
                 'level_terms.view',
                 'sections.view',
                 'terms.view',
+                'year_groups.view',
             ]],
             'print_coordinator' => ['print_coordinator', [
                 'academic_years.view',
+                'classes.view',
                 'examinations.edit_copies', 'examinations.print',
                 'level_terms.view',
                 'sections.view',
                 'terms.view',
+                'year_groups.view',
             ]],
             'admission_officer' => ['admission_officer', [
                 'academic_years.view',
                 'admission.manage', 'admission.view',
                 'attendance.daily.view',
+                'classes.view',
                 'level_terms.view',
                 'sections.view',
                 'students.add', 'students.edit', 'students.photo', 'students.view',
                 'terms.view',
+                'year_groups.view',
             ]],
             'accountant' => ['accountant', [
                 'academic_years.view',
                 'accounts.manage',
+                'classes.view',
                 'level_terms.view',
                 'parents.manage',
                 'sections.view',
                 'sms.send',
                 'students.view',
                 'terms.view',
+                'year_groups.view',
             ]],
             'parent' => ['parent', []],
         ];

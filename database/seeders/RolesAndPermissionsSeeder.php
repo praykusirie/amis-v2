@@ -124,7 +124,28 @@ class RolesAndPermissionsSeeder extends Seeder
         'teaching_load.manage' => ['super_admin', 'admin', 'head_of_primary', 'head_of_secondary'],
 
         // ── Classes & subjects ───────────────────────────────────────────────────
+        'classes.view' => [
+            'super_admin', 'admin',
+            'head_of_primary', 'head_of_secondary',
+            'deputy_lower_secondary', 'deputy_upper_secondary',
+            'homeroom_teacher', 'assistant_teacher', 'subject_teacher',
+            'exam_reviewer', 'print_coordinator',
+            'admission_officer', 'accountant',
+        ],
         'classes.manage' => [
+            'super_admin', 'admin',
+            'head_of_primary', 'head_of_secondary',
+            'deputy_lower_secondary', 'deputy_upper_secondary',
+        ],
+        'year_groups.view' => [
+            'super_admin', 'admin',
+            'head_of_primary', 'head_of_secondary',
+            'deputy_lower_secondary', 'deputy_upper_secondary',
+            'homeroom_teacher', 'assistant_teacher', 'subject_teacher',
+            'exam_reviewer', 'print_coordinator',
+            'admission_officer', 'accountant',
+        ],
+        'year_groups.manage' => [
             'super_admin', 'admin',
             'head_of_primary', 'head_of_secondary',
             'deputy_lower_secondary', 'deputy_upper_secondary',

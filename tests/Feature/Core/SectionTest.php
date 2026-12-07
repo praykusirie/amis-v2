@@ -4,7 +4,9 @@ namespace Tests\Feature\Core;
 
 use App\Models\User;
 use App\Modules\Core\Http\Requests\StoreSectionRequest;
+use App\Modules\Core\Models\AuditEvent;
 use App\Modules\Core\Models\Section;
+use App\Modules\Core\Models\YearGroup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Models\Permission;
@@ -262,5 +264,159 @@ class SectionTest extends TestCase
         $this->grantPermissions($user, 'sections.manage');
 
         $this->assertTrue($user->can('create', Section::class));
+    }
+
+    // ── Section update ────────────────────────────────────────────────────────
+
+    public function test_authenticated_user_with_manage_permission_can_update_section_name(): void
+    {
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.view', 'sections.manage');
+        $this->actingAs($user);
+
+        $section = Section::factory()->create(['code' => 'primary', 'name' => 'Primary']);
+
+        $this->patch(route('sections.update', $section), ['name' => 'Primary (Updated)'])
+            ->assertRedirect(route('sections.index'));
+
+        $this->assertDatabaseHas('sections', ['id' => $section->id, 'name' => 'Primary (Updated)']);
+    }
+
+    public function test_section_code_cannot_be_changed_via_update(): void
+    {
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.manage');
+        $this->actingAs($user);
+
+        $section = Section::factory()->create(['code' => 'primary', 'name' => 'Primary']);
+
+        $this->patch(route('sections.update', $section), ['code' => 'changed', 'name' => 'Primary'])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('sections', ['id' => $section->id, 'code' => 'primary']);
+    }
+
+    public function test_update_requires_manage_permission(): void
+    {
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.view');
+        $this->actingAs($user);
+
+        $section = Section::factory()->create(['code' => 'primary']);
+
+        $this->patch(route('sections.update', $section), ['name' => 'New Name'])
+            ->assertForbidden();
+    }
+
+    // ── Section delete ────────────────────────────────────────────────────────
+
+    public function test_section_delete_refused_when_year_groups_exist(): void
+    {
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.manage');
+        $this->actingAs($user);
+
+        $section = Section::factory()->create(['code' => 'primary']);
+        YearGroup::factory()->create(['section_id' => $section->id]);
+
+        $this->delete(route('sections.destroy', $section))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('sections', ['id' => $section->id]);
+    }
+
+    public function test_section_delete_refused_when_users_are_assigned(): void
+    {
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.manage');
+        $this->actingAs($user);
+
+        $section = Section::factory()->create(['code' => 'primary']);
+        $assignedUser = User::factory()->create();
+        $assignedUser->sections()->attach($section->id);
+
+        $this->delete(route('sections.destroy', $section))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('sections', ['id' => $section->id]);
+    }
+
+    public function test_section_delete_succeeds_when_no_constraints(): void
+    {
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.manage');
+        $this->actingAs($user);
+
+        $section = Section::factory()->create(['code' => 'primary']);
+
+        $this->delete(route('sections.destroy', $section))
+            ->assertRedirect(route('sections.index'));
+
+        $this->assertDatabaseMissing('sections', ['id' => $section->id]);
+    }
+
+    public function test_delete_requires_manage_permission(): void
+    {
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.view');
+        $this->actingAs($user);
+
+        $section = Section::factory()->create(['code' => 'primary']);
+
+        $this->delete(route('sections.destroy', $section))->assertForbidden();
+    }
+
+    // ── Audit ─────────────────────────────────────────────────────────────────
+
+    public function test_section_create_logs_audit_event(): void
+    {
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.view', 'sections.manage');
+        $this->actingAs($user);
+
+        $this->post(route('sections.store'), ['code' => 'primary', 'name' => 'Primary', 'sort_order' => 1]);
+
+        $section = Section::where('code', 'primary')->first();
+        $event = AuditEvent::where('entity_type', 'section')->where('action', 'create')->latest('id')->first();
+        $this->assertNotNull($event);
+        $this->assertSame($user->id, $event->actor_id);
+        $this->assertSame('create', $event->action);
+        $this->assertSame((string) $section->id, $event->entity_id);
+        $this->assertNull($event->before_json);
+        $this->assertSame('primary', $event->after_json['code']);
+    }
+
+    public function test_section_update_logs_audit_event(): void
+    {
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.view', 'sections.manage');
+        $this->actingAs($user);
+
+        $section = Section::factory()->create(['code' => 'primary', 'name' => 'Primary']);
+
+        $this->patch(route('sections.update', $section), ['name' => 'Primary Updated']);
+
+        $event = AuditEvent::where('entity_type', 'section')->where('action', 'update')->latest('id')->first();
+        $this->assertNotNull($event);
+        $this->assertSame($user->id, $event->actor_id);
+        $this->assertSame('Primary', $event->before_json['name']);
+        $this->assertSame('Primary Updated', $event->after_json['name']);
+    }
+
+    public function test_section_delete_logs_audit_event(): void
+    {
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.manage');
+        $this->actingAs($user);
+
+        $section = Section::factory()->create(['code' => 'primary', 'name' => 'Primary']);
+
+        $this->delete(route('sections.destroy', $section));
+
+        $event = AuditEvent::where('entity_type', 'section')->where('action', 'delete')->latest('id')->first();
+        $this->assertNotNull($event);
+        $this->assertSame($user->id, $event->actor_id);
+        $this->assertSame('primary', $event->before_json['code']);
+        $this->assertNull($event->after_json);
     }
 }
