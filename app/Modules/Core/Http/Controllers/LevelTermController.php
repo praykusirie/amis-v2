@@ -18,14 +18,22 @@ class LevelTermController extends Controller
 {
     public function open(LevelTermActionRequest $request, LevelTerm $levelTerm, OpenTermAction $action): RedirectResponse
     {
-        $action->execute($levelTerm, $request->user());
+        try {
+            $action->execute($levelTerm, $request->user());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->withErrors(['level_term' => $e->getMessage()]);
+        }
 
         return back();
     }
 
     public function close(LevelTermActionRequest $request, LevelTerm $levelTerm, CloseTermAction $action): RedirectResponse
     {
-        $action->execute($levelTerm, $request->user());
+        try {
+            $action->execute($levelTerm, $request->user());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->withErrors(['level_term' => $e->getMessage()]);
+        }
 
         return back();
     }
@@ -54,7 +62,11 @@ class LevelTermController extends Controller
 
     public function unreleaseResults(LevelTermActionRequest $request, LevelTerm $levelTerm, UnreleaseResultsAction $action): RedirectResponse
     {
-        $action->execute($levelTerm, $request->user());
+        try {
+            $action->execute($levelTerm, $request->user());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->withErrors(['level_term' => $e->getMessage()]);
+        }
 
         return back();
     }
@@ -72,7 +84,11 @@ class LevelTermController extends Controller
 
     public function closeEditWindow(LevelTermActionRequest $request, LevelTerm $levelTerm, CloseEditWindowAction $action): RedirectResponse
     {
-        $action->execute($levelTerm, $request->user());
+        try {
+            $action->execute($levelTerm, $request->user());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->withErrors(['level_term' => $e->getMessage()]);
+        }
 
         return back();
     }

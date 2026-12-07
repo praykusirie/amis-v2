@@ -3,11 +3,13 @@
 namespace Tests\Feature\Core;
 
 use App\Models\User;
+use App\Modules\Core\Actions\CloseTermAction;
 use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\CurrentLevelTerm;
 use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Term;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
@@ -259,5 +261,15 @@ class LevelTermTest extends TestCase
         $lt = $this->makeLevelTerm('secondary');
 
         $this->post(route('level-terms.close', $lt))->assertRedirect();
+    }
+    // ── Action policy re-check ─────────────────────────────────────────────────
+
+    public function test_action_rejects_user_without_level_terms_manage(): void
+    {
+        $user = User::factory()->create(); // no permissions
+        $lt = $this->makeLevelTerm('primary');
+
+        $this->expectException(AuthorizationException::class);
+        (new CloseTermAction)->execute($lt, $user);
     }
 }

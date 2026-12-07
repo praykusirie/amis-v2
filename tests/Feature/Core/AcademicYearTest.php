@@ -7,6 +7,7 @@ use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\CurrentLevelTerm;
 use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Models\Term;
+use Database\Seeders\AcademicYearSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Models\Permission;
@@ -138,8 +139,18 @@ class AcademicYearTest extends TestCase
         $this->grantPermissions($user, 'academic_years.view', 'academic_years.manage');
         $this->actingAs($user);
 
-        $old = AcademicYear::factory()->create(['is_current' => true]);
-        $new = AcademicYear::factory()->create(['is_current' => false]);
+        $old = AcademicYear::factory()->create([
+            'is_current' => true,
+            'start_date' => '2024-08-01',
+            'end_date' => '2025-07-31',
+            'year_label' => '2024-2025',
+        ]);
+        $new = AcademicYear::factory()->create([
+            'is_current' => false,
+            'start_date' => '2025-08-01',
+            'end_date' => '2026-07-31',
+            'year_label' => '2025-2026',
+        ]);
 
         // Seed both levels' Term 1 for the new year (required pre-flight)
         $term1 = Term::factory()->create(['academic_year_id' => $new->id, 'sort_order' => 1]);
@@ -167,8 +178,18 @@ class AcademicYearTest extends TestCase
         $this->grantPermissions($user, 'academic_years.manage');
         $this->actingAs($user);
 
-        $old = AcademicYear::factory()->create(['is_current' => true]);
-        $new = AcademicYear::factory()->create(['is_current' => false]);
+        $old = AcademicYear::factory()->create([
+            'is_current' => true,
+            'start_date' => '2024-08-01',
+            'end_date' => '2025-07-31',
+            'year_label' => '2024-2025',
+        ]);
+        $new = AcademicYear::factory()->create([
+            'is_current' => false,
+            'start_date' => '2025-08-01',
+            'end_date' => '2026-07-31',
+            'year_label' => '2025-2026',
+        ]);
 
         // Only primary Term 1 exists — no secondary
         $term1 = Term::factory()->create(['academic_year_id' => $new->id, 'sort_order' => 1]);
@@ -184,6 +205,49 @@ class AcademicYearTest extends TestCase
 
         // Old year should still be current
         $this->assertDatabaseHas('academic_years', ['id' => $old->id, 'is_current' => true]);
+    }
+
+    public function test_set_current_refuses_earlier_year(): void
+    {
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'academic_years.manage');
+        $this->actingAs($user);
+
+        $newer = AcademicYear::factory()->create([
+            'is_current' => true,
+            'start_date' => '2025-08-01',
+            'end_date' => '2026-07-31',
+            'year_label' => '2025-2026',
+        ]);
+        $older = AcademicYear::factory()->create([
+            'is_current' => false,
+            'start_date' => '2024-08-01',
+            'end_date' => '2025-07-31',
+            'year_label' => '2024-2025',
+        ]);
+
+        $this->post(route('academic-years.set-current', $older))->assertSessionHasErrors('year');
+
+        $this->assertDatabaseHas('academic_years', ['id' => $newer->id, 'is_current' => true]);
+        $this->assertDatabaseHas('academic_years', ['id' => $older->id, 'is_current' => false]);
+    }
+
+    public function test_reseeding_does_not_overwrite_current_level_term(): void
+    {
+        // Create a custom current pointer pointing to some other level term.
+        $customYear = AcademicYear::factory()->create(['is_current' => true]);
+        $customTerm = Term::factory()->create(['academic_year_id' => $customYear->id, 'sort_order' => 1]);
+        $customLtP = LevelTerm::factory()->create(['term_id' => $customTerm->id, 'level' => 'primary']);
+        $customLtS = LevelTerm::factory()->create(['term_id' => $customTerm->id, 'level' => 'secondary']);
+        CurrentLevelTerm::create(['level' => 'primary', 'level_term_id' => $customLtP->id]);
+        CurrentLevelTerm::create(['level' => 'secondary', 'level_term_id' => $customLtS->id]);
+
+        // Run the seeder — it would normally point to Term 1 of 2026-2027.
+        (new AcademicYearSeeder)->run();
+
+        // Pointer must NOT have been overwritten.
+        $this->assertDatabaseHas('current_level_terms', ['level' => 'primary', 'level_term_id' => $customLtP->id]);
+        $this->assertDatabaseHas('current_level_terms', ['level' => 'secondary', 'level_term_id' => $customLtS->id]);
     }
 
     // ── Policy unit checks ────────────────────────────────────────────────────

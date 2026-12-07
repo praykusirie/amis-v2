@@ -5,6 +5,7 @@ namespace App\Modules\Core\Actions;
 use App\Models\User;
 use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Services\AuditService;
+use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
 
 class OpenEditWindowAction
@@ -15,6 +16,8 @@ class OpenEditWindowAction
 
     public function execute(LevelTerm $levelTerm, int $minutes, User $actor): void
     {
+        Gate::forUser($actor)->authorize('update', $levelTerm);
+
         if ($minutes < self::MIN_MINUTES || $minutes > self::MAX_MINUTES) {
             throw new InvalidArgumentException(
                 sprintf('Edit window must be between %d and %d minutes.', self::MIN_MINUTES, self::MAX_MINUTES)

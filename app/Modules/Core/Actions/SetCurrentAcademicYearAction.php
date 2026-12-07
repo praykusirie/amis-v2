@@ -9,12 +9,23 @@ use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Services\AuditService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
 
 class SetCurrentAcademicYearAction
 {
     public function execute(AcademicYear $target, User $actor): void
     {
+        Gate::forUser($actor)->authorize('update', $target);
+
+        // Refuse setting an earlier year as current.
+        $currentYear = AcademicYear::where('is_current', true)->first();
+        if ($currentYear && $target->start_date->lt($currentYear->start_date)) {
+            throw new InvalidArgumentException(
+                "Cannot set an earlier year ({$target->year_label}) as current when {$currentYear->year_label} is already current."
+            );
+        }
+
         // Verify sort_order=1 term / both levels exist in the target year before touching anything.
         foreach (['primary', 'secondary'] as $level) {
             $term1 = Term::where('academic_year_id', $target->id)

@@ -8,6 +8,7 @@ use App\Modules\Core\Models\CurrentLevelTerm;
 use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Services\AuditService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
 
 class SwitchCurrentTermAction
@@ -22,30 +23,30 @@ class SwitchCurrentTermAction
      */
     public function execute(LevelTerm $target, User $actor): void
     {
-        $currentYear = AcademicYear::where('is_current', true)->first();
+        Gate::forUser($actor)->authorize('update', $target);
 
-        if (! $currentYear || $target->term->academic_year_id !== $currentYear->id) {
-            throw new InvalidArgumentException('The target term must belong to the current academic year.');
-        }
+        DB::transaction(function () use ($target, $actor) {
+            $target->load('term');
 
-        $currentPointer = CurrentLevelTerm::where('level', $target->level)
-            ->with('levelTerm.term')
-            ->first();
+            $currentYear = AcademicYear::where('is_current', true)->first();
 
-        if ($currentPointer) {
-            $currentTerm = $currentPointer->levelTerm->term;
-            $targetTerm = $target->term;
-
-            $isForward = $targetTerm->sort_order > $currentTerm->sort_order;
-
-            if (! $isForward) {
-                throw new InvalidArgumentException(
-                    'Cannot switch to an earlier or the same term. Use a timed edit window to correct past terms.'
-                );
+            if (! $currentYear || $target->term->academic_year_id !== $currentYear->id) {
+                throw new InvalidArgumentException('The target term must belong to the current academic year.');
             }
-        }
 
-        DB::transaction(function () use ($target, $currentPointer, $actor) {
+            $currentPointer = CurrentLevelTerm::where('level', $target->level)
+                ->lockForUpdate()
+                ->with('levelTerm.term')
+                ->first();
+
+            if ($currentPointer) {
+                if ($target->term->sort_order <= $currentPointer->levelTerm->term->sort_order) {
+                    throw new InvalidArgumentException(
+                        'Cannot switch to an earlier or the same term. Use a timed edit window to correct past terms.'
+                    );
+                }
+            }
+
             // Close and lock the previous term.
             if ($currentPointer && $currentPointer->levelTerm->id !== $target->id) {
                 $prev = $currentPointer->levelTerm;

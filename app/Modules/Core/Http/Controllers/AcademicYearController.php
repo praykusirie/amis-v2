@@ -44,14 +44,22 @@ class AcademicYearController extends Controller
 
     public function store(StoreAcademicYearRequest $request, StoreAcademicYearAction $action): RedirectResponse
     {
-        $year = $action->execute($request->validated(), $request->user());
+        try {
+            $year = $action->execute($request->validated(), $request->user());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->withErrors(['year' => $e->getMessage()])->withInput();
+        }
 
         return to_route('academic-years.show', $year);
     }
 
     public function update(UpdateAcademicYearRequest $request, AcademicYear $academicYear, UpdateAcademicYearAction $action): RedirectResponse
     {
-        $action->execute($academicYear, $request->validated(), $request->user());
+        try {
+            $action->execute($academicYear, $request->validated(), $request->user());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->withErrors(['year' => $e->getMessage()])->withInput();
+        }
 
         return to_route('academic-years.show', $academicYear);
     }
