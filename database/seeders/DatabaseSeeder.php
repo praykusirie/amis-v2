@@ -11,6 +11,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             SectionSeeder::class,
             RolesAndPermissionsSeeder::class,
+            AcademicYearSeeder::class,
         ]);
     }
 }
