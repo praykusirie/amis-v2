@@ -42,47 +42,49 @@ export default function YearGroupsIndex({ yearGroups, canManage }: Props) {
                 {yearGroups.length === 0 ? (
                     <p className="text-muted-foreground text-sm">No year groups have been added yet.</p>
                 ) : (
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Section</TableHead>
-                                <TableHead>Name</TableHead>
-                                <TableHead>Streams</TableHead>
-                                <TableHead>Order</TableHead>
-                                <TableHead>Status</TableHead>
-                                {canManage && <TableHead />}
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {yearGroups.map((yg) => (
-                                <TableRow key={yg.id}>
-                                    <TableCell className="text-muted-foreground text-sm">{yg.section?.name}</TableCell>
-                                    <TableCell className="font-medium">{yg.name}</TableCell>
-                                    <TableCell>
-                                        {yg.separate_stream ? (
-                                            <Badge variant="outline">Separate</Badge>
-                                        ) : (
-                                            <span className="text-muted-foreground text-sm">—</span>
-                                        )}
-                                    </TableCell>
-                                    <TableCell>{yg.sort_order}</TableCell>
-                                    <TableCell>
-                                        {yg.is_active ? <Badge variant="default">Active</Badge> : <Badge variant="secondary">Inactive</Badge>}
-                                    </TableCell>
-                                    {canManage && (
-                                        <TableCell className="flex gap-1">
-                                            <Button variant="ghost" size="sm" asChild>
-                                                <Link href={`/year-groups/${yg.id}/edit`}>Edit</Link>
-                                            </Button>
-                                            <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setConfirmYg(yg)}>
-                                                Delete
-                                            </Button>
-                                        </TableCell>
-                                    )}
+                    <div className="overflow-x-auto">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Section</TableHead>
+                                    <TableHead>Name</TableHead>
+                                    <TableHead>Streams</TableHead>
+                                    <TableHead>Order</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    {canManage && <TableHead />}
                                 </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
+                            </TableHeader>
+                            <TableBody>
+                                {yearGroups.map((yg) => (
+                                    <TableRow key={yg.id}>
+                                        <TableCell className="text-muted-foreground text-sm">{yg.section?.name}</TableCell>
+                                        <TableCell className="font-medium">{yg.name}</TableCell>
+                                        <TableCell>
+                                            {yg.separate_stream ? (
+                                                <Badge variant="outline">Separate</Badge>
+                                            ) : (
+                                                <span className="text-muted-foreground text-sm">—</span>
+                                            )}
+                                        </TableCell>
+                                        <TableCell>{yg.sort_order}</TableCell>
+                                        <TableCell>
+                                            {yg.is_active ? <Badge variant="default">Active</Badge> : <Badge variant="secondary">Inactive</Badge>}
+                                        </TableCell>
+                                        {canManage && (
+                                            <TableCell className="flex gap-1">
+                                                <Button variant="ghost" size="sm" asChild>
+                                                    <Link href={`/year-groups/${yg.id}/edit`}>Edit</Link>
+                                                </Button>
+                                                <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setConfirmYg(yg)}>
+                                                    Delete
+                                                </Button>
+                                            </TableCell>
+                                        )}
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
                 )}
             </div>
 

@@ -36,41 +36,43 @@ export default function ClassesIndex({ classes, canManage }: Props) {
                 {classes.length === 0 ? (
                     <p className="text-muted-foreground text-sm">No classes have been added yet.</p>
                 ) : (
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Class</TableHead>
-                                <TableHead>Year Group</TableHead>
-                                <TableHead>Section</TableHead>
-                                <TableHead>Stream</TableHead>
-                                <TableHead>Status</TableHead>
-                                {canManage && <TableHead />}
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {classes.map((c) => (
-                                <TableRow key={c.id}>
-                                    <TableCell className="font-medium">{c.display_name}</TableCell>
-                                    <TableCell>{c.year_group?.name}</TableCell>
-                                    <TableCell className="text-muted-foreground text-sm">{c.year_group?.section?.name}</TableCell>
-                                    <TableCell>{c.stream ?? <span className="text-muted-foreground">—</span>}</TableCell>
-                                    <TableCell>
-                                        {c.is_active ? <Badge variant="default">Active</Badge> : <Badge variant="secondary">Inactive</Badge>}
-                                    </TableCell>
-                                    {canManage && (
-                                        <TableCell className="flex gap-1">
-                                            <Button variant="ghost" size="sm" asChild>
-                                                <Link href={`/classes/${c.id}/edit`}>Edit</Link>
-                                            </Button>
-                                            <Button variant="ghost" size="sm" className="text-destructive" onClick={() => handleDelete(c)}>
-                                                Delete
-                                            </Button>
-                                        </TableCell>
-                                    )}
+                    <div className="overflow-x-auto">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Class</TableHead>
+                                    <TableHead>Year Group</TableHead>
+                                    <TableHead>Section</TableHead>
+                                    <TableHead>Stream</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    {canManage && <TableHead />}
                                 </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
+                            </TableHeader>
+                            <TableBody>
+                                {classes.map((c) => (
+                                    <TableRow key={c.id}>
+                                        <TableCell className="font-medium">{c.display_name}</TableCell>
+                                        <TableCell>{c.year_group?.name}</TableCell>
+                                        <TableCell className="text-muted-foreground text-sm">{c.year_group?.section?.name}</TableCell>
+                                        <TableCell>{c.stream ?? <span className="text-muted-foreground">—</span>}</TableCell>
+                                        <TableCell>
+                                            {c.is_active ? <Badge variant="default">Active</Badge> : <Badge variant="secondary">Inactive</Badge>}
+                                        </TableCell>
+                                        {canManage && (
+                                            <TableCell className="flex gap-1">
+                                                <Button variant="ghost" size="sm" asChild>
+                                                    <Link href={`/classes/${c.id}/edit`}>Edit</Link>
+                                                </Button>
+                                                <Button variant="ghost" size="sm" className="text-destructive" onClick={() => handleDelete(c)}>
+                                                    Delete
+                                                </Button>
+                                            </TableCell>
+                                        )}
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
                 )}
             </div>
         </AppLayout>

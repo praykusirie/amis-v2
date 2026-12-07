@@ -29,7 +29,7 @@ Exit: CI green on an empty app; login with 2FA works; `php artisan test` passes.
 ## Phase 1 – School structure and people (2 weeks)
 - [x] 1.1 Module skeleton convention (`app/Modules/Core`) and the `new-module` skill verified on it.
 - [x] 2.1 spatie/laravel-permission with section scoping; seed roles and default permissions (keep v1 keys). — roles before admin pages (decided 2026-12-02)
-- [ ] 1.2 Sections, year groups, classes, academic years, terms: migrations, models, factories, policies, CRUD pages, tests.
+- [x] 1.2 Sections, year groups, classes, academic years, terms: migrations, models, factories, policies, CRUD pages, tests.
 - [ ] 1.3 Staff profiles and users admin (create, deactivate, reset password, force 2FA for admins).
 - [ ] 1.4 Students + enrollments (one class per year, history kept) with search and filters.
 - [ ] 1.5 Guardians: link parent users to many students; sibling matching by email/phone.

@@ -29,41 +29,47 @@ export default function SectionsIndex({ sections, canManage }: Props) {
                 {sections.length === 0 ? (
                     <p className="text-muted-foreground text-sm">No sections have been added yet.</p>
                 ) : (
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Name</TableHead>
-                                <TableHead>Code</TableHead>
-                                <TableHead>Order</TableHead>
-                                <TableHead>Status</TableHead>
-                                {canManage && <TableHead />}
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {sections.map((section) => (
-                                <TableRow key={section.id}>
-                                    <TableCell className="font-medium">{section.name}</TableCell>
-                                    <TableCell>
-                                        <code className="text-xs">{section.code}</code>
-                                    </TableCell>
-                                    <TableCell>{section.sort_order}</TableCell>
-                                    <TableCell>
-                                        {section.is_active ? <Badge variant="default">Active</Badge> : <Badge variant="secondary">Inactive</Badge>}
-                                    </TableCell>
-                                    {canManage && (
-                                        <TableCell className="flex gap-1">
-                                            <Button variant="ghost" size="sm" asChild>
-                                                <Link href={`/sections/${section.id}/edit`}>Edit</Link>
-                                            </Button>
-                                            <Button variant="ghost" size="sm" className="text-destructive" onClick={() => handleDelete(section)}>
-                                                Delete
-                                            </Button>
-                                        </TableCell>
-                                    )}
+                    <div className="overflow-x-auto">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Name</TableHead>
+                                    <TableHead>Code</TableHead>
+                                    <TableHead>Order</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    {canManage && <TableHead />}
                                 </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
+                            </TableHeader>
+                            <TableBody>
+                                {sections.map((section) => (
+                                    <TableRow key={section.id}>
+                                        <TableCell className="font-medium">{section.name}</TableCell>
+                                        <TableCell>
+                                            <code className="text-xs">{section.code}</code>
+                                        </TableCell>
+                                        <TableCell>{section.sort_order}</TableCell>
+                                        <TableCell>
+                                            {section.is_active ? (
+                                                <Badge variant="default">Active</Badge>
+                                            ) : (
+                                                <Badge variant="secondary">Inactive</Badge>
+                                            )}
+                                        </TableCell>
+                                        {canManage && (
+                                            <TableCell className="flex gap-1">
+                                                <Button variant="ghost" size="sm" asChild>
+                                                    <Link href={`/sections/${section.id}/edit`}>Edit</Link>
+                                                </Button>
+                                                <Button variant="ghost" size="sm" className="text-destructive" onClick={() => handleDelete(section)}>
+                                                    Delete
+                                                </Button>
+                                            </TableCell>
+                                        )}
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
                 )}
             </div>
         </AppLayout>
