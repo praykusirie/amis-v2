@@ -4,6 +4,7 @@ namespace Tests\Feature\Core;
 
 use App\Models\User;
 use App\Modules\Core\Http\Requests\StoreSectionRequest;
+use App\Modules\Core\Models\AuditEvent;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\YearGroup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -363,5 +364,59 @@ class SectionTest extends TestCase
         $section = Section::factory()->create(['code' => 'primary']);
 
         $this->delete(route('sections.destroy', $section))->assertForbidden();
+    }
+
+    // ── Audit ─────────────────────────────────────────────────────────────────
+
+    public function test_section_create_logs_audit_event(): void
+    {
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.view', 'sections.manage');
+        $this->actingAs($user);
+
+        $this->post(route('sections.store'), ['code' => 'primary', 'name' => 'Primary', 'sort_order' => 1]);
+
+        $section = Section::where('code', 'primary')->first();
+        $event = AuditEvent::where('entity_type', 'section')->where('action', 'create')->latest('id')->first();
+        $this->assertNotNull($event);
+        $this->assertSame($user->id, $event->actor_id);
+        $this->assertSame('create', $event->action);
+        $this->assertSame((string) $section->id, $event->entity_id);
+        $this->assertNull($event->before_json);
+        $this->assertSame('primary', $event->after_json['code']);
+    }
+
+    public function test_section_update_logs_audit_event(): void
+    {
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.view', 'sections.manage');
+        $this->actingAs($user);
+
+        $section = Section::factory()->create(['code' => 'primary', 'name' => 'Primary']);
+
+        $this->patch(route('sections.update', $section), ['name' => 'Primary Updated']);
+
+        $event = AuditEvent::where('entity_type', 'section')->where('action', 'update')->latest('id')->first();
+        $this->assertNotNull($event);
+        $this->assertSame($user->id, $event->actor_id);
+        $this->assertSame('Primary', $event->before_json['name']);
+        $this->assertSame('Primary Updated', $event->after_json['name']);
+    }
+
+    public function test_section_delete_logs_audit_event(): void
+    {
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.manage');
+        $this->actingAs($user);
+
+        $section = Section::factory()->create(['code' => 'primary', 'name' => 'Primary']);
+
+        $this->delete(route('sections.destroy', $section));
+
+        $event = AuditEvent::where('entity_type', 'section')->where('action', 'delete')->latest('id')->first();
+        $this->assertNotNull($event);
+        $this->assertSame($user->id, $event->actor_id);
+        $this->assertSame('primary', $event->before_json['code']);
+        $this->assertNull($event->after_json);
     }
 }

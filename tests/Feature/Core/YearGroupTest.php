@@ -3,6 +3,7 @@
 namespace Tests\Feature\Core;
 
 use App\Models\User;
+use App\Modules\Core\Models\AuditEvent;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\YearGroup;
@@ -282,6 +283,17 @@ class YearGroupTest extends TestCase
         ])->assertSessionHasErrors('name');
     }
 
+    // ── Seeder counts ─────────────────────────────────────────────────────────
+
+    public function test_year_group_seeder_creates_exactly_16_year_groups_and_29_classes(): void
+    {
+        $this->seed(SectionSeeder::class);
+        $this->seed(YearGroupSeeder::class);
+
+        $this->assertSame(16, YearGroup::count());
+        $this->assertSame(29, SchoolClass::count());
+    }
+
     // ── Seeder idempotency ────────────────────────────────────────────────────
 
     public function test_year_group_seeder_creates_expected_year_groups_and_classes(): void
@@ -384,5 +396,65 @@ class YearGroupTest extends TestCase
         $user->sections()->attach($section->id);
 
         $this->assertTrue($user->can('update', $yearGroup));
+    }
+
+    // ── Audit ─────────────────────────────────────────────────────────────────
+
+    public function test_year_group_create_logs_audit_event(): void
+    {
+        $section = Section::factory()->create(['code' => 'primary']);
+        $user = $this->userWithPermissions('year_groups.view', 'year_groups.manage');
+        $user->sections()->attach($section->id);
+        $this->actingAs($user);
+
+        $this->post(route('year-groups.store'), [
+            'section_id' => $section->id,
+            'name' => 'Year 5',
+            'separate_stream' => false,
+            'sort_order' => 5,
+        ]);
+
+        $yg = YearGroup::where('name', 'Year 5')->first();
+        $event = AuditEvent::where('entity_type', 'year_group')->where('action', 'create')->latest('id')->first();
+        $this->assertNotNull($event);
+        $this->assertSame($user->id, $event->actor_id);
+        $this->assertSame('create', $event->action);
+        $this->assertSame((string) $yg->id, $event->entity_id);
+        $this->assertNull($event->before_json);
+        $this->assertSame('Year 5', $event->after_json['name']);
+    }
+
+    public function test_year_group_update_logs_audit_event(): void
+    {
+        $section = Section::factory()->create(['code' => 'primary']);
+        $yearGroup = YearGroup::factory()->create(['section_id' => $section->id, 'name' => 'Year 1']);
+        $user = $this->userWithPermissions('year_groups.manage');
+        $user->sections()->attach($section->id);
+        $this->actingAs($user);
+
+        $this->patch(route('year-groups.update', $yearGroup), ['name' => 'Year 1 Updated', 'sort_order' => 2]);
+
+        $event = AuditEvent::where('entity_type', 'year_group')->where('action', 'update')->latest('id')->first();
+        $this->assertNotNull($event);
+        $this->assertSame($user->id, $event->actor_id);
+        $this->assertSame('Year 1', $event->before_json['name']);
+        $this->assertSame('Year 1 Updated', $event->after_json['name']);
+    }
+
+    public function test_year_group_delete_logs_audit_event(): void
+    {
+        $section = Section::factory()->create(['code' => 'primary']);
+        $yearGroup = YearGroup::factory()->create(['section_id' => $section->id, 'name' => 'Year 6']);
+        $user = $this->userWithPermissions('year_groups.manage');
+        $user->sections()->attach($section->id);
+        $this->actingAs($user);
+
+        $this->delete(route('year-groups.destroy', $yearGroup));
+
+        $event = AuditEvent::where('entity_type', 'year_group')->where('action', 'delete')->latest('id')->first();
+        $this->assertNotNull($event);
+        $this->assertSame($user->id, $event->actor_id);
+        $this->assertSame('Year 6', $event->before_json['name']);
+        $this->assertNull($event->after_json);
     }
 }

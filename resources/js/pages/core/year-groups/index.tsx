@@ -1,9 +1,11 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type YearGroup } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
+import { useState } from 'react';
 
 interface Props {
     yearGroups: YearGroup[];
@@ -13,9 +15,13 @@ interface Props {
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Year Groups', href: '/year-groups' }];
 
 export default function YearGroupsIndex({ yearGroups, canManage }: Props) {
-    function handleDelete(yg: YearGroup) {
-        if (confirm(`Delete year group "${yg.name}"? This cannot be undone.`)) {
-            router.delete(`/year-groups/${yg.id}`);
+    const [confirmYg, setConfirmYg] = useState<YearGroup | null>(null);
+
+    function handleDeleteConfirm() {
+        if (confirmYg) {
+            router.delete(`/year-groups/${confirmYg.id}`, {
+                onFinish: () => setConfirmYg(null),
+            });
         }
     }
 
@@ -68,7 +74,7 @@ export default function YearGroupsIndex({ yearGroups, canManage }: Props) {
                                             <Button variant="ghost" size="sm" asChild>
                                                 <Link href={`/year-groups/${yg.id}/edit`}>Edit</Link>
                                             </Button>
-                                            <Button variant="ghost" size="sm" className="text-destructive" onClick={() => handleDelete(yg)}>
+                                            <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setConfirmYg(yg)}>
                                                 Delete
                                             </Button>
                                         </TableCell>
@@ -79,6 +85,23 @@ export default function YearGroupsIndex({ yearGroups, canManage }: Props) {
                     </Table>
                 )}
             </div>
+
+            <Dialog open={confirmYg !== null} onOpenChange={(open) => !open && setConfirmYg(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Delete Year Group</DialogTitle>
+                        <DialogDescription>Delete &ldquo;{confirmYg?.name}&rdquo;? This cannot be undone.</DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setConfirmYg(null)}>
+                            Cancel
+                        </Button>
+                        <Button variant="destructive" onClick={handleDeleteConfirm}>
+                            Delete
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </AppLayout>
     );
 }
