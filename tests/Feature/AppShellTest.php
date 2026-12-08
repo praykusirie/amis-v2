@@ -3,14 +3,24 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Modules\Identity\Models\UserPermissionRevoke;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Route;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
 class AppShellTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
 
     // ── Task 1: Blade / font ─────────────────────────────────────────────────
 
@@ -73,6 +83,7 @@ class AppShellTest extends TestCase
 
     public function test_shared_auth_abilities_is_empty_array(): void
     {
+        // A plain user with no role and no direct permissions gets an empty list.
         $user = User::factory()->create();
         $response = $this->actingAs($user)->get('/dashboard');
 
@@ -80,6 +91,50 @@ class AppShellTest extends TestCase
             fn ($page) => $page
                 ->has('auth.abilities')
                 ->where('auth.abilities', [])
+        );
+    }
+
+    public function test_shared_auth_abilities_contains_granted_permission(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        // Plain user with one direct permission — no 2FA redirect risk.
+        $user = User::factory()->create();
+        $user->givePermissionTo('students.view');
+
+        $response = $this->actingAs($user)->get('/dashboard');
+
+        $response->assertInertia(
+            fn ($page) => $page->where(
+                'auth.abilities',
+                fn ($abilities) => collect($abilities)->contains('students.view')
+            )
+        );
+    }
+
+    public function test_shared_auth_abilities_excludes_revoked_permission(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        // Admin requires confirmed 2FA to access any route.
+        $user = User::factory()->withConfirmedTwoFactor()->create();
+        $user->assignRole('admin');
+
+        // Admin has students.view by default; revoke it.
+        $permission = Permission::findByName('students.view');
+        UserPermissionRevoke::create([
+            'user_id' => $user->id,
+            'permission_id' => $permission->id,
+            'revoked_by' => null,
+        ]);
+
+        $response = $this->actingAs($user)->get('/dashboard');
+
+        $response->assertInertia(
+            fn ($page) => $page->where(
+                'auth.abilities',
+                // abilities must be populated (staff.view present) but revoked one absent
+                fn ($abilities) => collect($abilities)->contains('staff.view')
+                    && ! collect($abilities)->contains('students.view')
+            )
         );
     }
 
