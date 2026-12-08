@@ -3,6 +3,7 @@
 namespace App\Modules\Core\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Modules\Core\Actions\MoveStudentAction;
 use App\Modules\Core\Actions\StoreStudentAction;
 use App\Modules\Core\Actions\UpdateStudentAction;
@@ -176,7 +177,7 @@ class StudentController extends Controller
     }
 
     /** @return Collection<int, int> */
-    private function accessibleClassIds($user): Collection
+    private function accessibleClassIds(User $user): Collection
     {
         if ($user->hasRole(['super_admin', 'admin'])) {
             return SchoolClass::pluck('id');

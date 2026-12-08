@@ -5,6 +5,7 @@ namespace App\Modules\Core\Actions;
 use App\Models\User;
 use App\Modules\Core\Models\StudentLeaveRequest;
 use App\Modules\Core\Services\AuditService;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
@@ -41,7 +42,7 @@ class ApproveLeaveRequestAction
             if ($enrollment) {
                 $enrollment->update([
                     'status' => 'left',
-                    'ends_on' => $locked->leave_date->toDateString(),
+                    'ends_on' => Carbon::parse($locked->leave_date)->format('Y-m-d'),
                 ]);
             }
 
