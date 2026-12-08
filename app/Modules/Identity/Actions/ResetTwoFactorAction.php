@@ -4,21 +4,19 @@ namespace App\Modules\Identity\Actions;
 
 use App\Models\User;
 use App\Modules\Core\Services\AuditService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 
 class ResetTwoFactorAction
 {
     /**
-     * Reset 2FA for a target user. Only super_admin may reset admin or super_admin 2FA.
-     *
-     * @throws \InvalidArgumentException
+     * @throws AuthorizationException
      */
     public function execute(User $actor, User $target): void
     {
-        if (! $actor->hasRole('super_admin')) {
-            throw new \InvalidArgumentException('Only super_admin may reset two-factor authentication.');
-        }
+        Gate::forUser($actor)->authorize('resetTwoFactor', $target);
 
         DB::transaction(function () use ($actor, $target) {
             app(DisableTwoFactorAuthentication::class)($target);

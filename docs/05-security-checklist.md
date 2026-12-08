@@ -12,7 +12,7 @@ Run through this before merging each phase (with the `security-auditor` agent) a
 
 ## Authentication
 - [ ] Login, reset and 2FA routes rate-limited.
-- [ ] 2FA required for super_admin, heads, accountant.
+- [ ] 2FA mandatory for admin and super_admin; optional for all other roles (heads, teachers, etc.).
 - [ ] Password rules: `Password::min(10)->uncompromised()`.
 - [ ] Session lifetime set, `SESSION_SECURE_COOKIE=true`, `SESSION_SAME_SITE=lax`, regenerate on login.
 - [ ] No default or seeded real accounts in production; first admin via artisan command.

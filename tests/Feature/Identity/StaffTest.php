@@ -7,9 +7,13 @@ use App\Modules\Identity\Actions\CreateStaffAction;
 use App\Modules\Identity\Actions\DeactivateUserAction;
 use App\Modules\Identity\Actions\ReactivateUserAction;
 use App\Modules\Identity\Actions\ResetTwoFactorAction;
+use App\Modules\Identity\Actions\RevokePermissionAction;
 use App\Modules\Identity\Models\StaffProfile;
+use App\Modules\Identity\Notifications\StaffEmailChangedNotification;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
@@ -317,7 +321,7 @@ class StaffTest extends TestCase
     {
         $admin = $this->admin();
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(AuthorizationException::class);
 
         (new DeactivateUserAction)->execute($admin, $admin);
     }
@@ -327,7 +331,7 @@ class StaffTest extends TestCase
         $admin = $this->admin();
         $super = $this->superAdmin();
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(AuthorizationException::class);
 
         (new DeactivateUserAction)->execute($admin, $super);
     }
@@ -536,7 +540,7 @@ class StaffTest extends TestCase
         $admin = $this->admin();
         $teacher = $this->teacher();
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(AuthorizationException::class);
 
         (new ResetTwoFactorAction)->execute($admin, $teacher);
     }
@@ -676,5 +680,194 @@ class StaffTest extends TestCase
 
         // Route was removed; expect 404 or 405.
         $this->assertContains($response->status(), [404, 405]);
+    }
+
+    // ── R7 (self-service phone) ───────────────────────────────────────────────
+
+    public function test_user_can_update_own_phone(): void
+    {
+        $admin = $this->admin();
+
+        $response = $this->actingAs($admin)->patch('/settings/profile', [
+            'name' => $admin->name,
+            'phone' => '+255700000099',
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $this->assertSame('+255700000099', $admin->fresh()->staffProfile->phone);
+    }
+
+    public function test_phone_update_creates_profile_if_missing(): void
+    {
+        $admin = $this->admin();
+        $this->assertNull($admin->staffProfile);
+
+        $this->actingAs($admin)->patch('/settings/profile', [
+            'name' => $admin->name,
+            'phone' => '+255700000098',
+        ]);
+
+        $this->assertDatabaseHas('staff_profiles', ['user_id' => $admin->id, 'phone' => '+255700000098']);
+    }
+
+    public function test_parent_cannot_update_phone_and_no_profile_created(): void
+    {
+        $parent = User::factory()->create()->assignRole('parent');
+
+        $response = $this->actingAs($parent)->patch('/settings/profile', [
+            'name' => $parent->name,
+            'phone' => '+255700000097',
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('staff_profiles', ['user_id' => $parent->id]);
+    }
+
+    public function test_profile_page_passes_is_staff_false_for_parent(): void
+    {
+        $parent = User::factory()->create()->assignRole('parent');
+
+        $response = $this->actingAs($parent)->get('/settings/profile');
+
+        $response->assertInertia(fn ($page) => $page->where('isStaff', false));
+    }
+
+    // ── R7 (self-service photo on settings) ──────────────────────────────────
+
+    public function test_self_service_photo_upload(): void
+    {
+        Storage::fake('private');
+        $admin = $this->admin();
+
+        $file = UploadedFile::fake()->create('photo.jpg', 100, 'image/jpeg');
+
+        $response = $this->actingAs($admin)
+            ->post('/settings/profile/photo', ['photo' => $file]);
+
+        $response->assertSessionHasNoErrors();
+        $admin->refresh();
+        $this->assertNotNull($admin->staffProfile?->photo_path);
+        Storage::disk('private')->assertExists($admin->staffProfile->photo_path);
+        $this->assertDatabaseHas('audit_events', ['action' => 'staff.photo_changed', 'entity_id' => (string) $admin->id]);
+    }
+
+    public function test_self_service_photo_delete(): void
+    {
+        Storage::fake('private');
+        $admin = $this->admin();
+        $path = 'staff-photos/selfphoto.jpg';
+        Storage::disk('private')->put($path, 'fake');
+        StaffProfile::create(['user_id' => $admin->id, 'photo_path' => $path]);
+
+        $response = $this->actingAs($admin)->delete('/settings/profile/photo');
+
+        $response->assertSessionHasNoErrors();
+        Storage::disk('private')->assertMissing($path);
+        $this->assertNull($admin->fresh()->staffProfile?->photo_path);
+    }
+
+    // ── (b) Email change guards ───────────────────────────────────────────────
+
+    public function test_email_change_requires_staff_manage_permission(): void
+    {
+        $admin = $this->admin();
+        $teacher = $this->teacher();
+
+        // Revoke staff.manage from admin.
+        (new RevokePermissionAction)->execute($this->superAdmin(), $admin, 'staff.manage');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $response = $this->actingAs($admin)
+            ->patch(route('staff.update', $teacher), [
+                'name' => $teacher->name,
+                'email' => 'newemail@example.com',
+            ]);
+
+        $response->assertForbidden();
+        $this->assertSame($teacher->email, $teacher->fresh()->email);
+    }
+
+    public function test_old_email_notified_on_email_change(): void
+    {
+        Notification::fake();
+
+        $admin = $this->admin();
+        $teacher = $this->teacher();
+        $oldEmail = $teacher->email;
+
+        $this->actingAs($admin)->patch(route('staff.update', $teacher), [
+            'name' => $teacher->name,
+            'email' => 'changed@example.com',
+        ]);
+
+        Notification::assertSentOnDemand(
+            StaffEmailChangedNotification::class,
+            fn ($notification, $channels, $notifiable) => $notifiable->routes['mail'] === $oldEmail
+        );
+    }
+
+    public function test_no_notification_when_email_unchanged(): void
+    {
+        Notification::fake();
+
+        $admin = $this->admin();
+        $teacher = $this->teacher();
+
+        $this->actingAs($admin)->patch(route('staff.update', $teacher), [
+            'name' => $teacher->name,
+            'email' => $teacher->email,
+        ]);
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_email_changed_notification_contains_no_token(): void
+    {
+        $notification = new StaffEmailChangedNotification('Jane Doe', 'new@example.com');
+        $mail = $notification->toMail(new \stdClass);
+
+        $body = implode(' ', array_map(fn ($line) => is_string($line) ? $line : '', $mail->introLines));
+        $this->assertStringNotContainsString('token', strtolower($body));
+        $this->assertStringNotContainsString('reset', strtolower($body));
+    }
+
+    public function test_email_changed_notification_is_queued(): void
+    {
+        $this->assertInstanceOf(
+            ShouldQueue::class,
+            new StaffEmailChangedNotification('Jane', 'x@example.com')
+        );
+    }
+
+    // ── (d) Revoked staff.manage blocks deactivation ──────────────────────────
+
+    public function test_admin_with_revoked_staff_manage_cannot_deactivate(): void
+    {
+        $superAdmin = $this->superAdmin();
+        $admin = $this->admin();
+        $teacher = $this->teacher();
+
+        (new RevokePermissionAction)->execute($superAdmin, $admin, 'staff.manage');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $this->expectException(AuthorizationException::class);
+
+        (new DeactivateUserAction)->execute($admin, $teacher);
+    }
+
+    public function test_admin_with_revoked_staff_manage_gets_403_on_deactivate_route(): void
+    {
+        $superAdmin = $this->superAdmin();
+        $admin = $this->admin();
+        $teacher = $this->teacher();
+
+        (new RevokePermissionAction)->execute($superAdmin, $admin, 'staff.manage');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $response = $this->actingAs($admin)
+            ->patch(route('staff.deactivate', $teacher));
+
+        $response->assertForbidden();
+        $this->assertTrue($teacher->fresh()->is_active);
     }
 }

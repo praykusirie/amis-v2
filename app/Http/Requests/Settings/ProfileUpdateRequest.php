@@ -12,10 +12,10 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
-        // R7 + Q3: self-service profile editing allows only name.
-        // Email changes require staff.manage (done via the admin staff edit page).
+        // R7: self-service allows name and phone. Email changes require staff.manage (admin staff edit page).
         return [
             'name' => ['required', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:30'],
         ];
     }
 }

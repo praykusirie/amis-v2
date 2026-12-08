@@ -4,25 +4,18 @@ namespace App\Modules\Identity\Actions;
 
 use App\Models\User;
 use App\Modules\Core\Services\AuditService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 class ReactivateUserAction
 {
     /**
-     * @throws \InvalidArgumentException
+     * @throws AuthorizationException
      */
     public function execute(User $actor, User $target): void
     {
-        $actorIsSuperAdmin = $actor->hasRole('super_admin');
-        $actorIsAdmin = $actor->hasRole('admin');
-
-        if (! $actorIsSuperAdmin && ! $actorIsAdmin) {
-            throw new \InvalidArgumentException('Only super_admin or admin may reactivate users.');
-        }
-
-        if (! $actorIsSuperAdmin && $target->hasRole('super_admin')) {
-            throw new \InvalidArgumentException('Only super_admin may reactivate a super_admin account.');
-        }
+        Gate::forUser($actor)->authorize('reactivate', $target);
 
         DB::transaction(function () use ($actor, $target) {
             $target->forceFill(['is_active' => true])->save();

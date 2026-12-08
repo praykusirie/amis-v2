@@ -36,11 +36,12 @@ class UserPolicy
 
     public function deactivate(User $user, User $target): bool
     {
-        // Hard role check — not via can() — because Gate::before bypasses for super_admin.
-        $actorIsSuperAdmin = $user->hasRole('super_admin');
-        $actorIsAdmin = $user->hasRole('admin');
+        // super_admin is bypassed by Gate::before; this is a fallback for direct policy calls.
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
 
-        if (! $actorIsSuperAdmin && ! $actorIsAdmin) {
+        if (! $user->hasRole('admin') || ! $user->can('staff.manage')) {
             return false;
         }
 
@@ -48,7 +49,7 @@ class UserPolicy
             return false;
         }
 
-        if ($target->hasRole('super_admin') && ! $actorIsSuperAdmin) {
+        if ($target->hasRole('super_admin')) {
             return false;
         }
 
@@ -57,14 +58,15 @@ class UserPolicy
 
     public function reactivate(User $user, User $target): bool
     {
-        $actorIsSuperAdmin = $user->hasRole('super_admin');
-        $actorIsAdmin = $user->hasRole('admin');
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
 
-        if (! $actorIsSuperAdmin && ! $actorIsAdmin) {
+        if (! $user->hasRole('admin') || ! $user->can('staff.manage')) {
             return false;
         }
 
-        if ($target->hasRole('super_admin') && ! $actorIsSuperAdmin) {
+        if ($target->hasRole('super_admin')) {
             return false;
         }
 

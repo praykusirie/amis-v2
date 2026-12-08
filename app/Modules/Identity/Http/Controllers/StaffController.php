@@ -12,10 +12,12 @@ use App\Modules\Identity\Actions\ResendSetPasswordAction;
 use App\Modules\Identity\Http\Requests\StoreStaffRequest;
 use App\Modules\Identity\Http\Requests\UpdateStaffRequest;
 use App\Modules\Identity\Models\StaffProfile;
+use App\Modules\Identity\Notifications\StaffEmailChangedNotification;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\Permission\Models\Role;
@@ -124,6 +126,7 @@ class StaffController extends Controller
     {
         $validated = $request->validated();
         $actor = $request->user();
+        $oldEmail = $staff->email;
 
         DB::transaction(function () use ($actor, $staff, $validated) {
             $before = ['name' => $staff->name, 'email' => $staff->email];
@@ -154,6 +157,11 @@ class StaffController extends Controller
                 ['name' => $staff->name, 'email' => $staff->email],
             );
         });
+
+        if ($oldEmail !== $staff->email) {
+            Notification::route('mail', $oldEmail)
+                ->notify(new StaffEmailChangedNotification($staff->name, $staff->email));
+        }
 
         return redirect()->route('staff.show', $staff)->with('status', 'Staff member updated.');
     }

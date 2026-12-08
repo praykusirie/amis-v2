@@ -5,6 +5,7 @@ namespace App\Modules\Identity\Http\Requests;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class UpdateStaffRequest extends FormRequest
 {
@@ -14,6 +15,18 @@ class UpdateStaffRequest extends FormRequest
         $target = $this->route('staff');
 
         return $this->user()->can('update', $target);
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function () {
+            /** @var User $target */
+            $target = $this->route('staff');
+
+            if ((string) $this->input('email') !== $target->email && ! $this->user()->can('staff.manage')) {
+                abort(403, 'Changing email requires staff.manage permission.');
+            }
+        });
     }
 
     /**

@@ -79,7 +79,7 @@ Each requirement has acceptance criteria (AC). "Must" = v2 launch, "Should" = so
 - Import v1 (MariaDB) and the primary Google Sheet into v2, re-runnable, with a report.
 
 ## 5. Non-functional requirements
-- Security: OWASP Top 10 covered; 2FA for admins; no default accounts; private file storage.
+- Security: OWASP Top 10 covered; 2FA mandatory for admin and super_admin, optional for all other roles; no default accounts; private file storage.
 - Performance: normal pages under 500 ms on the current cPanel host.
 - Availability: nightly off-server backups; restore tested every term.
 - Accessibility: WCAG 2.2 AA. Mobile friendly. English first, ready for Swahili.
