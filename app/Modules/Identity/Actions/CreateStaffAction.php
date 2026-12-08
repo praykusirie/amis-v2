@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Core\Services\AuditService;
 use App\Modules\Identity\Models\StaffProfile;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
@@ -66,6 +67,7 @@ class CreateStaffAction
 
     public function sendSetPasswordNotification(User $user): void
     {
+        /** @var PasswordBroker $broker */
         $broker = Password::broker('users');
         $token = $broker->createToken($user);
 

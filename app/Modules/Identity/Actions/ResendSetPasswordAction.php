@@ -5,6 +5,7 @@ namespace App\Modules\Identity\Actions;
 use App\Models\User;
 use App\Modules\Core\Services\AuditService;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Support\Facades\Password;
 
 class ResendSetPasswordAction
@@ -25,6 +26,7 @@ class ResendSetPasswordAction
             throw new \InvalidArgumentException('Only super_admin may resend a set-password link to a super_admin.');
         }
 
+        /** @var PasswordBroker $broker */
         $broker = Password::broker('users');
         $token = $broker->createToken($target);
 
