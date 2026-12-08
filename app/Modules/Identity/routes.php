@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Identity\Http\Controllers\GuardianController;
+use App\Modules\Identity\Http\Controllers\GuardianStudentController;
 use App\Modules\Identity\Http\Controllers\StaffController;
 use App\Modules\Identity\Http\Controllers\StaffPhotoController;
 use Illuminate\Support\Facades\Route;
@@ -20,4 +22,14 @@ Route::middleware(['web', 'auth', 'verified'])->group(function () {
     Route::get('staff/{staff}/photo', [StaffPhotoController::class, 'show'])->name('staff.photo');
     Route::post('staff/{staff}/photo', [StaffPhotoController::class, 'update'])->name('staff.photo.update');
     Route::delete('staff/{staff}/photo', [StaffPhotoController::class, 'destroy'])->name('staff.photo.destroy');
+
+    // Guardians
+    Route::post('guardians', [GuardianController::class, 'store'])->name('guardians.store');
+    Route::get('guardians/{guardian}/edit', [GuardianController::class, 'edit'])->name('guardians.edit');
+    Route::patch('guardians/{guardian}', [GuardianController::class, 'update'])->name('guardians.update');
+
+    // Per-student guardian management
+    Route::get('students/{student}/guardians/search', [GuardianStudentController::class, 'search'])->name('students.guardians.search');
+    Route::post('students/{student}/guardians', [GuardianStudentController::class, 'link'])->name('students.guardians.link');
+    Route::delete('students/{student}/guardians/{guardian}', [GuardianStudentController::class, 'unlink'])->name('students.guardians.unlink');
 });

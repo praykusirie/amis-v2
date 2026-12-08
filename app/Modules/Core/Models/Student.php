@@ -4,9 +4,11 @@ namespace App\Modules\Core\Models;
 
 use App\Models\User;
 use App\Modules\Core\Factories\StudentFactory;
+use App\Modules\Identity\Models\Guardian;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -65,8 +67,7 @@ class Student extends Model
     public function guardians(): BelongsToMany
     {
         return $this->belongsToMany(Guardian::class, 'guardian_student')
-            ->withPivot(['relation', 'is_primary', 'receive_reports'])
-            ->withTimestamps();
+            ->withPivot(['relation', 'is_primary', 'receive_reports']);
     }
 
     /**
