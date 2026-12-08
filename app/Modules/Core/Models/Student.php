@@ -76,10 +76,9 @@ class Student extends Model
             return;
         }
 
-        $classStaffRow = ClassStaff::where('user_id', $user->id)->exists();
+        $classIds = ClassStaff::where('user_id', $user->id)->pluck('class_id');
 
-        if ($user->hasRole(['homeroom_teacher', 'assistant_teacher']) || $classStaffRow) {
-            $classIds = ClassStaff::where('user_id', $user->id)->pluck('class_id');
+        if ($user->hasRole(['homeroom_teacher', 'assistant_teacher']) || $classIds->isNotEmpty()) {
             $query->whereHas('activeEnrollment', fn (Builder $q) => $q->whereIn('class_id', $classIds));
 
             return;

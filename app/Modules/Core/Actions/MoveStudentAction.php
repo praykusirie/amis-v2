@@ -20,6 +20,9 @@ class MoveStudentAction
         $newClass = SchoolClass::findOrFail($newClassId);
 
         return DB::transaction(function () use ($student, $newClass, $actor): Enrollment {
+            // Lock student first to prevent concurrent leave-approval from closing enrollment mid-move.
+            Student::lockForUpdate()->findOrFail($student->id);
+
             $active = Enrollment::where('student_id', $student->id)
                 ->where('status', 'active')
                 ->lockForUpdate()

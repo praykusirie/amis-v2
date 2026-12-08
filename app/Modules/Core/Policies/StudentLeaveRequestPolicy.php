@@ -14,13 +14,11 @@ class StudentLeaveRequestPolicy
 
     public function approve(User $user, StudentLeaveRequest $request): bool
     {
-        return $user->can('students.leave.approve')
-            && $request->status === 'pending';
+        return $user->can('students.leave.approve');
     }
 
     public function reject(User $user, StudentLeaveRequest $request): bool
     {
-        return $user->can('students.leave.approve')
-            && $request->status === 'pending';
+        return $user->can('students.leave.approve');
     }
 }

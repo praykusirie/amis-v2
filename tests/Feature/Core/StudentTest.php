@@ -23,7 +23,9 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -496,4 +498,81 @@ test('visibleTo scope limits homeroom teacher to their class', function () {
     $visible = Student::visibleTo($actor)->pluck('id');
     expect($visible)->toContain($studentA->id);
     expect($visible)->not->toContain($studentB->id);
+});
+
+// ── R13: leave-requests.index authorization ───────────────────────────────────
+
+test('user without students.leave.approve gets 403 on leave-requests index', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->get(route('students.leave-requests.index'))->assertForbidden();
+});
+
+// ── R14: Reject forbidden without permission ──────────────────────────────────
+
+test('reject action is forbidden without students.leave.approve', function () {
+    ['class' => $class] = makeClassWithYear();
+    $actor = User::factory()->create();
+    grantPerms($actor, 'students.view');
+    $student = Student::factory()->create();
+    $request = StudentLeaveRequest::factory()->create([
+        'student_id' => $student->id,
+        'class_id' => $class->id,
+        'requested_by' => $actor->id,
+        'status' => 'pending',
+    ]);
+
+    expect(fn () => app(RejectLeaveRequestAction::class)->execute($request, 'Note.', $actor))
+        ->toThrow(AuthorizationException::class);
+});
+
+// ── R15: StudentPhotoController authorization and upload validation ────────────
+
+test('update photo returns 403 without students.photo permission', function () {
+    ['class' => $class] = makeClassWithYear();
+    $actor = User::factory()->create();
+    grantPerms($actor, 'students.view');
+    $student = Student::factory()->create();
+
+    Storage::fake('private');
+    $this->actingAs($actor)
+        ->post(route('students.photo.update', $student), [
+            'photo' => UploadedFile::fake()->create('photo.jpg', 100, 'image/jpeg'),
+        ])
+        ->assertForbidden();
+});
+
+test('update photo rejects a non-image file', function () {
+    Storage::fake('private');
+    ['year' => $year, 'class' => $class] = makeClassWithYear();
+    // Use a homeroom teacher with class_staff row (avoids 2FA requirement on super_admin)
+    $actor = User::factory()->create();
+    grantPerms($actor, 'students.photo');
+    ClassStaff::factory()->homeroom()->create(['user_id' => $actor->id, 'class_id' => $class->id]);
+
+    $student = Student::factory()->create();
+    Enrollment::factory()->create(['student_id' => $student->id, 'academic_year_id' => $year->id, 'class_id' => $class->id, 'status' => 'active']);
+
+    $this->actingAs($actor)
+        ->post(route('students.photo.update', $student), [
+            'photo' => UploadedFile::fake()->create('malware.pdf', 100, 'application/pdf'),
+        ])
+        ->assertSessionHasErrors('photo');
+});
+
+test('update photo rejects a file over 2 MB', function () {
+    Storage::fake('private');
+    ['year' => $year, 'class' => $class] = makeClassWithYear();
+    $actor = User::factory()->create();
+    grantPerms($actor, 'students.photo');
+    ClassStaff::factory()->homeroom()->create(['user_id' => $actor->id, 'class_id' => $class->id]);
+
+    $student = Student::factory()->create();
+    Enrollment::factory()->create(['student_id' => $student->id, 'academic_year_id' => $year->id, 'class_id' => $class->id, 'status' => 'active']);
+
+    $this->actingAs($actor)
+        ->post(route('students.photo.update', $student), [
+            'photo' => UploadedFile::fake()->create('big.jpg', 2500, 'image/jpeg'), // 2500 KB > 2048 KB
+        ])
+        ->assertSessionHasErrors('photo');
 });
