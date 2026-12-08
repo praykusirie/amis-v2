@@ -52,7 +52,10 @@ function superAdmin(): User
 function managerUser(): User
 {
     $user = User::factory()->create();
+    $role = Role::firstOrCreate(['name' => 'admission_officer']);
+    $user->assignRole($role);
     guardianGrant($user, 'guardians.manage', 'guardians.view', 'students.view');
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
 
     return $user;
 }
@@ -531,4 +534,212 @@ test('head_of_primary cannot unlink a guardian from a secondary student', functi
     $this->actingAs($head)
         ->delete("/students/{$secondaryStudent->id}/guardians/{$guardian->id}")
         ->assertForbidden();
+});
+
+// ── Explicit school-wide scope: heads with no sections see nothing ────────────
+
+test('head with no sections cannot link a guardian', function () {
+    ['year' => $year, 'class' => $class] = makeGuardianClassWithYear();
+    $student = Student::factory()->create();
+    enrollStudent($student, $class, $year);
+    $guardian = Guardian::factory()->create();
+
+    $head = User::factory()->create();
+    $head->assignRole(Role::firstOrCreate(['name' => 'head_of_primary']));
+    guardianGrant($head, 'guardians.manage', 'guardians.view', 'students.view', 'students.edit');
+    // No sections assigned
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $this->actingAs($head)
+        ->post("/students/{$student->id}/guardians", [
+            'guardian_id' => $guardian->id,
+            'relation' => 'Mother',
+            'is_primary' => true,
+            'receive_reports' => true,
+        ])->assertForbidden();
+});
+
+test('head with no sections sees zero students via visibleTo', function () {
+    ['year' => $year, 'class' => $class] = makeGuardianClassWithYear();
+    $student = Student::factory()->create();
+    enrollStudent($student, $class, $year);
+
+    $head = User::factory()->create();
+    $head->assignRole(Role::firstOrCreate(['name' => 'head_of_primary']));
+    guardianGrant($head, 'students.view');
+    // No sections assigned
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    expect(Student::visibleTo($head)->count())->toBe(0);
+});
+
+test('head with no sections cannot view a guardian linked to any student', function () {
+    ['year' => $year, 'class' => $class] = makeGuardianClassWithYear();
+    $student = Student::factory()->create();
+    enrollStudent($student, $class, $year);
+    $guardian = Guardian::factory()->create(['created_by' => null]);
+    $student->guardians()->attach($guardian->id, ['relation' => 'Mother', 'is_primary' => true, 'receive_reports' => true]);
+
+    $head = User::factory()->create();
+    $head->assignRole(Role::firstOrCreate(['name' => 'head_of_primary']));
+    guardianGrant($head, 'guardians.manage', 'guardians.view');
+    // No sections assigned
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $this->actingAs($head)
+        ->patch("/guardians/{$guardian->id}", [
+            'full_name' => 'Changed',
+            'preferred_channel' => 'sms',
+        ])->assertForbidden();
+});
+
+// ── School-wide roles: admission_officer and accountant see everything ─────────
+
+test('admission_officer sees all students via visibleTo', function () {
+    ['year' => $year, 'class' => $class] = makeGuardianClassWithYear();
+    $students = Student::factory()->count(3)->create();
+    foreach ($students as $s) {
+        enrollStudent($s, $class, $year);
+    }
+
+    $officer = User::factory()->create();
+    $officer->assignRole(Role::firstOrCreate(['name' => 'admission_officer']));
+    guardianGrant($officer, 'students.view');
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    expect(Student::visibleTo($officer)->count())->toBe(3);
+});
+
+test('accountant sees all students via visibleTo', function () {
+    ['year' => $year, 'class' => $class] = makeGuardianClassWithYear();
+    $students = Student::factory()->count(3)->create();
+    foreach ($students as $s) {
+        enrollStudent($s, $class, $year);
+    }
+
+    $accountant = User::factory()->create();
+    $accountant->assignRole(Role::firstOrCreate(['name' => 'accountant']));
+    guardianGrant($accountant, 'students.view');
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    expect(Student::visibleTo($accountant)->count())->toBe(3);
+});
+
+test('admission_officer can view any guardian', function () {
+    ['year' => $year, 'class' => $class] = makeGuardianClassWithYear();
+    $student = Student::factory()->create();
+    enrollStudent($student, $class, $year);
+    $guardian = Guardian::factory()->create(['created_by' => null]);
+    $student->guardians()->attach($guardian->id, ['relation' => 'Mother', 'is_primary' => true, 'receive_reports' => true]);
+
+    $officer = User::factory()->create();
+    $officer->assignRole(Role::firstOrCreate(['name' => 'admission_officer']));
+    guardianGrant($officer, 'guardians.manage', 'guardians.view');
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $this->actingAs($officer)
+        ->patch("/guardians/{$guardian->id}", [
+            'full_name' => 'Officer Updated',
+            'preferred_channel' => 'sms',
+        ])->assertRedirect();
+});
+
+test('accountant can link a guardian to any student', function () {
+    ['year' => $year, 'class' => $class] = makeGuardianClassWithYear();
+    $student = Student::factory()->create();
+    enrollStudent($student, $class, $year);
+    $guardian = Guardian::factory()->create();
+
+    $accountant = User::factory()->create();
+    $accountant->assignRole(Role::firstOrCreate(['name' => 'accountant']));
+    guardianGrant($accountant, 'guardians.manage', 'guardians.view', 'students.view');
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $this->actingAs($accountant)
+        ->post("/students/{$student->id}/guardians", [
+            'guardian_id' => $guardian->id,
+            'relation' => 'Father',
+            'is_primary' => false,
+            'receive_reports' => true,
+        ])->assertRedirect();
+
+    expect($student->guardians()->where('guardian_id', $guardian->id)->exists())->toBeTrue();
+});
+
+// ── Store with student_id auto-links and redirects ────────────────────────────
+
+test('store with student_id creates guardian, links it, and redirects to student', function () {
+    ['year' => $year, 'class' => $class] = makeGuardianClassWithYear();
+    $student = Student::factory()->create();
+    enrollStudent($student, $class, $year);
+
+    $manager = managerUser();
+
+    $this->actingAs($manager)
+        ->post('/guardians', [
+            'full_name' => 'Test Parent',
+            'phone' => '0700000099',
+            'preferred_channel' => 'sms',
+            'student_id' => $student->id,
+            'relation' => 'Mother',
+            'is_primary' => true,
+            'receive_reports' => true,
+        ])->assertRedirect(route('students.show', $student));
+
+    $guardian = Guardian::where('phone', '0700000099')->first();
+    expect($guardian)->not->toBeNull();
+    expect($student->guardians()->where('guardian_id', $guardian->id)->exists())->toBeTrue();
+});
+
+test('store with student_id is blocked for user who cannot link that student', function () {
+    ['year' => $year, 'class' => $class] = makeGuardianClassWithYear();
+    $student = Student::factory()->create();
+    enrollStudent($student, $class, $year);
+
+    $head = User::factory()->create();
+    $head->assignRole(Role::firstOrCreate(['name' => 'head_of_primary']));
+    guardianGrant($head, 'guardians.manage', 'guardians.view', 'students.view');
+    // No sections assigned → linkStudent returns false
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $this->actingAs($head)
+        ->post('/guardians', [
+            'full_name' => 'Blocked Parent',
+            'phone' => '0700000088',
+            'preferred_channel' => 'sms',
+            'student_id' => $student->id,
+            'relation' => 'Father',
+            'is_primary' => false,
+            'receive_reports' => true,
+        ])->assertForbidden();
+
+    expect(Guardian::where('phone', '0700000088')->exists())->toBeFalse();
+});
+
+test('store raises match conflict and guardian_match is passed to student show', function () {
+    ['year' => $year, 'class' => $class] = makeGuardianClassWithYear();
+    $student = Student::factory()->create();
+    enrollStudent($student, $class, $year);
+
+    // Use local format so the factory sets phone_e164 correctly for matcher lookup
+    $existing = Guardian::factory()->create(['phone' => '0700000077', 'phone_e164' => '+255700000077']);
+
+    $manager = managerUser();
+
+    $response = $this->actingAs($manager)
+        ->post('/guardians', [
+            'full_name' => 'Duplicate Parent',
+            'phone' => '0700000077',
+            'preferred_channel' => 'sms',
+            'student_id' => $student->id,
+            'relation' => 'Mother',
+            'is_primary' => true,
+            'receive_reports' => true,
+        ]);
+
+    $response->assertRedirect();
+    $response->assertSessionHas('guardian_match');
+    $match = $response->getSession()->get('guardian_match');
+    expect($match['id'])->toBe($existing->id);
+    expect($match['name'])->toBe($existing->full_name);
 });

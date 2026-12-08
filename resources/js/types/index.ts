@@ -147,6 +147,13 @@ export interface StaffMember {
 
 export type PreferredChannel = 'sms' | 'whatsapp' | 'email';
 
+export interface GuardianMatch {
+    id: number;
+    name: string;
+    masked_phone: string | null;
+    masked_email: string | null;
+}
+
 export interface GuardianPivot {
     relation: string;
     is_primary: boolean;

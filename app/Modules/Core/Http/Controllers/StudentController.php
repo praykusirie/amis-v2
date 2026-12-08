@@ -136,6 +136,7 @@ class StudentController extends Controller
             'canEdit' => $user->can('update', $student),
             'canSubmitLeave' => $user->can('submitLeaveRequest', $student),
             'canManageGuardians' => $user->can('guardians.manage'),
+            'guardianMatch' => fn () => session('guardian_match'),
         ]);
     }
 

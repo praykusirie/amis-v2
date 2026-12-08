@@ -11,6 +11,9 @@ use App\Modules\Identity\Models\Guardian;
 
 class GuardianPolicy
 {
+    /** Roles that see all students and guardians regardless of section. */
+    private const SCHOOL_WIDE = ['super_admin', 'admin', 'admission_officer', 'accountant'];
+
     public function viewAny(User $user): bool
     {
         return $user->can('guardians.view');
@@ -44,7 +47,7 @@ class GuardianPolicy
             return false;
         }
 
-        if ($user->hasRole(['super_admin', 'admin'])) {
+        if ($user->hasRole(self::SCHOOL_WIDE)) {
             return true;
         }
 
@@ -59,7 +62,7 @@ class GuardianPolicy
         $sectionIds = $user->sections()->pluck('sections.id');
 
         if ($sectionIds->isEmpty()) {
-            return true;
+            return false;
         }
 
         $yearGroupIds = YearGroup::whereIn('section_id', $sectionIds)->pluck('id');
@@ -98,7 +101,7 @@ class GuardianPolicy
      */
     private function canSeeGuardian(User $user, Guardian $guardian): bool
     {
-        if ($user->hasRole(['super_admin', 'admin'])) {
+        if ($user->hasRole(self::SCHOOL_WIDE)) {
             return true;
         }
 
@@ -118,12 +121,11 @@ class GuardianPolicy
                 ->exists();
         }
 
-        // Heads / deputies: section scoping
+        // Heads / deputies: section scoping; no sections → no access
         $sectionIds = $user->sections()->pluck('sections.id');
 
-        // No sections assigned → not structurally scoped → full access
         if ($sectionIds->isEmpty()) {
-            return true;
+            return false;
         }
 
         $yearGroupIds = YearGroup::whereIn('section_id', $sectionIds)->pluck('id');

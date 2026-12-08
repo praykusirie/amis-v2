@@ -26,6 +26,8 @@ class StoreGuardianRequest extends FormRequest
             'occupation' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string'],
             'confirm_match_id' => ['nullable', 'integer'],
+            'student_id' => ['nullable', 'integer', 'exists:students,id'],
+            'relation' => ['nullable', 'string', 'max:40'],
         ];
     }
 }

@@ -97,7 +97,8 @@ class Student extends Model
      */
     public function scopeVisibleTo(Builder $query, User $user): void
     {
-        if ($user->hasRole(['super_admin', 'admin'])) {
+        // School-wide roles see every student; section/class scoping does not apply.
+        if ($user->hasRole(['super_admin', 'admin', 'admission_officer', 'accountant'])) {
             return;
         }
 
