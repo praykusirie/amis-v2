@@ -132,6 +132,7 @@ class RolesPermissionsTest extends TestCase
     {
         // Sorted alphabetically within each list for deterministic comparison.
         // 3 new permissions added in task 1.2b: classes.view, year_groups.view, year_groups.manage
+        // 2 new permissions added in task 1.3: staff.view, staff.manage
         $allPermissions = [
             'academic_years.manage', 'academic_years.view',
             'accounts.manage', 'admission.manage', 'admission.review', 'admission.view',
@@ -149,6 +150,7 @@ class RolesPermissionsTest extends TestCase
             'sections.manage', 'sections.view',
             'settings.manage',
             'sms.audit.all', 'sms.center', 'sms.manage', 'sms.send',
+            'staff.manage', 'staff.view',
             'stream_transfer.manage', 'students.add', 'students.delete', 'students.edit',
             'students.photo', 'students.subject_assign', 'students.subjects.manage', 'students.view',
             'subjects.assign', 'subjects.manage',

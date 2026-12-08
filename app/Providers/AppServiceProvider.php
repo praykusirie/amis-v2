@@ -27,11 +27,8 @@ class AppServiceProvider extends ServiceProvider
             TrustProxies::at($proxies);
         }
 
-        Password::defaults(function () {
-            $rule = Password::min(12)->mixedCase()->numbers();
-
-            return $this->app->isProduction() ? $rule->uncompromised() : $rule;
-        });
+        // R5: min 8, max 64, mixedCase and numbers required, no uncompromised check.
+        Password::defaults(fn () => Password::min(8)->max(64)->mixedCase()->numbers());
 
         RateLimiter::for('login', fn (Request $r) => Limit::perMinute(50)->by($r->ip()));
 

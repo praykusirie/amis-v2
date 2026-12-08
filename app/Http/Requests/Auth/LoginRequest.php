@@ -46,9 +46,6 @@ class LoginRequest extends FormRequest
 
         $user = User::where('email', $this->string('email'))->first();
 
-        // Always call Hash::check — against the real hash when the user exists,
-        // against DUMMY_HASH otherwise — so the response time is the same in
-        // both cases and an attacker cannot enumerate valid email addresses.
         $hash = $user ? $user->password : self::DUMMY_HASH;
         $valid = Hash::check($this->string('password'), $hash);
 
@@ -61,20 +58,22 @@ class LoginRequest extends FormRequest
             ]);
         }
 
-        // Clear per-email|ip on success; never clear the per-email (IP-independent) key
+        if (! $user->is_active) {
+            throw ValidationException::withMessages([
+                'email' => 'Your account has been deactivated. Please contact the school office.',
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
 
         return $user;
     }
 
     /**
-     * Ensure the login request is not rate limited.
-     *
      * @throws ValidationException
      */
     public function ensureIsNotRateLimited(): void
     {
-        // Per-email IP-independent account lockout (20/hr): cycling IPs cannot bypass this
         if (RateLimiter::tooManyAttempts($this->emailThrottleKey(), 20)) {
             throw ValidationException::withMessages([
                 'email' => 'Too many login attempts. Please contact the school office.',
