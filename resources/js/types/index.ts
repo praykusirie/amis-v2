@@ -111,3 +111,49 @@ export interface AcademicYear {
     terms?: Term[];
     terms_count?: number;
 }
+
+export type EmploymentType = 'full_time' | 'part_time' | 'contract';
+
+export interface StaffProfile {
+    id: number;
+    user_id: number;
+    staff_number: string | null;
+    phone: string | null;
+    job_title: string | null;
+    department: string | null;
+    employment_type: EmploymentType | null;
+    date_joined: string | null;
+    emergency_contact_name: string | null;
+    emergency_contact_phone: string | null;
+    photo_path: string | null;
+}
+
+export interface Role {
+    name: string;
+}
+
+export interface StaffMember {
+    id: number;
+    name: string;
+    email: string;
+    is_active: boolean;
+    email_verified_at: string | null;
+    created_at: string;
+    updated_at: string;
+    roles: Role[];
+    staff_profile: StaffProfile | null;
+    sections: Section[];
+}
+
+export interface Paginated<T> {
+    data: T[];
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+    links: { url: string | null; label: string; active: boolean }[];
+    prev_page_url: string | null;
+    next_page_url: string | null;
+}

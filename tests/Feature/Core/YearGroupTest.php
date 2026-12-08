@@ -140,7 +140,7 @@ class YearGroupTest extends TestCase
         YearGroup::factory()->create(['section_id' => $primary->id, 'name' => 'Year 2']);
         YearGroup::factory()->create(['section_id' => $secondary->id, 'name' => 'Year 9']);
 
-        $user = User::factory()->create();
+        $user = User::factory()->withConfirmedTwoFactor()->create();
         $user->assignRole('admin');
         // admin has no user_sections rows — relies on role check bypass
         $this->assertSame(0, $user->sections()->count());
