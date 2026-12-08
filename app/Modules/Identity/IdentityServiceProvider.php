@@ -24,6 +24,7 @@ class IdentityServiceProvider extends ServiceProvider
         Gate::policy(UserPermissionRevoke::class, UserPermissionRevokePolicy::class);
         Gate::policy(AuditEvent::class, AuditEventPolicy::class);
         Gate::policy(StaffProfile::class, StaffProfilePolicy::class);
+        Gate::policy(Guardian::class, GuardianPolicy::class);
 
         Gate::before(function (Authorizable $user, string $ability, array &$args = []) {
             if (is_string($args[0] ?? null) && ! class_exists($args[0])) {

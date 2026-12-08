@@ -61,6 +61,27 @@ class Student extends Model
         return $this->hasMany(StudentLeaveRequest::class);
     }
 
+    /** @return BelongsToMany<Guardian, $this> */
+    public function guardians(): BelongsToMany
+    {
+        return $this->belongsToMany(Guardian::class, 'guardian_student')
+            ->withPivot(['relation', 'is_primary', 'receive_reports'])
+            ->withTimestamps();
+    }
+
+    /**
+     * Students who share at least one guardian with this student.
+     *
+     * @return Builder<Student>
+     */
+    public function siblings(): Builder
+    {
+        $guardianIds = $this->guardians()->pluck('guardians.id');
+
+        return Student::whereHas('guardians', fn (Builder $q) => $q->whereIn('guardians.id', $guardianIds))
+            ->where('id', '!=', $this->id);
+    }
+
     /**
      * Scope to students visible to the given user.
      * - super_admin / admin: all students
