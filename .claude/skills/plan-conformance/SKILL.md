@@ -1,11 +1,21 @@
 ---
 name: plan-conformance
-description: Use on every AMIS v2 task that has an approved plan. Turns the plan into numbered requirements, builds test-first, then loops a fresh review until implementation equals plan.
+description: Applies to every task with an approved plan (AMIS v2). Turns the plan into numbered requirements, builds test-first, then loops a fresh review until implementation equals plan.
 ---
 
 # Plan-conformance loop
 
 Goal: the code matches the approved plan exactly, in as few rounds as possible. The plan is the contract. Do only what it says.
+
+## Execution protocol
+- Read first, in one batch: CLAUDE.md, the docs the task names, the sibling code you will copy, and docs/06-lessons.md. Never open .env or any data dump.
+- Post ONE plan with the R-table and the v1 check, citing only files or tables you actually read. Ask all questions in that same message. Then wait for approval.
+- After approval, work without stopping to ask. If something is unclear and not covered by the plan, choose the safest reading and list it under "Decisions I made" in the report. Do not add anything not in the R-table; list it under "Additions" for approval.
+- Test first, including the refusal case for each requirement. Run only the affected tests while working. Rerun a failed test alone until it passes.
+- Before the PR, run Pint, PHPStan, lint, types and the whole test suite once. Then call the code-reviewer agent on the diff against the R-table, fix its findings, and repeat up to three times.
+- Do not say "done" without evidence for each of these: every R has a file and a proving test; Actions re-check the Policy through Gate::forUser($actor)->authorize(...), with state checks and locks inside the transaction; every change is audited with no secrets; seeders do not overwrite existing data; the docs and screenshots the R-table names exist; the PR description is generated from the diff and names only files that are in it; a v1 check cites a file or table you actually read, never "exists in v1" from memory.
+- Report format, nothing else: R-table (requirement, file, test), verified counts, Decisions I made, Additions, anything skipped and why, CI status. Do not tick the plan until CI is green. Do not merge.
+- When you hit a new kind of mistake, add one line to docs/06-lessons.md in the same PR.
 
 ## 0. Read first (no edits)
 - The approved plan message and the docs it names (`docs/01-prd.md`, `02-design.md`, `03-plan.md`).
