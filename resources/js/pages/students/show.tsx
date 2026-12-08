@@ -6,16 +6,17 @@ import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type Student } from '@/types';
+import { type BreadcrumbItem, type Guardian, type Student } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
 
 interface Props {
     student: Student;
     canEdit: boolean;
     canSubmitLeave: boolean;
+    canManageGuardians: boolean;
 }
 
-export default function StudentShow({ student, canEdit, canSubmitLeave }: Props) {
+export default function StudentShow({ student, canEdit, canSubmitLeave, canManageGuardians }: Props) {
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Students', href: '/students' },
         { title: `${student.last_name}, ${student.first_name}`, href: `/students/${student.id}` },
@@ -166,6 +167,92 @@ export default function StudentShow({ student, canEdit, canSubmitLeave }: Props)
                                         </TableCell>
                                         <TableCell>{lr.requester?.name ?? '—'}</TableCell>
                                         <TableCell>{lr.reviewer?.name ?? '—'}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                )}
+
+                {/* Guardians */}
+                <div className="mb-6">
+                    <div className="mb-2 flex items-center justify-between">
+                        <h2 className="font-medium">Guardians</h2>
+                        {canManageGuardians && (
+                            <Button asChild variant="outline" size="sm">
+                                <Link href={`/students/${student.id}/guardians/search`}>Link Guardian</Link>
+                            </Button>
+                        )}
+                    </div>
+                    {student.guardians && student.guardians.length > 0 ? (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Name</TableHead>
+                                    <TableHead>Relation</TableHead>
+                                    <TableHead>Phone</TableHead>
+                                    <TableHead>Email</TableHead>
+                                    <TableHead>Primary</TableHead>
+                                    {canManageGuardians && <TableHead />}
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {student.guardians.map((g: Guardian) => (
+                                    <TableRow key={g.id}>
+                                        <TableCell>
+                                            {canManageGuardians ? (
+                                                <Link href={`/guardians/${g.id}/edit`} className="underline">
+                                                    {g.full_name}
+                                                </Link>
+                                            ) : (
+                                                g.full_name
+                                            )}
+                                        </TableCell>
+                                        <TableCell>{g.pivot?.relation ?? '—'}</TableCell>
+                                        <TableCell>{g.phone ?? '—'}</TableCell>
+                                        <TableCell>{g.email ?? '—'}</TableCell>
+                                        <TableCell>{g.pivot?.is_primary ? 'Yes' : 'No'}</TableCell>
+                                        {canManageGuardians && (
+                                            <TableCell>
+                                                <Link
+                                                    href={`/students/${student.id}/guardians/${g.id}`}
+                                                    method="delete"
+                                                    as="button"
+                                                    className="text-destructive text-sm"
+                                                >
+                                                    Unlink
+                                                </Link>
+                                            </TableCell>
+                                        )}
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    ) : (
+                        <p className="text-muted-foreground text-sm">No guardians linked.</p>
+                    )}
+                </div>
+
+                {/* Siblings (students sharing a guardian) */}
+                {student.siblings && student.siblings.length > 0 && (
+                    <div className="mb-6">
+                        <h2 className="mb-2 font-medium">Siblings</h2>
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Name</TableHead>
+                                    <TableHead>Class</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {student.siblings.map((s: Student) => (
+                                    <TableRow key={s.id}>
+                                        <TableCell>
+                                            <Link href={`/students/${s.id}`} className="underline">
+                                                {s.last_name}, {s.first_name}
+                                            </Link>
+                                        </TableCell>
+                                        <TableCell>{s.active_enrollment?.school_class?.display_name ?? '—'}</TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>

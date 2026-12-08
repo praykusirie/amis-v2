@@ -122,12 +122,20 @@ class StudentController extends Controller
             'enrollments.academicYear',
             'leaveRequests.requester',
             'leaveRequests.reviewer',
+            'guardians',
         ]);
 
+        $siblings = $student->siblings()
+            ->with('activeEnrollment.schoolClass.yearGroup.section')
+            ->get();
+
+        $user = request()->user();
+
         return Inertia::render('students/show', [
-            'student' => $student,
-            'canEdit' => request()->user()->can('update', $student),
-            'canSubmitLeave' => request()->user()->can('submitLeaveRequest', $student),
+            'student' => array_merge($student->toArray(), ['siblings' => $siblings]),
+            'canEdit' => $user->can('update', $student),
+            'canSubmitLeave' => $user->can('submitLeaveRequest', $student),
+            'canManageGuardians' => $user->can('guardians.manage'),
         ]);
     }
 

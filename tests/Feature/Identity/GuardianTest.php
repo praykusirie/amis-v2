@@ -38,7 +38,10 @@ function guardianGrant(User $user, string ...$names): void
 
 function superAdmin(): User
 {
-    $user = User::factory()->create();
+    $user = User::factory()->create([
+        'two_factor_secret' => 'test-secret',
+        'two_factor_confirmed_at' => now(),
+    ]);
     $role = Role::firstOrCreate(['name' => 'super_admin']);
     $user->assignRole($role);
     app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -399,6 +402,62 @@ test('head_of_primary cannot update guardian linked only to secondary student', 
             'full_name' => 'Changed Name',
             'preferred_channel' => 'sms',
         ])->assertForbidden();
+});
+
+// ── R12/R14: student show page carries guardians and siblings props ───────────
+
+test('student show page carries guardians and siblings props', function () {
+    ['year' => $year, 'class' => $class1] = makeGuardianClassWithYear();
+    $section2 = Section::factory()->create();
+    $yg2 = YearGroup::factory()->create(['section_id' => $section2->id]);
+    $class2 = SchoolClass::factory()->create(['year_group_id' => $yg2->id]);
+
+    $s1 = Student::factory()->create();
+    $s2 = Student::factory()->create();
+    enrollStudent($s1, $class1, $year);
+    enrollStudent($s2, $class2, $year);
+
+    $guardian = Guardian::factory()->create();
+    $s1->guardians()->attach($guardian->id, ['relation' => 'Mother', 'is_primary' => true, 'receive_reports' => true]);
+    $s2->guardians()->attach($guardian->id, ['relation' => 'Mother', 'is_primary' => true, 'receive_reports' => true]);
+
+    $actor = superAdmin();
+
+    $response = $this->actingAs($actor)->get("/students/{$s1->id}");
+
+    $response->assertInertia(fn ($page) => $page
+        ->has('student.guardians')
+        ->has('student.siblings')
+        ->has('canManageGuardians')
+    );
+});
+
+// ── R14: guardian edit page loads and update persists ────────────────────────
+
+test('update guardian changes fields and audits the change', function () {
+    $actor = managerUser();
+    // created_by = actor so the unlinked-guardian visibility check passes
+    $guardian = Guardian::factory()->create(['full_name' => 'Old Name', 'phone' => '0712000001', 'created_by' => $actor->id]);
+
+    $this->actingAs($actor)->patch("/guardians/{$guardian->id}", [
+        'full_name' => 'New Name',
+        'phone' => '0712000002',
+        'preferred_channel' => 'whatsapp',
+    ])->assertRedirect();
+
+    expect($guardian->fresh()->full_name)->toBe('New Name');
+    expect($guardian->fresh()->phone_e164)->toBe('+255712000002');
+    expect(AuditEvent::where('action', 'update')->where('entity_type', 'guardian')->where('entity_id', $guardian->id)->exists())->toBeTrue();
+});
+
+test('viewer cannot update a guardian', function () {
+    $guardian = Guardian::factory()->create();
+    $actor = viewerUser();
+
+    $this->actingAs($actor)->patch("/guardians/{$guardian->id}", [
+        'full_name' => 'Changed',
+        'preferred_channel' => 'sms',
+    ])->assertForbidden();
 });
 
 // ── R13g: unlinked guardian visible only to creator ───────────────────────────

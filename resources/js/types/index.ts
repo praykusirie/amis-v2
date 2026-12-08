@@ -145,6 +145,34 @@ export interface StaffMember {
     sections: Section[];
 }
 
+export type PreferredChannel = 'sms' | 'whatsapp' | 'email';
+
+export interface GuardianPivot {
+    relation: string;
+    is_primary: boolean;
+    receive_reports: boolean;
+}
+
+export interface Guardian {
+    id: number;
+    full_name: string;
+    phone: string | null;
+    phone_e164: string | null;
+    whatsapp: string | null;
+    email: string | null;
+    preferred_channel: PreferredChannel;
+    receive_reports: boolean;
+    is_primary: boolean;
+    address: string | null;
+    occupation: string | null;
+    notes: string | null;
+    user_id: number | null;
+    created_by: number | null;
+    created_at: string;
+    updated_at: string;
+    pivot?: GuardianPivot;
+}
+
 export type StudentStatus = 'active' | 'left';
 export type EnrollmentStatus = 'active' | 'promoted' | 'repeated' | 'transferred' | 'graduated' | 'left';
 export type LeaveRequestStatus = 'pending' | 'approved' | 'rejected';
@@ -214,6 +242,8 @@ export interface Student {
     active_enrollment?: Enrollment | null;
     enrollments?: Enrollment[];
     leave_requests?: StudentLeaveRequest[];
+    guardians?: Guardian[];
+    siblings?: Student[];
 }
 
 export interface Paginated<T> {
