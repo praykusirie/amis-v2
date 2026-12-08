@@ -12,6 +12,7 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class GuardianStudentController extends Controller
@@ -41,6 +42,7 @@ class GuardianStudentController extends Controller
 
     public function link(LinkGuardianRequest $request, Student $student, LinkGuardianAction $action): RedirectResponse
     {
+        $this->authorize('update', $student);
         $this->authorize('create', Guardian::class);
 
         $guardian = Guardian::findOrFail($request->validated('guardian_id'));
@@ -52,13 +54,15 @@ class GuardianStudentController extends Controller
 
     public function unlink(Request $request, Student $student, Guardian $guardian): RedirectResponse
     {
-        $this->authorize('create', Guardian::class);
+        $this->authorize('delete', $guardian);
 
+        $actor = $request->user();
         $before = ['guardian_id' => $guardian->id, 'student_id' => $student->id];
 
-        $student->guardians()->detach($guardian->id);
-
-        AuditService::log($request->user(), 'unlink', 'guardian_student', "{$guardian->id}:{$student->id}", $before, null);
+        DB::transaction(function () use ($student, $guardian, $actor, $before): void {
+            $student->guardians()->detach($guardian->id);
+            AuditService::log($actor, 'unlink', 'guardian_student', "{$guardian->id}:{$student->id}", $before, null);
+        });
 
         return to_route('students.show', $student)->with('message', 'Guardian unlinked.');
     }

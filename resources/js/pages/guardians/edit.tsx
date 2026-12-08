@@ -1,5 +1,6 @@
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -83,6 +84,16 @@ export default function GuardianEdit({ guardian }: Props) {
                             </SelectContent>
                         </Select>
                         <InputError message={errors.preferred_channel} />
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <Checkbox
+                            id="receive_reports"
+                            checked={data.receive_reports}
+                            onCheckedChange={(checked: boolean | 'indeterminate') => setData('receive_reports', checked === true)}
+                        />
+                        <Label htmlFor="receive_reports">Receive reports</Label>
+                        <InputError message={errors.receive_reports} />
                     </div>
 
                     <div className="space-y-1">

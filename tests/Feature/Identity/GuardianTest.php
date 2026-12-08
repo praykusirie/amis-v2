@@ -479,3 +479,56 @@ test('unlinked guardian is not visible to a head who did not create it', functio
             'preferred_channel' => 'sms',
         ])->assertForbidden();
 });
+
+// ── R13d2: head cannot link/unlink guardian to/from out-of-section student ────
+
+test('head_of_primary cannot link a guardian to a secondary student', function () {
+    ['year' => $year] = makeGuardianClassWithYear();
+    $section2 = Section::factory()->create();
+    $yg2 = YearGroup::factory()->create(['section_id' => $section2->id]);
+    $class2 = SchoolClass::factory()->create(['year_group_id' => $yg2->id]);
+    $secondaryStudent = Student::factory()->create();
+    enrollStudent($secondaryStudent, $class2, $year);
+
+    $guardian = Guardian::factory()->create();
+
+    $primarySection = Section::factory()->create(['code' => 'primary2']);
+    $head = User::factory()->create();
+    $headRole = Role::firstOrCreate(['name' => 'head_of_primary']);
+    $head->assignRole($headRole);
+    guardianGrant($head, 'guardians.manage', 'guardians.view', 'students.edit');
+    $head->sections()->attach($primarySection->id);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $this->actingAs($head)
+        ->post("/students/{$secondaryStudent->id}/guardians", [
+            'guardian_id' => $guardian->id,
+            'relation' => 'Mother',
+            'is_primary' => true,
+            'receive_reports' => true,
+        ])->assertForbidden();
+});
+
+test('head_of_primary cannot unlink a guardian from a secondary student', function () {
+    ['year' => $year] = makeGuardianClassWithYear();
+    $section2 = Section::factory()->create();
+    $yg2 = YearGroup::factory()->create(['section_id' => $section2->id]);
+    $class2 = SchoolClass::factory()->create(['year_group_id' => $yg2->id]);
+    $secondaryStudent = Student::factory()->create();
+    enrollStudent($secondaryStudent, $class2, $year);
+
+    $guardian = Guardian::factory()->create();
+    $secondaryStudent->guardians()->attach($guardian->id, ['relation' => 'Mother', 'is_primary' => true, 'receive_reports' => true]);
+
+    $primarySection = Section::factory()->create(['code' => 'primary3']);
+    $head = User::factory()->create();
+    $headRole = Role::firstOrCreate(['name' => 'head_of_primary']);
+    $head->assignRole($headRole);
+    guardianGrant($head, 'guardians.manage', 'guardians.view');
+    $head->sections()->attach($primarySection->id);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $this->actingAs($head)
+        ->delete("/students/{$secondaryStudent->id}/guardians/{$guardian->id}")
+        ->assertForbidden();
+});

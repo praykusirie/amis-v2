@@ -77,7 +77,10 @@ class Student extends Model
      */
     public function siblings(): Builder
     {
-        $guardianIds = $this->guardians()->pluck('guardians.id');
+        // Use the loaded relation when available to avoid an extra query
+        $guardianIds = $this->relationLoaded('guardians')
+            ? $this->guardians->pluck('id')
+            : $this->guardians()->pluck('guardians.id');
 
         return Student::whereHas('guardians', fn (Builder $q) => $q->whereIn('guardians.id', $guardianIds))
             ->where('id', '!=', $this->id);
