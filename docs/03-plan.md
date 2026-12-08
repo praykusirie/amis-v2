@@ -32,7 +32,7 @@ Exit: CI green on an empty app; login with 2FA works; `php artisan test` passes.
 - [x] 1.2 Sections, year groups, classes, academic years, terms: migrations, models, factories, policies, CRUD pages, tests.
 - [x] 1.3 Staff profiles and users admin (create, deactivate, reset password, force 2FA for admins).
 - [x] 1.4 Students + enrollments (one class per year, history kept) with search and filters.
-- [ ] 1.5 Guardians: link parent users to many students; sibling matching by email/phone.
+- [x] 1.5 Guardians: link parent users to many students; sibling matching by email/phone.
 - [ ] 1.6 Subjects, teacher assignments, class staff (homeroom/assistant), student subjects.
 - [ ] 1.7 CSV/XLSX import for students and staff (queued, with error report).
 Exit: an admin can set up a full year for all sections; permission tests pass.

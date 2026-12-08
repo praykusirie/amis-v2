@@ -324,6 +324,25 @@ class RolesAndPermissionsSeeder extends Seeder
         'staff.view' => ['super_admin', 'admin'],
         'staff.manage' => ['super_admin', 'admin'],
 
+        // ── Guardians ─────────────────────────────────────────────────────────
+        // guardians.* is separate from the v1 parents.manage permission, which
+        // was for the parent portal (parent_accounts). guardians.* covers the
+        // SIS contact records and their linkage to students.
+        'guardians.view' => [
+            'super_admin', 'admin',
+            'head_of_primary', 'head_of_secondary',
+            'deputy_lower_secondary', 'deputy_upper_secondary',
+            'homeroom_teacher', 'assistant_teacher',
+            // subject_teacher excluded: class assignments don't exist until task 1.6
+            'admission_officer', 'accountant',
+        ],
+        'guardians.manage' => [
+            'super_admin', 'admin',
+            'head_of_primary', 'head_of_secondary',
+            'deputy_lower_secondary', 'deputy_upper_secondary',
+            'admission_officer', 'accountant',
+        ],
+
         // ── Student leave workflow ────────────────────────────────────────────
         'students.leave.request' => [
             'super_admin', 'admin',

@@ -3,28 +3,70 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type Student } from '@/types';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { type BreadcrumbItem, type Guardian, type GuardianMatch, type Student } from '@/types';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 
 interface Props {
     student: Student;
     canEdit: boolean;
     canSubmitLeave: boolean;
+    canManageGuardians: boolean;
+    guardianMatch?: GuardianMatch | null;
 }
 
-export default function StudentShow({ student, canEdit, canSubmitLeave }: Props) {
+export default function StudentShow({ student, canEdit, canSubmitLeave, canManageGuardians, guardianMatch }: Props) {
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Students', href: '/students' },
         { title: `${student.last_name}, ${student.first_name}`, href: `/students/${student.id}` },
     ];
 
+    const { errors: pageErrors } = usePage().props as { errors: Record<string, string> };
+    const [showGuardianForm, setShowGuardianForm] = useState(!!guardianMatch);
+
     const leaveForm = useForm({
         leave_date: '',
         reason: '',
     });
+
+    const guardianForm = useForm({
+        full_name: '',
+        phone: '',
+        whatsapp: '',
+        email: '',
+        preferred_channel: 'sms' as 'sms' | 'whatsapp' | 'email',
+        relation: 'Parent/Guardian',
+        is_primary: false,
+        receive_reports: true,
+        address: '',
+        occupation: '',
+        notes: '',
+        student_id: student.id,
+        confirm_match_id: null as number | null,
+    });
+
+    function handleGuardianSubmit(e: React.FormEvent) {
+        e.preventDefault();
+        guardianForm.post('/guardians', { preserveState: true });
+    }
+
+    function handleLinkInstead(e: React.FormEvent) {
+        e.preventDefault();
+        router.post(`/students/${student.id}/guardians`, {
+            guardian_id: guardianMatch!.id,
+            relation: guardianForm.data.relation,
+            is_primary: guardianForm.data.is_primary,
+            receive_reports: guardianForm.data.receive_reports,
+        });
+    }
+
+    function handleCreateAnyway() {
+        router.post('/guardians', { ...guardianForm.data, confirm_match_id: guardianMatch!.id }, { preserveState: true });
+    }
 
     function handleLeaveSubmit(e: React.FormEvent) {
         e.preventDefault();
@@ -166,6 +208,264 @@ export default function StudentShow({ student, canEdit, canSubmitLeave }: Props)
                                         </TableCell>
                                         <TableCell>{lr.requester?.name ?? '—'}</TableCell>
                                         <TableCell>{lr.reviewer?.name ?? '—'}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                )}
+
+                {/* Guardians */}
+                <div className="mb-6">
+                    <div className="mb-2 flex items-center justify-between">
+                        <h2 className="font-medium">Guardians</h2>
+                        {canManageGuardians && (
+                            <Button variant="outline" size="sm" onClick={() => setShowGuardianForm((v) => !v)}>
+                                {showGuardianForm ? 'Cancel' : 'Add new guardian'}
+                            </Button>
+                        )}
+                    </div>
+
+                    {student.guardians && student.guardians.length > 0 ? (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Name</TableHead>
+                                    <TableHead>Relation</TableHead>
+                                    <TableHead>Phone</TableHead>
+                                    <TableHead>Email</TableHead>
+                                    <TableHead>Primary</TableHead>
+                                    {canManageGuardians && <TableHead />}
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {student.guardians.map((g: Guardian) => (
+                                    <TableRow key={g.id}>
+                                        <TableCell>
+                                            {canManageGuardians ? (
+                                                <Link href={`/guardians/${g.id}/edit`} className="underline">
+                                                    {g.full_name}
+                                                </Link>
+                                            ) : (
+                                                g.full_name
+                                            )}
+                                        </TableCell>
+                                        <TableCell>{g.pivot?.relation ?? '—'}</TableCell>
+                                        <TableCell>{g.phone ?? '—'}</TableCell>
+                                        <TableCell>{g.email ?? '—'}</TableCell>
+                                        <TableCell>{g.pivot?.is_primary ? 'Yes' : 'No'}</TableCell>
+                                        {canManageGuardians && (
+                                            <TableCell>
+                                                <Link
+                                                    href={`/students/${student.id}/guardians/${g.id}`}
+                                                    method="delete"
+                                                    as="button"
+                                                    className="text-destructive text-sm"
+                                                >
+                                                    Unlink
+                                                </Link>
+                                            </TableCell>
+                                        )}
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    ) : (
+                        <p className="text-muted-foreground text-sm">No guardians linked.</p>
+                    )}
+
+                    {/* Guardian match conflict */}
+                    {guardianMatch && (
+                        <div className="bg-muted mt-4 rounded-md border p-4">
+                            <p className="mb-3 text-sm font-medium">
+                                A guardian named <strong>{guardianMatch.name}</strong> with {guardianMatch.masked_phone ?? guardianMatch.masked_email}{' '}
+                                is already in the system.
+                            </p>
+                            <div className="mb-3 grid grid-cols-2 gap-3">
+                                <div>
+                                    <Label htmlFor="link_relation">Relation</Label>
+                                    <Input
+                                        id="link_relation"
+                                        value={guardianForm.data.relation}
+                                        onChange={(e) => guardianForm.setData('relation', e.target.value)}
+                                    />
+                                </div>
+                                <div className="flex items-end gap-4">
+                                    <label className="flex cursor-pointer items-center gap-2 text-sm">
+                                        <input
+                                            type="checkbox"
+                                            checked={guardianForm.data.is_primary}
+                                            onChange={(e) => guardianForm.setData('is_primary', e.target.checked)}
+                                        />
+                                        Primary contact
+                                    </label>
+                                    <label className="flex cursor-pointer items-center gap-2 text-sm">
+                                        <input
+                                            type="checkbox"
+                                            checked={guardianForm.data.receive_reports}
+                                            onChange={(e) => guardianForm.setData('receive_reports', e.target.checked)}
+                                        />
+                                        Receives reports
+                                    </label>
+                                </div>
+                            </div>
+                            <div className="flex gap-2">
+                                <Button type="button" size="sm" onClick={handleLinkInstead}>
+                                    Link this guardian instead
+                                </Button>
+                                <Button variant="outline" size="sm" onClick={handleCreateAnyway} disabled={guardianForm.processing}>
+                                    Create new anyway
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Add new guardian form */}
+                    {showGuardianForm && !guardianMatch && (
+                        <form onSubmit={handleGuardianSubmit} className="mt-4 space-y-3 rounded-md border p-4">
+                            <h3 className="text-sm font-medium">New guardian</h3>
+                            <InputError message={pageErrors.match} />
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div>
+                                    <Label htmlFor="gf_full_name">Full name *</Label>
+                                    <Input
+                                        id="gf_full_name"
+                                        value={guardianForm.data.full_name}
+                                        onChange={(e) => guardianForm.setData('full_name', e.target.value)}
+                                        required
+                                    />
+                                    <InputError message={guardianForm.errors.full_name} />
+                                </div>
+                                <div>
+                                    <Label htmlFor="gf_relation">Relation *</Label>
+                                    <Input
+                                        id="gf_relation"
+                                        value={guardianForm.data.relation}
+                                        onChange={(e) => guardianForm.setData('relation', e.target.value)}
+                                        placeholder="Mother / Father / Guardian"
+                                        required
+                                    />
+                                    <InputError message={guardianForm.errors.relation} />
+                                </div>
+                                <div>
+                                    <Label htmlFor="gf_phone">Phone</Label>
+                                    <Input
+                                        id="gf_phone"
+                                        value={guardianForm.data.phone}
+                                        onChange={(e) => guardianForm.setData('phone', e.target.value)}
+                                    />
+                                    <InputError message={guardianForm.errors.phone} />
+                                </div>
+                                <div>
+                                    <Label htmlFor="gf_whatsapp">WhatsApp</Label>
+                                    <Input
+                                        id="gf_whatsapp"
+                                        value={guardianForm.data.whatsapp}
+                                        onChange={(e) => guardianForm.setData('whatsapp', e.target.value)}
+                                    />
+                                    <InputError message={guardianForm.errors.whatsapp} />
+                                </div>
+                                <div>
+                                    <Label htmlFor="gf_email">Email</Label>
+                                    <Input
+                                        id="gf_email"
+                                        type="email"
+                                        value={guardianForm.data.email}
+                                        onChange={(e) => guardianForm.setData('email', e.target.value)}
+                                    />
+                                    <InputError message={guardianForm.errors.email} />
+                                </div>
+                                <div>
+                                    <Label htmlFor="gf_channel">Preferred channel *</Label>
+                                    <Select
+                                        value={guardianForm.data.preferred_channel}
+                                        onValueChange={(v) => guardianForm.setData('preferred_channel', v as 'sms' | 'whatsapp' | 'email')}
+                                    >
+                                        <SelectTrigger id="gf_channel">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="sms">SMS</SelectItem>
+                                            <SelectItem value="whatsapp">WhatsApp</SelectItem>
+                                            <SelectItem value="email">Email</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <InputError message={guardianForm.errors.preferred_channel} />
+                                </div>
+                                <div>
+                                    <Label htmlFor="gf_occupation">Occupation</Label>
+                                    <Input
+                                        id="gf_occupation"
+                                        value={guardianForm.data.occupation}
+                                        onChange={(e) => guardianForm.setData('occupation', e.target.value)}
+                                    />
+                                    <InputError message={guardianForm.errors.occupation} />
+                                </div>
+                                <div>
+                                    <Label htmlFor="gf_address">Address</Label>
+                                    <Input
+                                        id="gf_address"
+                                        value={guardianForm.data.address}
+                                        onChange={(e) => guardianForm.setData('address', e.target.value)}
+                                    />
+                                    <InputError message={guardianForm.errors.address} />
+                                </div>
+                            </div>
+                            <div>
+                                <Label htmlFor="gf_notes">Notes</Label>
+                                <Textarea
+                                    id="gf_notes"
+                                    value={guardianForm.data.notes}
+                                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => guardianForm.setData('notes', e.target.value)}
+                                    rows={2}
+                                />
+                                <InputError message={guardianForm.errors.notes} />
+                            </div>
+                            <div className="flex items-center gap-4">
+                                <label className="flex cursor-pointer items-center gap-2 text-sm">
+                                    <input
+                                        type="checkbox"
+                                        checked={guardianForm.data.is_primary}
+                                        onChange={(e) => guardianForm.setData('is_primary', e.target.checked)}
+                                    />
+                                    Primary contact
+                                </label>
+                                <label className="flex cursor-pointer items-center gap-2 text-sm">
+                                    <input
+                                        type="checkbox"
+                                        checked={guardianForm.data.receive_reports}
+                                        onChange={(e) => guardianForm.setData('receive_reports', e.target.checked)}
+                                    />
+                                    Receives reports
+                                </label>
+                            </div>
+                            <Button type="submit" size="sm" disabled={guardianForm.processing}>
+                                Save guardian
+                            </Button>
+                        </form>
+                    )}
+                </div>
+
+                {/* Siblings (students sharing a guardian) */}
+                {student.siblings && student.siblings.length > 0 && (
+                    <div className="mb-6">
+                        <h2 className="mb-2 font-medium">Siblings</h2>
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Name</TableHead>
+                                    <TableHead>Class</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {student.siblings.map((s: Student) => (
+                                    <TableRow key={s.id}>
+                                        <TableCell>
+                                            <Link href={`/students/${s.id}`} className="underline">
+                                                {s.last_name}, {s.first_name}
+                                            </Link>
+                                        </TableCell>
+                                        <TableCell>{s.active_enrollment?.school_class?.display_name ?? '—'}</TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>

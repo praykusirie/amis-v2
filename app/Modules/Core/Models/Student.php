@@ -4,9 +4,11 @@ namespace App\Modules\Core\Models;
 
 use App\Models\User;
 use App\Modules\Core\Factories\StudentFactory;
+use App\Modules\Identity\Models\Guardian;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -61,6 +63,29 @@ class Student extends Model
         return $this->hasMany(StudentLeaveRequest::class);
     }
 
+    /** @return BelongsToMany<Guardian, $this> */
+    public function guardians(): BelongsToMany
+    {
+        return $this->belongsToMany(Guardian::class, 'guardian_student')
+            ->withPivot(['relation', 'is_primary', 'receive_reports']);
+    }
+
+    /**
+     * Students who share at least one guardian with this student.
+     *
+     * @return Builder<Student>
+     */
+    public function siblings(): Builder
+    {
+        // Use the loaded relation when available to avoid an extra query
+        $guardianIds = $this->relationLoaded('guardians')
+            ? $this->guardians->pluck('id')
+            : $this->guardians()->pluck('guardians.id');
+
+        return Student::whereHas('guardians', fn (Builder $q) => $q->whereIn('guardians.id', $guardianIds))
+            ->where('id', '!=', $this->id);
+    }
+
     /**
      * Scope to students visible to the given user.
      * - super_admin / admin: all students
@@ -72,7 +97,8 @@ class Student extends Model
      */
     public function scopeVisibleTo(Builder $query, User $user): void
     {
-        if ($user->hasRole(['super_admin', 'admin'])) {
+        // School-wide roles see every student; section/class scoping does not apply.
+        if ($user->hasRole(['super_admin', 'admin', 'admission_officer', 'accountant'])) {
             return;
         }
 
