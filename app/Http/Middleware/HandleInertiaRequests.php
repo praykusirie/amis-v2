@@ -2,8 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use Spatie\Permission\Models\Permission;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -33,13 +35,36 @@ class HandleInertiaRequests extends Middleware
      *
      * @return array<string, mixed>
      */
+    /** @return string[] */
+    private function userAbilities(?User $user): array
+    {
+        if (! $user) {
+            return [];
+        }
+
+        if ($user->hasRole('super_admin')) {
+            return Permission::pluck('name')->all();
+        }
+
+        $revokedNames = $user->permissionRevokes()
+            ->join('permissions', 'permissions.id', '=', 'user_permission_revokes.permission_id')
+            ->pluck('permissions.name')
+            ->all();
+
+        return $user->getAllPermissions()
+            ->pluck('name')
+            ->diff($revokedNames)
+            ->values()
+            ->all();
+    }
+
     public function share(Request $request): array
     {
         return array_merge(parent::share($request), [
             'name' => config('app.name'),
             'auth' => [
                 'user' => $request->user()?->only(['id', 'name', 'email', 'email_verified_at']),
-                'abilities' => [],
+                'abilities' => $this->userAbilities($request->user()),
             ],
             'flash' => [
                 'message' => fn () => $request->session()->get('message'),
