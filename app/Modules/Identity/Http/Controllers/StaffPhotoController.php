@@ -25,9 +25,10 @@ class StaffPhotoController extends Controller
 
     public function show(User $staff): Response
     {
-        $this->authorize('view', $staff->staffProfile ?? abort(404));
+        $profile = $staff->staffProfile ?? abort(404);
+        $this->authorize('view', $profile);
 
-        $path = $staff->staffProfile?->photo_path;
+        $path = $profile->photo_path;
 
         if (! $path || ! Storage::disk('private')->exists($path)) {
             abort(404);
