@@ -3,10 +3,12 @@
 namespace App\Modules\Core\Actions;
 
 use App\Models\User;
+use App\Modules\Core\Models\Enrollment;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Services\AuditService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use InvalidArgumentException;
 
 class DeleteClassAction
 {
@@ -19,8 +21,9 @@ class DeleteClassAction
         DB::transaction(function () use ($class, $actor) {
             $locked = SchoolClass::lockForUpdate()->findOrFail($class->id);
 
-            // shortcut: enrollment check not enforced until task 1.4 (enrollments table)
-            // TODO(task 1.4): refuse if student_enrollments rows exist for this class
+            if (Enrollment::where('class_id', $locked->id)->exists()) {
+                throw new InvalidArgumentException('Cannot delete a class with existing student enrollments.');
+            }
 
             $before = $locked->toArray();
             $locked->delete();

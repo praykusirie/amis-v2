@@ -133,6 +133,7 @@ class RolesPermissionsTest extends TestCase
         // Sorted alphabetically within each list for deterministic comparison.
         // 3 new permissions added in task 1.2b: classes.view, year_groups.view, year_groups.manage
         // 2 new permissions added in task 1.3: staff.view, staff.manage
+        // 2 new permissions added in task 1.4: students.leave.approve, students.leave.request
         $allPermissions = [
             'academic_years.manage', 'academic_years.view',
             'accounts.manage', 'admission.manage', 'admission.review', 'admission.view',
@@ -152,6 +153,7 @@ class RolesPermissionsTest extends TestCase
             'sms.audit.all', 'sms.center', 'sms.manage', 'sms.send',
             'staff.manage', 'staff.view',
             'stream_transfer.manage', 'students.add', 'students.delete', 'students.edit',
+            'students.leave.approve', 'students.leave.request',
             'students.photo', 'students.subject_assign', 'students.subjects.manage', 'students.view',
             'subjects.assign', 'subjects.manage',
             'teaching_load.manage', 'terms.manage', 'terms.view',
@@ -219,7 +221,7 @@ class RolesPermissionsTest extends TestCase
                 'planning.manage', 'planning.view',
                 'reports.generate', 'results.save',
                 'sections.view',
-                'students.add', 'students.edit', 'students.photo', 'students.view',
+                'students.add', 'students.edit', 'students.leave.request', 'students.photo', 'students.view',
                 'terms.view',
                 'year_groups.view',
             ]],
@@ -231,7 +233,7 @@ class RolesPermissionsTest extends TestCase
                 'level_terms.view',
                 'reports.generate', 'results.save',
                 'sections.view',
-                'students.add', 'students.edit', 'students.view',
+                'students.add', 'students.edit', 'students.leave.request', 'students.view',
                 'terms.view',
                 'year_groups.view',
             ]],

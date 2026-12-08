@@ -145,6 +145,77 @@ export interface StaffMember {
     sections: Section[];
 }
 
+export type StudentStatus = 'active' | 'left';
+export type EnrollmentStatus = 'active' | 'promoted' | 'repeated' | 'transferred' | 'graduated' | 'left';
+export type LeaveRequestStatus = 'pending' | 'approved' | 'rejected';
+export type ClassStaffRole = 'homeroom' | 'assistant';
+
+export interface ClassStaff {
+    id: number;
+    class_id: number;
+    user_id: number;
+    role: ClassStaffRole;
+    created_at: string;
+    updated_at: string;
+    school_class?: SchoolClass;
+    user?: User;
+}
+
+export interface Enrollment {
+    id: number;
+    student_id: number;
+    academic_year_id: number;
+    class_id: number;
+    status: EnrollmentStatus;
+    starts_on: string;
+    ends_on: string | null;
+    created_at: string;
+    updated_at: string;
+    school_class?: SchoolClass;
+    academic_year?: AcademicYear;
+}
+
+export interface StudentLeaveRequest {
+    id: number;
+    student_id: number;
+    class_id: number;
+    requested_by: number;
+    leave_date: string;
+    reason: string;
+    status: LeaveRequestStatus;
+    reviewed_by: number | null;
+    review_note: string | null;
+    reviewed_at: string | null;
+    created_at: string;
+    updated_at: string;
+    student?: Student;
+    requester?: User;
+    reviewer?: User;
+    school_class?: SchoolClass;
+}
+
+export interface Student {
+    id: number;
+    admission_number: string;
+    first_name: string;
+    last_name: string;
+    preferred_name: string | null;
+    date_of_birth: string;
+    gender: 'M' | 'F';
+    nationality: string;
+    house: string | null;
+    photo_path: string | null;
+    status: StudentStatus;
+    left_at: string | null;
+    left_reason: string | null;
+    created_at: string;
+    updated_at: string;
+    full_name?: string;
+    active_enrollment?: Enrollment | null;
+    enrollments?: Enrollment[];
+    leave_requests?: StudentLeaveRequest[];
+}
+
 export interface Paginated<T> {
     data: T[];
     current_page: number;

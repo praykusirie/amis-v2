@@ -4,6 +4,9 @@ use App\Modules\Core\Http\Controllers\AcademicYearController;
 use App\Modules\Core\Http\Controllers\ClassController;
 use App\Modules\Core\Http\Controllers\LevelTermController;
 use App\Modules\Core\Http\Controllers\SectionController;
+use App\Modules\Core\Http\Controllers\StudentController;
+use App\Modules\Core\Http\Controllers\StudentLeaveRequestController;
+use App\Modules\Core\Http\Controllers\StudentPhotoController;
 use App\Modules\Core\Http\Controllers\TermController;
 use App\Modules\Core\Http\Controllers\YearGroupController;
 use Illuminate\Support\Facades\Route;
@@ -45,4 +48,25 @@ Route::middleware(['web', 'auth', 'verified'])->group(function () {
     Route::post('level-terms/{levelTerm}/unrelease-results', [LevelTermController::class, 'unreleaseResults'])->name('level-terms.unrelease-results');
     Route::post('level-terms/{levelTerm}/open-edit-window', [LevelTermController::class, 'openEditWindow'])->name('level-terms.open-edit-window');
     Route::post('level-terms/{levelTerm}/close-edit-window', [LevelTermController::class, 'closeEditWindow'])->name('level-terms.close-edit-window');
+
+    // Students — static routes first to avoid {student} matching literal segments
+    Route::get('students', [StudentController::class, 'index'])->name('students.index');
+    Route::get('students/create', [StudentController::class, 'create'])->name('students.create');
+    Route::post('students', [StudentController::class, 'store'])->name('students.store');
+    Route::get('students/leave-requests', [StudentLeaveRequestController::class, 'index'])->name('students.leave-requests.index');
+
+    Route::get('students/{student}', [StudentController::class, 'show'])->name('students.show');
+    Route::get('students/{student}/edit', [StudentController::class, 'edit'])->name('students.edit');
+    Route::patch('students/{student}', [StudentController::class, 'update'])->name('students.update');
+    Route::post('students/{student}/move', [StudentController::class, 'move'])->name('students.move');
+    Route::post('students/{student}/leave-requests', [StudentLeaveRequestController::class, 'store'])->name('students.leave-requests.store');
+
+    // Student photos (served from private storage)
+    Route::get('students/{student}/photo', [StudentPhotoController::class, 'show'])->name('students.photo');
+    Route::post('students/{student}/photo', [StudentPhotoController::class, 'update'])->name('students.photo.update');
+    Route::delete('students/{student}/photo', [StudentPhotoController::class, 'destroy'])->name('students.photo.destroy');
+
+    // Leave request review
+    Route::post('leave-requests/{leaveRequest}/approve', [StudentLeaveRequestController::class, 'approve'])->name('leave-requests.approve');
+    Route::post('leave-requests/{leaveRequest}/reject', [StudentLeaveRequestController::class, 'reject'])->name('leave-requests.reject');
 });
