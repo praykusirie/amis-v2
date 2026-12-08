@@ -227,4 +227,58 @@ class AppShellTest extends TestCase
         $response->assertRedirect(route('login'));
         $response->assertSessionHas('message', 'Your session has expired. Please try again.');
     }
+
+    // ── Nav sidebar: Nav entries ─────────────────────────────────────────────
+
+    public function test_admin_abilities_include_staff_and_students(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $user = User::factory()->withConfirmedTwoFactor()->create();
+        $user->assignRole('admin');
+
+        $response = $this->actingAs($user)->get('/dashboard');
+
+        $response->assertInertia(fn ($page) => $page
+            ->where('auth.abilities', fn ($a) => collect($a)->contains('staff.view'))
+            ->where('auth.abilities', fn ($a) => collect($a)->contains('students.view'))
+        );
+    }
+
+    public function test_parent_abilities_exclude_staff_and_students(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $user = User::factory()->create();
+        $user->assignRole('parent');
+
+        $response = $this->actingAs($user)->get('/dashboard');
+
+        $response->assertInertia(fn ($page) => $page
+            ->where('auth.abilities', fn ($a) => ! collect($a)->contains('staff.view'))
+            ->where('auth.abilities', fn ($a) => ! collect($a)->contains('students.view'))
+        );
+    }
+
+    public function test_subject_teacher_abilities_exclude_staff_view(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $user = User::factory()->create();
+        $user->assignRole('subject_teacher');
+
+        $response = $this->actingAs($user)->get('/dashboard');
+
+        $response->assertInertia(fn ($page) => $page
+            ->where('auth.abilities', fn ($a) => ! collect($a)->contains('staff.view'))
+            ->where('auth.abilities', fn ($a) => collect($a)->contains('students.view'))
+        );
+    }
+
+    public function test_hidden_menu_route_still_returns_403_without_permission(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        // Parent has no staff.view — staff.index is hidden in the sidebar for them.
+        $user = User::factory()->create();
+        $user->assignRole('parent');
+
+        $this->actingAs($user)->get(route('staff.index'))->assertStatus(403);
+    }
 }
