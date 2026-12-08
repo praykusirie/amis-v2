@@ -32,6 +32,7 @@ class GuardianController extends Controller
     public function store(StoreGuardianRequest $request, StoreGuardianAction $action, LinkGuardianAction $linkAction): RedirectResponse
     {
         $validated = $request->validated();
+        $student = null;
 
         // Pre-authorize the link before creating the guardian so we don't
         // create an unlinked orphan when the user can't link to the student.
@@ -53,8 +54,7 @@ class GuardianController extends Controller
                 ]);
         }
 
-        if (! empty($validated['student_id'])) {
-            /** @var Student $student */
+        if ($student !== null) {
             $linkAction->execute($student, $guardian, [
                 'relation' => $validated['relation'] ?? 'Parent/Guardian',
                 'is_primary' => $validated['is_primary'] ?? false,
