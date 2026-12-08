@@ -20,10 +20,14 @@ class TwoFactorController extends Controller
 {
     public function show(Request $request): InertiaResponse
     {
+        /** @var User $user */
+        $user = $request->user();
+
         return Inertia::render('settings/two-factor', [
-            'enabled' => $request->user()->hasEnabledTwoFactorAuthentication(),
-            'confirmed' => ! is_null($request->user()->two_factor_confirmed_at),
-            'hasSecret' => ! is_null($request->user()->two_factor_secret),
+            'enabled' => $user->hasEnabledTwoFactorAuthentication(),
+            'confirmed' => ! is_null($user->two_factor_confirmed_at),
+            'hasSecret' => ! is_null($user->two_factor_secret),
+            'canDisable' => ! $user->hasAnyRole(['admin', 'super_admin']),
         ]);
     }
 
@@ -32,7 +36,6 @@ class TwoFactorController extends Controller
         /** @var User $user */
         $user = $request->user()->fresh();
 
-        // Don't silently replace a confirmed secret.
         if (! is_null($user->two_factor_confirmed_at)) {
             return back();
         }
@@ -62,7 +65,6 @@ class TwoFactorController extends Controller
         /** @var User $user */
         $user = $request->user()->fresh();
 
-        // QR holds the secret; only show it during setup (before confirmation).
         if (! is_null($user->two_factor_confirmed_at)) {
             abort(404);
         }
@@ -88,7 +90,15 @@ class TwoFactorController extends Controller
 
     public function destroy(Request $request): RedirectResponse
     {
-        app(DisableTwoFactorAuthentication::class)($request->user());
+        /** @var User $user */
+        $user = $request->user();
+
+        // admin and super_admin must keep 2FA enabled (R8).
+        if ($user->hasAnyRole(['admin', 'super_admin'])) {
+            abort(403, 'Two-factor authentication cannot be disabled for admin accounts.');
+        }
+
+        app(DisableTwoFactorAuthentication::class)($user);
 
         return back();
     }

@@ -8,7 +8,7 @@ Requirements are in 01-prd.md; this file says HOW.
 |---|---|
 | Backend | Laravel 12, PHP 8.4 on server (8.3+ local) |
 | Frontend | Inertia + React + TypeScript + shadcn/ui + Tailwind, built locally/CI (no Node on server) |
-| Auth | Starter-kit auth / Fortify sessions: login, reset, email verification, 2FA; spatie/laravel-permission for roles |
+| Auth | Starter-kit auth / Fortify sessions: login, reset, email verification, 2FA (mandatory for admin and super_admin, optional for others); spatie/laravel-permission for roles |
 | Hosting | Existing cPanel host (PHP 8.4.28, MariaDB 10.11.20) |
 | Database | MariaDB 10.11 everywhere (local too) |
 
@@ -154,7 +154,7 @@ One parent user ↔ many children in any section (guardians). Child switcher; re
 homework, exams timetable, notices; family fee statement. Sibling matching prevents duplicate parents.
 
 ## 8. Security
-Fortify throttling, password rules, 2FA (required for admins), session timeout; no default accounts
+Fortify throttling, password rules, 2FA (mandatory for admin and super_admin, optional for all other roles), session timeout; no default accounts
 (first admin via artisan command); Eloquent bindings only; `$fillable` everywhere; Form Requests;
 Policies on every action; CSRF; security headers (CSP, HSTS, X-Frame-Options, Referrer-Policy);
 upload validation + private storage; audit log for marks/reports/students/fees/permissions;

@@ -50,6 +50,15 @@ class TwoFactorChallengeController extends Controller
             return redirect()->route('login');
         }
 
+        // Block deactivated accounts at the 2FA challenge step (R1).
+        if (! $user->is_active) {
+            $this->clearPendingLogin($request);
+
+            return redirect()->route('login')->withErrors([
+                'email' => 'Your account has been deactivated. Please contact the school office.',
+            ]);
+        }
+
         $code = (string) $request->input('code', '');
 
         if ($this->verifyCode($user, $code)) {
@@ -88,7 +97,6 @@ class TwoFactorChallengeController extends Controller
 
     private function verifyCode(User $user, string $code): bool
     {
-        // Fortify's provider records used codes in the cache, rejecting replays.
         if (app(TwoFactorAuthenticationProvider::class)->verify(
             Fortify::currentEncrypter()->decrypt($user->two_factor_secret),
             $code
@@ -96,7 +104,6 @@ class TwoFactorChallengeController extends Controller
             return true;
         }
 
-        // Recovery codes — constant-time comparison.
         foreach ($user->recoveryCodes() as $recoveryCode) {
             if (hash_equals($recoveryCode, $code)) {
                 $user->replaceRecoveryCode($recoveryCode);

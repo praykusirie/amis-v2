@@ -319,6 +319,10 @@ class RolesAndPermissionsSeeder extends Seeder
         // ── Admin/super_admin-only operations ────────────────────────────────────
         'stream_transfer.manage' => ['super_admin', 'admin'],
         'rollover.manage' => ['super_admin', 'admin'],
+
+        // ── Staff management ──────────────────────────────────────────────────
+        'staff.view' => ['super_admin', 'admin'],
+        'staff.manage' => ['super_admin', 'admin'],
     ];
 
     /**
