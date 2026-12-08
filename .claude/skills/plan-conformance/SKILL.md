@@ -1,11 +1,21 @@
 ---
 name: plan-conformance
-description: Use on every AMIS v2 task that has an approved plan. Turns the plan into numbered requirements, builds test-first, then loops a fresh review until implementation equals plan.
+description: Applies to every task with an approved plan (AMIS v2). Turns the plan into numbered requirements, builds test-first, then loops a fresh review until implementation equals plan.
 ---
 
 # Plan-conformance loop
 
 Goal: the code matches the approved plan exactly, in as few rounds as possible. The plan is the contract. Do only what it says.
+
+## Execution protocol
+- Read first, in one batch: CLAUDE.md, the docs the task names, the sibling code you will copy, and docs/06-lessons.md. Never open .env or any data dump.
+- Post ONE plan with the R-table and the v1 check, citing only files or tables you actually read. Ask all questions in that same message. Then wait for approval.
+- After approval, work without stopping to ask, with one exception: if a DATA value is not in the plan (seed dates, amounts, names, counts, thresholds), stop and ask. For implementation choices only that are unclear and not covered by the plan, choose the safest reading and record it under "Decisions I made" in the report. Do not add anything not in the R-table; list it under "Additions" for approval.
+- Test first, including the refusal case for each requirement. Run only the affected tests while working. Rerun a failed test alone until it passes.
+- Before the PR, run Pint, PHPStan, lint, types and the whole test suite once. Then call the code-reviewer agent on the diff against the R-table, fix its findings, and repeat up to three times.
+- Do not say "done" without evidence for each of these: every R has a file and a proving test; Actions re-check the Policy through Gate::forUser($actor)->authorize(...), with state checks and locks inside the transaction; every change is audited with no secrets; seeders do not overwrite existing data; the docs and screenshots the R-table names exist; the PR description is generated from the diff and names only files that are in it; a v1 check cites a file or table you actually read, never "exists in v1" from memory.
+- Report format, nothing else: R-table (requirement, file, test), verified counts, Decisions I made, Additions, anything skipped and why, CI status. Do not tick the plan until CI is green. Do not merge.
+- When you hit a new kind of mistake, add one line to docs/06-lessons.md in the same PR.
 
 ## 0. Read first (no edits)
 - The approved plan message and the docs it names (`docs/01-prd.md`, `02-design.md`, `03-plan.md`).
@@ -18,14 +28,14 @@ Turn the plan into numbered rows R1..Rn before any code. Put the table in the PR
 | ID | Requirement (copied from the plan) | Source (plan line / v1 file / user decision) | Proof (test name or command) | Status |
 
 Rules:
-- Copy every value verbatim from the plan: dates, names, permission lists, class lists. If a value is not in the plan, STOP and ask. Never invent data, defaults or dates.
+- Copy every value verbatim from the plan: dates, names, permission lists, class lists. If a DATA value is not in the plan (seed dates, amounts, names, counts, thresholds), STOP and ask. Never invent data, defaults or dates. For implementation choices only, choose the safest reading and record it under "Decisions I made".
 - One row per behaviour, including "must refuse" cases and out-of-scope items ("not built here").
 - Anything you add that the plan does not list goes in a separate "Additions" list, marked NEW, for approval.
 
 ## 2. Build, test first
 - Write a failing test per row first. For seeded data, assert the exact seeded values.
 - Implement the smallest change that passes. Do not touch files outside the task.
-- Run, and show the output of: targeted tests, `vendor/bin/pint --dirty`, PHPStan, `npm run lint`, `npm run types` (only what you changed).
+- While working, run only the affected tests; rerun a failed test alone until it passes. Before the PR, run Pint, PHPStan, lint, types and the whole test suite once, and show the output.
 - Do not change an existing test to fit your code. If an old test must change, say why and show the diff. Never weaken an assertion.
 
 ## 3. Conformance loop (the part that saves tokens)
@@ -51,8 +61,5 @@ Stop when a round finds zero gaps. After round 3 with gaps left, stop and report
 When the reviewer or the human finds a defect, append one line to `docs/06-lessons.md`: `pattern -> rule -> test that guards it`. If a rule can never have exceptions, tell the human it should become a hook or CI check. Do not edit CLAUDE.md yourself.
 
 ## 6. Final report (short)
-- Requirement table with final status.
-- Command outputs.
-- Additions and deviations, each with a reason.
-- What you did not verify.
+Use the report format in "Execution protocol" above.
 Do not merge. The human merges.
