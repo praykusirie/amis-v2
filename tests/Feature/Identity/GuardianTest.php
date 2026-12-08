@@ -496,7 +496,7 @@ test('head_of_primary cannot link a guardian to a secondary student', function (
     $head = User::factory()->create();
     $headRole = Role::firstOrCreate(['name' => 'head_of_primary']);
     $head->assignRole($headRole);
-    guardianGrant($head, 'guardians.manage', 'guardians.view', 'students.edit');
+    guardianGrant($head, 'guardians.manage', 'guardians.view', 'students.view', 'students.edit');
     $head->sections()->attach($primarySection->id);
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 

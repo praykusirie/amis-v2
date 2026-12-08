@@ -30,6 +30,46 @@ class GuardianPolicy
         return $user->can('guardians.manage');
     }
 
+    /**
+     * Whether the user may link a guardian to the given student.
+     *
+     * - super_admin / admin: always yes.
+     * - No sections assigned (non-scoped roles): yes — treat as school-wide.
+     * - Heads / deputies: student must be in their sections.
+     * - homeroom / assistant: student must be in their class_staff classes.
+     */
+    public function linkStudent(User $user, Student $student): bool
+    {
+        if (! $user->can('guardians.manage')) {
+            return false;
+        }
+
+        if ($user->hasRole(['super_admin', 'admin'])) {
+            return true;
+        }
+
+        if ($user->hasRole(['homeroom_teacher', 'assistant_teacher'])) {
+            $classIds = ClassStaff::where('user_id', $user->id)->pluck('class_id');
+
+            return Student::where('id', $student->id)
+                ->whereHas('activeEnrollment', fn ($q) => $q->whereIn('class_id', $classIds))
+                ->exists();
+        }
+
+        $sectionIds = $user->sections()->pluck('sections.id');
+
+        if ($sectionIds->isEmpty()) {
+            return true;
+        }
+
+        $yearGroupIds = YearGroup::whereIn('section_id', $sectionIds)->pluck('id');
+        $classIds = SchoolClass::whereIn('year_group_id', $yearGroupIds)->pluck('id');
+
+        return Student::where('id', $student->id)
+            ->whereHas('activeEnrollment', fn ($q) => $q->whereIn('class_id', $classIds))
+            ->exists();
+    }
+
     public function update(User $user, Guardian $guardian): bool
     {
         if (! $user->can('guardians.manage')) {
@@ -80,6 +120,12 @@ class GuardianPolicy
 
         // Heads / deputies: section scoping
         $sectionIds = $user->sections()->pluck('sections.id');
+
+        // No sections assigned → not structurally scoped → full access
+        if ($sectionIds->isEmpty()) {
+            return true;
+        }
+
         $yearGroupIds = YearGroup::whereIn('section_id', $sectionIds)->pluck('id');
         $classIds = SchoolClass::whereIn('year_group_id', $yearGroupIds)->pluck('id');
 

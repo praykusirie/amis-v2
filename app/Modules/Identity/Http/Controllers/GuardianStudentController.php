@@ -42,8 +42,7 @@ class GuardianStudentController extends Controller
 
     public function link(LinkGuardianRequest $request, Student $student, LinkGuardianAction $action): RedirectResponse
     {
-        $this->authorize('update', $student);
-        $this->authorize('create', Guardian::class);
+        $this->authorize('linkStudent', [Guardian::class, $student]);
 
         $guardian = Guardian::findOrFail($request->validated('guardian_id'));
 

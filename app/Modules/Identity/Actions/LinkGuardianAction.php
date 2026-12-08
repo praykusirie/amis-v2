@@ -16,8 +16,7 @@ class LinkGuardianAction
      */
     public function execute(Student $student, Guardian $guardian, array $pivotData, User $actor): void
     {
-        Gate::forUser($actor)->authorize('update', $student);
-        Gate::forUser($actor)->authorize('create', Guardian::class);
+        Gate::forUser($actor)->authorize('linkStudent', [Guardian::class, $student]);
 
         DB::transaction(function () use ($student, $guardian, $pivotData, $actor): void {
             $student->guardians()->syncWithoutDetaching([

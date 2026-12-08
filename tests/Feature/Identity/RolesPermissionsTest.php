@@ -134,6 +134,7 @@ class RolesPermissionsTest extends TestCase
         // 3 new permissions added in task 1.2b: classes.view, year_groups.view, year_groups.manage
         // 2 new permissions added in task 1.3: staff.view, staff.manage
         // 2 new permissions added in task 1.4: students.leave.approve, students.leave.request
+        // 2 new permissions added in task 1.5: guardians.manage, guardians.view
         $allPermissions = [
             'academic_years.manage', 'academic_years.view',
             'accounts.manage', 'admission.manage', 'admission.review', 'admission.view',
@@ -142,6 +143,7 @@ class RolesPermissionsTest extends TestCase
             'deputy.all_classes',
             'examinations.edit_copies', 'examinations.print', 'examinations.review', 'examinations.submit',
             'files.download',
+            'guardians.manage', 'guardians.view',
             'homeroom.assign', 'homeroom.manage',
             'level_terms.manage', 'level_terms.view',
             'manage_student_sis_data', 'management.assign_users',
@@ -170,6 +172,7 @@ class RolesPermissionsTest extends TestCase
             'accounts.manage', 'admission.manage', 'admission.review', 'admission.view',
             'attendance.daily.manage', 'attendance.daily.view',
             'branding.manage', 'classes.manage', 'classes.view',
+            'guardians.manage', 'guardians.view',
             'homeroom.assign', 'homeroom.manage',
             'level_terms.manage', 'level_terms.view',
             'manage_student_sis_data',
@@ -191,6 +194,7 @@ class RolesPermissionsTest extends TestCase
             'accounts.manage', 'admission.manage', 'admission.view',
             'attendance.daily.view',
             'classes.manage', 'classes.view',
+            'guardians.manage', 'guardians.view',
             'level_terms.manage', 'level_terms.view',
             'parents.manage', 'planning.approve', 'planning.manage_all', 'planning.view',
             'reports.generate', 'reports.twm_toggle', 'results.save',
@@ -217,6 +221,7 @@ class RolesPermissionsTest extends TestCase
                 'attendance.daily.manage', 'attendance.daily.view',
                 'classes.view',
                 'examinations.submit',
+                'guardians.view',
                 'level_terms.view',
                 'planning.manage', 'planning.view',
                 'reports.generate', 'results.save',
@@ -230,6 +235,7 @@ class RolesPermissionsTest extends TestCase
                 'attendance.daily.manage', 'attendance.daily.view',
                 'classes.view',
                 'examinations.submit',
+                'guardians.view',
                 'level_terms.view',
                 'reports.generate', 'results.save',
                 'sections.view',
@@ -272,6 +278,7 @@ class RolesPermissionsTest extends TestCase
                 'admission.manage', 'admission.view',
                 'attendance.daily.view',
                 'classes.view',
+                'guardians.manage', 'guardians.view',
                 'level_terms.view',
                 'sections.view',
                 'students.add', 'students.edit', 'students.photo', 'students.view',
@@ -282,6 +289,7 @@ class RolesPermissionsTest extends TestCase
                 'academic_years.view',
                 'accounts.manage',
                 'classes.view',
+                'guardians.manage', 'guardians.view',
                 'level_terms.view',
                 'parents.manage',
                 'sections.view',
