@@ -36,3 +36,5 @@ yarn-error.log
 # Playwright CLI — output (snapshots, may contain page data) and screenshots/traces
 .playwright-cli/
 playwright-artifacts/
+# Superpowers plan files (scratch; committed plans end up in PRs)
+docs/superpowers/
