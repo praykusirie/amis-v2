@@ -323,6 +323,13 @@ class RolesAndPermissionsSeeder extends Seeder
         // ── Staff management ──────────────────────────────────────────────────
         'staff.view' => ['super_admin', 'admin'],
         'staff.manage' => ['super_admin', 'admin'],
+
+        // ── Student leave workflow ────────────────────────────────────────────
+        'students.leave.request' => [
+            'super_admin', 'admin',
+            'homeroom_teacher', 'assistant_teacher',
+        ],
+        'students.leave.approve' => ['super_admin', 'admin'],
     ];
 
     /**

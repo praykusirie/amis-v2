@@ -1,0 +1,190 @@
+<?php
+
+namespace App\Modules\Core\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Modules\Core\Actions\MoveStudentAction;
+use App\Modules\Core\Actions\StoreStudentAction;
+use App\Modules\Core\Actions\UpdateStudentAction;
+use App\Modules\Core\Http\Requests\MoveStudentRequest;
+use App\Modules\Core\Http\Requests\StoreStudentRequest;
+use App\Modules\Core\Http\Requests\UpdateStudentRequest;
+use App\Modules\Core\Models\AcademicYear;
+use App\Modules\Core\Models\SchoolClass;
+use App\Modules\Core\Models\Section;
+use App\Modules\Core\Models\Student;
+use App\Modules\Core\Models\YearGroup;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class StudentController extends Controller
+{
+    use AuthorizesRequests;
+
+    public function index(Request $request): Response
+    {
+        $this->authorize('viewAny', Student::class);
+
+        $user = $request->user();
+        $filters = $request->only(['search', 'class_id', 'section_id', 'status']);
+
+        $query = Student::with(['activeEnrollment.schoolClass.yearGroup.section'])
+            ->visibleTo($user);
+
+        if (! empty($filters['search'])) {
+            $term = '%'.$filters['search'].'%';
+            $query->where(function ($q) use ($term) {
+                $q->where('first_name', 'like', $term)
+                    ->orWhere('last_name', 'like', $term)
+                    ->orWhere('admission_number', 'like', $term);
+            });
+        }
+
+        if (! empty($filters['class_id'])) {
+            $query->whereHas('activeEnrollment', fn ($q) => $q->where('class_id', $filters['class_id']));
+        }
+
+        if (! empty($filters['section_id'])) {
+            $classIds = SchoolClass::whereHas('yearGroup', fn ($q) => $q->where('section_id', $filters['section_id']))->pluck('id');
+            $query->whereHas('activeEnrollment', fn ($q) => $q->whereIn('class_id', $classIds));
+        }
+
+        if (! empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
+        $students = $query->orderBy('last_name')->orderBy('first_name')->paginate(30)->withQueryString();
+
+        $sections = Section::orderBy('sort_order')->get(['id', 'name', 'code']);
+
+        $accessibleClassIds = $this->accessibleClassIds($user);
+        $classes = SchoolClass::with('yearGroup.section')
+            ->whereIn('id', $accessibleClassIds)
+            ->get()
+            ->map(fn ($c) => ['id' => $c->id, 'display_name' => $c->display_name]);
+
+        return Inertia::render('students/index', [
+            'students' => $students,
+            'sections' => $sections,
+            'classes' => $classes,
+            'filters' => $filters,
+            'canAdd' => $user->can('students.add'),
+            'canEdit' => $user->can('students.edit'),
+        ]);
+    }
+
+    public function create(): Response
+    {
+        $this->authorize('create', Student::class);
+
+        $user = request()->user();
+        $classIds = $this->accessibleClassIds($user);
+
+        $classes = SchoolClass::with('yearGroup.section')
+            ->whereIn('id', $classIds)
+            ->where('is_active', true)
+            ->get()
+            ->map(fn ($c) => ['id' => $c->id, 'display_name' => $c->display_name]);
+
+        $currentYear = AcademicYear::where('is_current', true)->first();
+
+        return Inertia::render('students/create', [
+            'classes' => $classes,
+            'currentYear' => $currentYear,
+        ]);
+    }
+
+    public function store(StoreStudentRequest $request, StoreStudentAction $action): RedirectResponse
+    {
+        try {
+            $student = $action->execute($request->validated(), $request->user());
+        } catch (UniqueConstraintViolationException) {
+            return redirect()->back()->withErrors(['admission_number' => 'This admission number is already taken.'])->withInput();
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->withErrors(['student' => $e->getMessage()])->withInput();
+        }
+
+        return to_route('students.show', $student)->with('message', 'Student added.');
+    }
+
+    public function show(Student $student): Response
+    {
+        $this->authorize('view', $student);
+
+        $student->load([
+            'enrollments.schoolClass.yearGroup.section',
+            'enrollments.academicYear',
+            'leaveRequests.requester',
+            'leaveRequests.reviewer',
+        ]);
+
+        return Inertia::render('students/show', [
+            'student' => $student,
+            'canEdit' => request()->user()->can('update', $student),
+            'canSubmitLeave' => request()->user()->can('submitLeaveRequest', $student),
+        ]);
+    }
+
+    public function edit(Student $student): Response
+    {
+        $this->authorize('update', $student);
+
+        $user = request()->user();
+        $classIds = $this->accessibleClassIds($user);
+
+        $classes = SchoolClass::with('yearGroup.section')
+            ->whereIn('id', $classIds)
+            ->where('is_active', true)
+            ->get()
+            ->map(fn ($c) => ['id' => $c->id, 'display_name' => $c->display_name]);
+
+        $student->load('activeEnrollment.schoolClass.yearGroup.section');
+
+        return Inertia::render('students/edit', [
+            'student' => $student,
+            'classes' => $classes,
+        ]);
+    }
+
+    public function update(UpdateStudentRequest $request, Student $student, UpdateStudentAction $action): RedirectResponse
+    {
+        try {
+            $action->execute($student, $request->validated(), $request->user());
+        } catch (UniqueConstraintViolationException) {
+            return redirect()->back()->withErrors(['admission_number' => 'This admission number is already taken.']);
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->withErrors(['student' => $e->getMessage()])->withInput();
+        }
+
+        return to_route('students.show', $student)->with('message', 'Student updated.');
+    }
+
+    public function move(MoveStudentRequest $request, Student $student, MoveStudentAction $action): RedirectResponse
+    {
+        try {
+            $action->execute($student, (int) $request->validated('class_id'), $request->user());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->withErrors(['class_id' => $e->getMessage()]);
+        }
+
+        return to_route('students.show', $student)->with('message', 'Student moved to new class.');
+    }
+
+    /** @return Collection<int, int> */
+    private function accessibleClassIds($user): Collection
+    {
+        if ($user->hasRole(['super_admin', 'admin'])) {
+            return SchoolClass::pluck('id');
+        }
+
+        $sectionIds = $user->sections()->pluck('sections.id');
+        $yearGroupIds = YearGroup::whereIn('section_id', $sectionIds)->pluck('id');
+
+        return SchoolClass::whereIn('year_group_id', $yearGroupIds)->pluck('id');
+    }
+}

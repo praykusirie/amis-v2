@@ -3,15 +3,21 @@
 namespace App\Modules\Core;
 
 use App\Modules\Core\Models\AcademicYear;
+use App\Modules\Core\Models\ClassStaff;
 use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
+use App\Modules\Core\Models\Student;
+use App\Modules\Core\Models\StudentLeaveRequest;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\YearGroup;
 use App\Modules\Core\Policies\AcademicYearPolicy;
 use App\Modules\Core\Policies\ClassPolicy;
+use App\Modules\Core\Policies\ClassStaffPolicy;
 use App\Modules\Core\Policies\LevelTermPolicy;
 use App\Modules\Core\Policies\SectionPolicy;
+use App\Modules\Core\Policies\StudentLeaveRequestPolicy;
+use App\Modules\Core\Policies\StudentPolicy;
 use App\Modules\Core\Policies\TermPolicy;
 use App\Modules\Core\Policies\YearGroupPolicy;
 use Illuminate\Support\Facades\Gate;
@@ -29,5 +35,8 @@ class CoreServiceProvider extends ServiceProvider
         Gate::policy(AcademicYear::class, AcademicYearPolicy::class);
         Gate::policy(Term::class, TermPolicy::class);
         Gate::policy(LevelTerm::class, LevelTermPolicy::class);
+        Gate::policy(ClassStaff::class, ClassStaffPolicy::class);
+        Gate::policy(Student::class, StudentPolicy::class);
+        Gate::policy(StudentLeaveRequest::class, StudentLeaveRequestPolicy::class);
     }
 }
