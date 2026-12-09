@@ -253,6 +253,48 @@ export interface Student {
     siblings?: Student[];
 }
 
+export interface Subject {
+    id: number;
+    section_id: number;
+    name: string;
+    code: string | null;
+    subject_type: string | null;
+    category: string | null;
+    is_optional: boolean;
+    is_active: boolean;
+    created_at: string;
+    updated_at: string;
+    section?: Section;
+}
+
+export interface TeacherAssignment {
+    id: number;
+    user_id: number;
+    class_id: number;
+    subject_id: number;
+    academic_year_id: number;
+    created_at: string;
+    updated_at: string;
+    user?: User;
+    subject?: Subject;
+    academic_year?: AcademicYear;
+    school_class?: SchoolClass;
+}
+
+export interface StudentSubject {
+    id: number;
+    student_id: number;
+    subject_id: number;
+    class_id: number;
+    academic_year_id: number;
+    assigned_by: number | null;
+    assigned_at: string;
+    student?: Student;
+    subject?: Subject;
+    school_class?: SchoolClass;
+    academic_year?: AcademicYear;
+}
+
 export interface Paginated<T> {
     data: T[];
     current_page: number;

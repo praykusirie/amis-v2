@@ -1,5 +1,17 @@
 import { type AppNavGroup } from '@/lib/filter-nav';
-import { BookOpen, Building2, CalendarDays, ClipboardList, GraduationCap, LayoutGrid, School, Users } from 'lucide-react';
+import {
+    BookMarked,
+    BookOpen,
+    Building2,
+    CalendarDays,
+    ClipboardList,
+    GraduationCap,
+    LayoutGrid,
+    School,
+    UserCheck,
+    UserCog,
+    Users,
+} from 'lucide-react';
 
 /**
  * Single source of truth for navigation items.
@@ -39,6 +51,30 @@ export const navigation: AppNavGroup[] = [
                 routeName: 'academic-years.index',
                 icon: CalendarDays,
                 permission: 'academic_years.view',
+            },
+        ],
+    },
+    {
+        title: 'Teaching',
+        items: [
+            { title: 'Subjects', routeName: 'subjects.index', icon: BookMarked, permission: 'subjects.manage' },
+            {
+                title: 'Class Staff',
+                routeName: 'class-staff.index',
+                icon: UserCheck,
+                permission: 'homeroom.manage',
+            },
+            {
+                title: 'Teacher Assignments',
+                routeName: 'teacher-assignments.index',
+                icon: UserCog,
+                permission: 'teaching_load.manage',
+            },
+            {
+                title: 'Optional Subjects',
+                routeName: 'student-subjects.index',
+                icon: GraduationCap,
+                permission: 'students.subjects.manage',
             },
         ],
     },

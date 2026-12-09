@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Modules\Core\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Modules\Core\Actions\AssignStudentSubjectAction;
+use App\Modules\Core\Actions\RemoveStudentSubjectAction;
+use App\Modules\Core\Http\Requests\AssignStudentSubjectRequest;
+use App\Modules\Core\Models\AcademicYear;
+use App\Modules\Core\Models\Enrollment;
+use App\Modules\Core\Models\SchoolClass;
+use App\Modules\Core\Models\Student;
+use App\Modules\Core\Models\StudentSubject;
+use App\Modules\Core\Models\Subject;
+use App\Modules\Core\Models\YearGroup;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class StudentSubjectController extends Controller
+{
+    use AuthorizesRequests;
+
+    /** Overview: list accessible classes for picking one to manage optional subject enrolments. */
+    public function overview(Request $request): Response
+    {
+        $this->authorize('viewAny', StudentSubject::class);
+
+        $user = $request->user();
+        $query = SchoolClass::with('yearGroup.section')->orderBy('year_group_id');
+
+        if (! $user->hasRole(['super_admin', 'admin'])) {
+            $sectionIds = $user->sections()->pluck('sections.id');
+            $yearGroupIds = YearGroup::whereIn('section_id', $sectionIds)->pluck('id');
+            $query->whereIn('year_group_id', $yearGroupIds);
+        }
+
+        return Inertia::render('teaching/student-subjects/overview', [
+            'classes' => $query->get()->map(fn ($c) => array_merge($c->toArray(), ['display_name' => $c->display_name])),
+            'canAssign' => $user->can('students.subject_assign'),
+        ]);
+    }
+
+    public function index(Request $request, SchoolClass $schoolClass): Response
+    {
+        $this->authorize('viewAny', StudentSubject::class);
+
+        $yearId = $request->get('academic_year_id');
+        $currentYear = AcademicYear::where('is_current', true)->first();
+        $effectiveYearId = $yearId ?? $currentYear?->id;
+
+        $enrolledStudentIds = $effectiveYearId
+            ? Enrollment::where('class_id', $schoolClass->id)
+                ->where('academic_year_id', $effectiveYearId)
+                ->where('status', 'active')
+                ->pluck('student_id')
+            : collect();
+
+        $optionalSubjects = Subject::where('is_optional', true)
+            ->where('is_active', true)
+            ->whereHas('section', fn ($q) => $q->whereIn('id', function ($sub) use ($schoolClass) {
+                $sub->select('sections.id')
+                    ->from('sections')
+                    ->join('year_groups', 'year_groups.section_id', '=', 'sections.id')
+                    ->where('year_groups.id', $schoolClass->year_group_id);
+            }))
+            ->get(['id', 'name', 'code']);
+
+        $assignments = $effectiveYearId
+            ? StudentSubject::with(['student', 'subject'])
+                ->where('class_id', $schoolClass->id)
+                ->where('academic_year_id', $effectiveYearId)
+                ->get()
+            : collect();
+
+        return Inertia::render('teaching/student-subjects/index', [
+            'schoolClass' => $schoolClass->load('yearGroup.section'),
+            'students' => Student::whereIn('id', $enrolledStudentIds)->orderBy('last_name')->get(['id', 'first_name', 'last_name']),
+            'optionalSubjects' => $optionalSubjects,
+            'assignments' => $assignments,
+            'academicYears' => AcademicYear::orderByDesc('start_date')->get(['id', 'year_label']),
+            'filters' => ['academic_year_id' => $effectiveYearId],
+            'canAssign' => request()->user()->can('students.subject_assign'),
+        ]);
+    }
+
+    public function store(
+        AssignStudentSubjectRequest $request,
+        SchoolClass $schoolClass,
+        AssignStudentSubjectAction $action,
+    ): RedirectResponse {
+        $data = $request->validated();
+        $student = Student::findOrFail($data['student_id']);
+        $subject = Subject::findOrFail($data['subject_id']);
+        $academicYear = AcademicYear::findOrFail($data['academic_year_id']);
+
+        try {
+            $action->execute($request->user(), $student, $subject, $schoolClass, $academicYear);
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->withErrors(['assignment' => $e->getMessage()]);
+        }
+
+        return redirect()->back()->with('message', 'Student enrolled in subject.');
+    }
+
+    public function destroy(
+        SchoolClass $schoolClass,
+        StudentSubject $studentSubject,
+        RemoveStudentSubjectAction $action,
+    ): RedirectResponse {
+        try {
+            $action->execute(request()->user(), $studentSubject);
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->withErrors(['assignment' => $e->getMessage()]);
+        }
+
+        return redirect()->back()->with('message', 'Student removed from subject.');
+    }
+}

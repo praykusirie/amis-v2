@@ -91,6 +91,7 @@ class Student extends Model
      * - super_admin / admin: all students
      * - Heads / deputies: students in their sections
      * - homeroom / assistant: students in their assigned class(es) only
+     * - subject_teacher: students in classes where they have a teacher_assignment for the current year
      * - Others with students.view: students in their sections
      *
      * @param  Builder<Student>  $query
@@ -102,9 +103,19 @@ class Student extends Model
             return;
         }
 
-        $classIds = ClassStaff::where('user_id', $user->id)->pluck('class_id');
+        $staffClassIds = ClassStaff::where('user_id', $user->id)->pluck('class_id');
 
-        if ($user->hasRole(['homeroom_teacher', 'assistant_teacher']) || $classIds->isNotEmpty()) {
+        // Subject teachers see students in classes where they have a teacher_assignment for the current year.
+        $currentYear = AcademicYear::where('is_current', true)->first();
+        $teacherClassIds = $currentYear
+            ? TeacherAssignment::where('user_id', $user->id)
+                ->where('academic_year_id', $currentYear->id)
+                ->pluck('class_id')
+            : collect();
+
+        $classIds = $staffClassIds->merge($teacherClassIds)->unique();
+
+        if ($user->hasRole(['homeroom_teacher', 'assistant_teacher', 'subject_teacher']) || $classIds->isNotEmpty()) {
             $query->whereHas('activeEnrollment', fn (Builder $q) => $q->whereIn('class_id', $classIds));
 
             return;

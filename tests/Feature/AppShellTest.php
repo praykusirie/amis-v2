@@ -151,6 +151,10 @@ class AppShellTest extends TestCase
             'year-groups.index',
             'classes.index',
             'academic-years.index',
+            'subjects.index',
+            'class-staff.index',
+            'teacher-assignments.index',
+            'student-subjects.index',
         ];
 
         foreach ($routeNames as $name) {

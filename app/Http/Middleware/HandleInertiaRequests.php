@@ -28,13 +28,6 @@ class HandleInertiaRequests extends Middleware
         return parent::version($request);
     }
 
-    /**
-     * Define the props that are shared by default.
-     *
-     * @see https://inertiajs.com/shared-data
-     *
-     * @return array<string, mixed>
-     */
     /** @return string[] */
     private function userAbilities(?User $user): array
     {
@@ -58,6 +51,13 @@ class HandleInertiaRequests extends Middleware
             ->all();
     }
 
+    /**
+     * Define the props that are shared by default.
+     *
+     * @see https://inertiajs.com/shared-data
+     *
+     * @return array<string, mixed>
+     */
     public function share(Request $request): array
     {
         return array_merge(parent::share($request), [
