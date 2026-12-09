@@ -3,6 +3,7 @@
 namespace App\Modules\Imports\Jobs;
 
 use App\Models\User;
+use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Student;
 use App\Modules\Core\Services\AuditService;
 use App\Modules\Core\Support\DobParser;
@@ -75,6 +76,15 @@ class ValidateStudentImportJob implements ShouldQueue
         $updateContactsOnly = (bool) ($options['update_contacts_only'] ?? false);
         $defaultClassId = $options['default_class_id'] ?? null;
 
+        // Validate the default class once; null it out if outside the actor's allowed sections.
+        $defaultClass = null;
+        if ($defaultClassId !== null) {
+            $dc = SchoolClass::with('yearGroup.section')->find((int) $defaultClassId);
+            if ($dc !== null && $resolver->isAllowed($dc)) {
+                $defaultClass = $dc;
+            }
+        }
+
         // Build an in-file admission_number index to catch intra-file duplicates
         /** @var array<string, int> $seenAdmissions row_number of first occurrence */
         $seenAdmissions = [];
@@ -137,7 +147,10 @@ class ValidateStudentImportJob implements ShouldQueue
             $admissionNo = HeaderMapper::value($row, $canonical, 'admission_number');
             if (empty($admissionNo)) {
                 $messages[] = ['level' => 'error', 'text' => 'Admission number is required.'];
-                $this->saveRow($import, $rowNum, $row, 'error', $messages, null);
+                $payload['admission_number'] = '';
+                $payload['first_name'] = HeaderMapper::value($row, $canonical, 'first_name') ?? '';
+                $payload['last_name'] = HeaderMapper::value($row, $canonical, 'last_name') ?? '';
+                $this->saveRow($import, $rowNum, $payload, 'error', $messages, null);
                 $counts['error']++;
 
                 continue;
@@ -243,10 +256,13 @@ class ValidateStudentImportJob implements ShouldQueue
                     } else {
                         $classId = $class->id;
                     }
-                } elseif ($defaultClassId !== null) {
-                    $classId = (int) $defaultClassId;
+                } elseif ($defaultClass !== null) {
+                    $classId = $defaultClass->id;
                 } else {
-                    $messages[] = ['level' => 'error', 'text' => 'Class is required. Supply a class_name column or choose a default class.'];
+                    $text = $defaultClassId !== null
+                        ? 'Default class is outside your allowed sections.'
+                        : 'Class is required. Supply a class_name column or choose a default class.';
+                    $messages[] = ['level' => 'error', 'text' => $text];
                     if ($status !== 'update') {
                         $status = 'error';
                     }

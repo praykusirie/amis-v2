@@ -92,7 +92,7 @@ class ImportController extends Controller
 
     public function commit(Request $request, Import $import): RedirectResponse
     {
-        $this->authorize('view', $import);
+        $this->authorize('create', Import::class);
 
         if (! in_array($import->status, ['ready'], true)) {
             return back()->withErrors(['import' => 'Import is not ready to commit.']);
