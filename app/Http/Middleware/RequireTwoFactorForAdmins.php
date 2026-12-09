@@ -21,6 +21,7 @@ class RequireTwoFactorForAdmins
         'two-factor.recovery-codes.regenerate',
         'two-factor.disable',
         'password.confirm',
+        'password.confirm.store',
         'logout',
         'password.reset',
         'password.store',
