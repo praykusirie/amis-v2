@@ -16,65 +16,108 @@ import {
 /**
  * Single source of truth for navigation items.
  *
- * To add an item: add it here, then add its routeName to test_all_navigation_route_names_exist
- * in tests/Feature/AppShellTest.php so CI catches a missing route.
+ * To add an item: add it here (with keywords), then add its routeName (and any
+ * children's routeNames) to test_all_navigation_route_names_exist in
+ * tests/Feature/AppShellTest.php so CI catches a missing route.
  *
  * Hiding a menu item is NOT security — every route is authorized server-side.
  * filterNav() drops items whose permission is absent from auth.abilities (wired in HandleInertiaRequests).
  */
 export const navigation: AppNavGroup[] = [
     {
-        title: 'Platform',
+        title: 'Overview',
+        collapsible: false,
         items: [{ title: 'Dashboard', routeName: 'dashboard', icon: LayoutGrid }],
     },
     {
         title: 'People',
         items: [
-            { title: 'Staff', routeName: 'staff.index', icon: Users, permission: 'staff.view' },
-            { title: 'Students', routeName: 'students.index', icon: GraduationCap, permission: 'students.view' },
+            {
+                title: 'Staff',
+                routeName: 'staff.index',
+                icon: Users,
+                permission: 'staff.view',
+                keywords: ['teachers', 'employees', 'HR', 'personnel'],
+            },
+            {
+                title: 'Students',
+                routeName: 'students.index',
+                icon: GraduationCap,
+                permission: 'students.view',
+                keywords: ['pupils', 'learners', 'enrolment'],
+            },
             {
                 title: 'Leave Requests',
                 routeName: 'students.leave-requests.index',
                 icon: ClipboardList,
                 permission: 'students.leave.approve',
+                keywords: ['absence', 'approval', 'leave'],
             },
         ],
     },
     {
-        title: 'School Structure',
+        title: 'Academics',
         items: [
-            { title: 'Sections', routeName: 'sections.index', icon: Building2, permission: 'sections.view' },
-            { title: 'Year Groups', routeName: 'year-groups.index', icon: BookOpen, permission: 'year_groups.view' },
-            { title: 'Classes', routeName: 'classes.index', icon: School, permission: 'classes.view' },
             {
-                title: 'Academic Years',
-                routeName: 'academic-years.index',
-                icon: CalendarDays,
-                permission: 'academic_years.view',
+                title: 'Subjects',
+                routeName: 'subjects.index',
+                icon: BookMarked,
+                permission: 'subjects.manage',
+                keywords: ['curriculum', 'courses'],
             },
-        ],
-    },
-    {
-        title: 'Teaching',
-        items: [
-            { title: 'Subjects', routeName: 'subjects.index', icon: BookMarked, permission: 'subjects.manage' },
             {
                 title: 'Class Staff',
                 routeName: 'class-staff.index',
                 icon: UserCheck,
                 permission: 'homeroom.manage',
+                keywords: ['homeroom', 'form teacher', 'assistant'],
             },
             {
                 title: 'Teacher Assignments',
                 routeName: 'teacher-assignments.index',
                 icon: UserCog,
                 permission: 'teaching_load.manage',
+                keywords: ['timetable', 'teaching load', 'allocation'],
             },
             {
                 title: 'Optional Subjects',
                 routeName: 'student-subjects.index',
                 icon: GraduationCap,
                 permission: 'students.subjects.manage',
+                keywords: ['elective', 'optional', 'subject selection'],
+            },
+        ],
+    },
+    {
+        title: 'School Setup',
+        items: [
+            {
+                title: 'Sections',
+                routeName: 'sections.index',
+                icon: Building2,
+                permission: 'sections.view',
+                keywords: ['department', 'division', 'early years', 'primary', 'secondary'],
+            },
+            {
+                title: 'Year Groups',
+                routeName: 'year-groups.index',
+                icon: BookOpen,
+                permission: 'year_groups.view',
+                keywords: ['grade', 'level', 'form'],
+            },
+            {
+                title: 'Classes',
+                routeName: 'classes.index',
+                icon: School,
+                permission: 'classes.view',
+                keywords: ['streams', 'classroom'],
+            },
+            {
+                title: 'Academic Years',
+                routeName: 'academic-years.index',
+                icon: CalendarDays,
+                permission: 'academic_years.view',
+                keywords: ['terms', 'calendar', 'year'],
             },
         ],
     },

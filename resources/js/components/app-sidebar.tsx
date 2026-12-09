@@ -1,7 +1,8 @@
 import AppearanceToggleDropdown from '@/components/appearance-dropdown';
 import { NavMain } from '@/components/nav-main';
+import { NavSearch } from '@/components/nav-search';
 import { NavUser } from '@/components/nav-user';
-import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
+import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
 import { navigation } from '@/config/navigation';
 import { filterNav } from '@/lib/filter-nav';
 import { type SharedData } from '@/types';
@@ -10,20 +11,23 @@ import AppLogo from './app-logo';
 
 export function AppSidebar() {
     const { auth } = usePage<SharedData>().props;
+    const { state } = useSidebar();
     const groups = filterNav(navigation, auth.abilities);
+    const collapsed = state === 'collapsed';
 
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" asChild>
-                            <Link href={route('dashboard')} prefetch>
-                                <AppLogo />
-                            </Link>
-                        </SidebarMenuButton>
+                        <Link href={route('dashboard')} prefetch aria-label="Go to dashboard" className="flex items-center">
+                            <AppLogo />
+                        </Link>
                     </SidebarMenuItem>
                 </SidebarMenu>
+                <div className="px-2 pt-1 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+                    <NavSearch groups={groups} collapsed={collapsed} />
+                </div>
             </SidebarHeader>
 
             <SidebarContent>
