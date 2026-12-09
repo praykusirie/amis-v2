@@ -63,6 +63,9 @@ jobs:
       - name: Build Assets
         run: npm run build
 
+      - name: JavaScript Tests
+        run: npm run test:js
+
       - name: Install PHP Dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
 

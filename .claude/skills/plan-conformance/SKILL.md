@@ -46,6 +46,7 @@ Repeat, maximum 3 rounds:
 Stop when a round finds zero gaps. After round 3 with gaps left, stop and report them. Do not loop further.
 
 ## 4. Pre-flight checklist (defects we have already hit)
+- [ ] A new page was added without a sidebar entry and nav-route test in the same PR. Add the entry to `resources/js/config/navigation.ts` under the correct group with `keywords` (synonyms a user would type to find it). Add the routeName — and any children's routeNames — to `test_all_navigation_route_names_exist` in `tests/Feature/AppShellTest.php`.
 - [ ] Seed, fixture or default value that is not in the plan or v1 (dates, names, lists).
 - [ ] Re-running a seeder overwrites an admin's choice. Create-if-missing only, with a test.
 - [ ] Authorization only in the controller or Form Request. Policy must also be checked inside the Action, with section scope (super_admin and admin exempt from section checks).

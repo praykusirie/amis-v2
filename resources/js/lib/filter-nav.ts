@@ -4,30 +4,58 @@ export interface AppNavItem {
     title: string;
     routeName: string;
     icon: LucideIcon;
-    // Task 2.1 will populate these; they are typed here but not yet enforced by filterNav.
     permission?: string;
     section?: string;
+    keywords?: string[];
+    children?: AppNavItem[];
 }
 
 export interface AppNavGroup {
     title: string;
     items: AppNavItem[];
+    /** Set false to prevent the group from being collapsed by the user. */
+    collapsible?: false;
 }
 
 /**
- * Filters nav groups by user abilities.
- * Drops items whose `permission` is not in `abilities`.
- * Drops groups that become empty after filtering.
+ * Filters nav groups and their nested children by user abilities.
+ *
+ * Rules:
+ * - An item with no permission is always kept.
+ * - An item with a permission is kept only if that permission is in abilities.
+ * - Children are filtered recursively by the same rules.
+ * - A parent with its own routeName is kept even if all children are filtered out.
+ * - A parent with no routeName is dropped when all its children are filtered out.
+ * - A group is dropped when it becomes empty.
  *
  * NOTE: hiding a menu item is NOT security.
- * Every route must still be authorized server-side by Policies (task 2.x).
- * This function will be wired to real abilities in task 2.1.
+ * Every route must still be authorized server-side by Policies.
  */
 export function filterNav(groups: AppNavGroup[], abilities: string[]): AppNavGroup[] {
     return groups
         .map((group) => ({
             ...group,
-            items: group.items.filter((item) => !item.permission || abilities.includes(item.permission)),
+            items: filterItems(group.items, abilities),
         }))
         .filter((group) => group.items.length > 0);
+}
+
+function filterItems(items: AppNavItem[], abilities: string[]): AppNavItem[] {
+    return items
+        .map((item) => {
+            const filteredChildren = item.children ? filterItems(item.children, abilities) : undefined;
+
+            return { ...item, children: filteredChildren };
+        })
+        .filter((item) => {
+            const ownAllowed = !item.permission || abilities.includes(item.permission);
+            if (!ownAllowed) {
+                return false;
+            }
+            // A parent with no routeName must have at least one surviving child.
+            if (!item.routeName && (!item.children || item.children.length === 0)) {
+                return false;
+            }
+            return true;
+        });
 }
