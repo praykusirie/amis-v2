@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\Gate;
 
 class AssignClassStaffAction
 {
+    /** @var array<string, string> Maps class-staff role values to their spatie role names. */
+    private const SPATIE_ROLE_MAP = ['homeroom' => 'homeroom_teacher', 'assistant' => 'assistant_teacher'];
+
     /**
      * @throws \InvalidArgumentException
      * @throws AuthorizationException
@@ -20,6 +23,7 @@ class AssignClassStaffAction
     {
         Gate::forUser($actor)->authorize('create', ClassStaff::class);
 
+        $this->validateRole($role);
         $this->validateTeacher($teacher);
         $this->validateClassSection($actor, $class);
 
@@ -48,7 +52,7 @@ class AssignClassStaffAction
             // Add the matching spatie role if the teacher does not already hold it.
             // Called directly (not via AssignRoleAction) because heads are not admin-level
             // but do hold homeroom.assign permission; the assignment itself is already authorized.
-            $spatiRole = $role === 'homeroom' ? 'homeroom_teacher' : 'assistant_teacher';
+            $spatiRole = self::SPATIE_ROLE_MAP[$role];
             if (! $teacher->hasRole($spatiRole)) {
                 $teacher->assignRole($spatiRole);
                 AuditService::log(
@@ -72,6 +76,13 @@ class AssignClassStaffAction
 
             return $classStaff;
         });
+    }
+
+    private function validateRole(string $role): void
+    {
+        if (! array_key_exists($role, self::SPATIE_ROLE_MAP)) {
+            throw new \InvalidArgumentException("Invalid class staff role: {$role}.");
+        }
     }
 
     private function validateTeacher(User $teacher): void

@@ -261,6 +261,20 @@ class ClassStaffAssignmentTest extends TestCase
         $this->assertEquals(2, ClassStaff::where('class_id', $class->id)->count());
     }
 
+    public function test_assign_class_staff_refuses_role_outside_whitelist(): void
+    {
+        $actor = $this->userWith('homeroom.assign');
+        $class = SchoolClass::factory()->create();
+        $teacher = $this->staffUser();
+        $action = new AssignClassStaffAction;
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid class staff role');
+
+        // Bypass Form Request by calling the Action directly with an unlisted role.
+        $action->execute($actor, $class, $teacher, 'admin');
+    }
+
     // ── RemoveClassStaffAction ────────────────────────────────────────────────
 
     public function test_remove_class_staff_deletes_record_and_audits(): void
