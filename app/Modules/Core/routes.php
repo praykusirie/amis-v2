@@ -2,11 +2,15 @@
 
 use App\Modules\Core\Http\Controllers\AcademicYearController;
 use App\Modules\Core\Http\Controllers\ClassController;
+use App\Modules\Core\Http\Controllers\ClassStaffController;
 use App\Modules\Core\Http\Controllers\LevelTermController;
 use App\Modules\Core\Http\Controllers\SectionController;
 use App\Modules\Core\Http\Controllers\StudentController;
 use App\Modules\Core\Http\Controllers\StudentLeaveRequestController;
 use App\Modules\Core\Http\Controllers\StudentPhotoController;
+use App\Modules\Core\Http\Controllers\StudentSubjectController;
+use App\Modules\Core\Http\Controllers\SubjectController;
+use App\Modules\Core\Http\Controllers\TeacherAssignmentController;
 use App\Modules\Core\Http\Controllers\TermController;
 use App\Modules\Core\Http\Controllers\YearGroupController;
 use Illuminate\Support\Facades\Route;
@@ -69,4 +73,30 @@ Route::middleware(['web', 'auth', 'verified'])->group(function () {
     // Leave request review
     Route::post('leave-requests/{leaveRequest}/approve', [StudentLeaveRequestController::class, 'approve'])->name('leave-requests.approve');
     Route::post('leave-requests/{leaveRequest}/reject', [StudentLeaveRequestController::class, 'reject'])->name('leave-requests.reject');
+
+    // Subjects
+    Route::get('subjects', [SubjectController::class, 'index'])->name('subjects.index');
+    Route::get('subjects/create', [SubjectController::class, 'create'])->name('subjects.create');
+    Route::post('subjects', [SubjectController::class, 'store'])->name('subjects.store');
+    Route::get('subjects/{subject}/edit', [SubjectController::class, 'edit'])->name('subjects.edit');
+    Route::patch('subjects/{subject}', [SubjectController::class, 'update'])->name('subjects.update');
+    Route::post('subjects/{subject}/deactivate', [SubjectController::class, 'deactivate'])->name('subjects.deactivate');
+
+    // Class staff: overview (sidebar entry) + per-class management
+    Route::get('class-staff', [ClassStaffController::class, 'overview'])->name('class-staff.index');
+    Route::get('classes/{schoolClass}/staff', [ClassStaffController::class, 'index'])->name('class-staff.show');
+    Route::post('classes/{schoolClass}/staff', [ClassStaffController::class, 'store'])->name('class-staff.store');
+    Route::delete('classes/{schoolClass}/staff/{classStaff}', [ClassStaffController::class, 'destroy'])->name('class-staff.destroy');
+
+    // Teacher assignments: overview + per-class management
+    Route::get('teacher-assignments', [TeacherAssignmentController::class, 'overview'])->name('teacher-assignments.index');
+    Route::get('classes/{schoolClass}/teacher-assignments', [TeacherAssignmentController::class, 'index'])->name('teacher-assignments.show');
+    Route::post('classes/{schoolClass}/teacher-assignments', [TeacherAssignmentController::class, 'store'])->name('teacher-assignments.store');
+    Route::delete('classes/{schoolClass}/teacher-assignments/{teacherAssignment}', [TeacherAssignmentController::class, 'destroy'])->name('teacher-assignments.destroy');
+
+    // Student optional-subject enrolment: overview + per-class management
+    Route::get('student-subjects', [StudentSubjectController::class, 'overview'])->name('student-subjects.index');
+    Route::get('classes/{schoolClass}/student-subjects', [StudentSubjectController::class, 'index'])->name('student-subjects.show');
+    Route::post('classes/{schoolClass}/student-subjects', [StudentSubjectController::class, 'store'])->name('student-subjects.store');
+    Route::delete('classes/{schoolClass}/student-subjects/{studentSubject}', [StudentSubjectController::class, 'destroy'])->name('student-subjects.destroy');
 });

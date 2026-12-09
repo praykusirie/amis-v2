@@ -6,6 +6,7 @@ use App\Modules\Core\Factories\SchoolClassFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SchoolClass extends Model
 {
@@ -31,6 +32,12 @@ class SchoolClass extends Model
     public function yearGroup(): BelongsTo
     {
         return $this->belongsTo(YearGroup::class);
+    }
+
+    /** @return HasMany<ClassStaff, $this> */
+    public function classStaff(): HasMany
+    {
+        return $this->hasMany(ClassStaff::class, 'class_id');
     }
 
     public function getDisplayNameAttribute(): string

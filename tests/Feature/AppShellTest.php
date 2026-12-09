@@ -151,6 +151,10 @@ class AppShellTest extends TestCase
             'year-groups.index',
             'classes.index',
             'academic-years.index',
+            'subjects.index',
+            'class-staff.index',
+            'teacher-assignments.index',
+            'student-subjects.index',
         ];
 
         foreach ($routeNames as $name) {
@@ -280,5 +284,55 @@ class AppShellTest extends TestCase
         $user->assignRole('parent');
 
         $this->actingAs($user)->get(route('staff.index'))->assertStatus(403);
+    }
+
+    // ── Task 1.6: Teaching sidebar visibility ────────────────────────────────
+
+    public function test_head_of_primary_abilities_include_all_four_teaching_permissions(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $user = User::factory()->withConfirmedTwoFactor()->create();
+        $user->assignRole('head_of_primary');
+
+        $response = $this->actingAs($user)->get('/dashboard');
+
+        $response->assertInertia(fn ($page) => $page
+            ->where('auth.abilities', fn ($a) => collect($a)->contains('subjects.manage'))
+            ->where('auth.abilities', fn ($a) => collect($a)->contains('homeroom.manage'))
+            ->where('auth.abilities', fn ($a) => collect($a)->contains('teaching_load.manage'))
+            ->where('auth.abilities', fn ($a) => collect($a)->contains('students.subjects.manage'))
+        );
+    }
+
+    public function test_deputy_abilities_include_subjects_but_not_homeroom_or_teaching_load(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $user = User::factory()->create();
+        $user->assignRole('deputy_lower_secondary');
+
+        $response = $this->actingAs($user)->get('/dashboard');
+
+        $response->assertInertia(fn ($page) => $page
+            ->where('auth.abilities', fn ($a) => collect($a)->contains('subjects.manage'))
+            ->where('auth.abilities', fn ($a) => collect($a)->contains('students.subjects.manage'))
+            ->where('auth.abilities', fn ($a) => ! collect($a)->contains('homeroom.manage'))
+            ->where('auth.abilities', fn ($a) => ! collect($a)->contains('teaching_load.manage'))
+        );
+    }
+
+    public function test_subject_teacher_abilities_exclude_all_teaching_management_permissions(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $user = User::factory()->create();
+        $user->assignRole('subject_teacher');
+
+        $response = $this->actingAs($user)->get('/dashboard');
+
+        $response->assertInertia(fn ($page) => $page
+            ->where('auth.abilities', fn ($a) => ! collect($a)->contains('subjects.manage'))
+            ->where('auth.abilities', fn ($a) => ! collect($a)->contains('homeroom.manage'))
+            ->where('auth.abilities', fn ($a) => ! collect($a)->contains('teaching_load.manage'))
+            ->where('auth.abilities', fn ($a) => ! collect($a)->contains('students.subjects.manage'))
+        );
     }
 }

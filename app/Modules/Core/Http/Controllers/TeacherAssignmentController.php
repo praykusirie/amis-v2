@@ -1,0 +1,108 @@
+<?php
+
+namespace App\Modules\Core\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Modules\Core\Actions\AssignTeacherAction;
+use App\Modules\Core\Actions\RemoveTeacherAssignmentAction;
+use App\Modules\Core\Http\Requests\AssignTeacherRequest;
+use App\Modules\Core\Models\AcademicYear;
+use App\Modules\Core\Models\SchoolClass;
+use App\Modules\Core\Models\Subject;
+use App\Modules\Core\Models\TeacherAssignment;
+use App\Modules\Core\Models\YearGroup;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class TeacherAssignmentController extends Controller
+{
+    use AuthorizesRequests;
+
+    /** Overview: list all accessible classes for picking one to manage. */
+    public function overview(Request $request): Response
+    {
+        $this->authorize('viewAny', TeacherAssignment::class);
+
+        $user = $request->user();
+        $query = SchoolClass::with('yearGroup.section')->orderBy('year_group_id');
+
+        if (! $user->hasRole(['super_admin', 'admin'])) {
+            $sectionIds = $user->sections()->pluck('sections.id');
+            $yearGroupIds = YearGroup::whereIn('section_id', $sectionIds)->pluck('id');
+            $query->whereIn('year_group_id', $yearGroupIds);
+        }
+
+        return Inertia::render('teaching/teacher-assignments/overview', [
+            'classes' => $query->get()->map(fn ($c) => array_merge($c->toArray(), ['display_name' => $c->display_name])),
+            'canManage' => $user->can('teaching_load.manage'),
+        ]);
+    }
+
+    public function index(Request $request, SchoolClass $schoolClass): Response
+    {
+        $this->authorize('viewAny', TeacherAssignment::class);
+
+        $yearId = $request->get('academic_year_id');
+        $query = TeacherAssignment::with(['user', 'subject', 'academicYear'])
+            ->where('class_id', $schoolClass->id);
+
+        if ($yearId) {
+            $query->where('academic_year_id', (int) $yearId);
+        }
+
+        $user = $request->user();
+        $subjectQuery = Subject::where('is_active', true)->orderBy('name');
+        if (! $user->hasRole(['super_admin', 'admin'])) {
+            $sectionIds = $user->sections()->pluck('sections.id');
+            $subjectQuery->whereIn('section_id', $sectionIds);
+        }
+
+        return Inertia::render('teaching/teacher-assignments/index', [
+            'schoolClass' => $schoolClass->load('yearGroup.section'),
+            'assignments' => $query->get(),
+            'teachers' => User::whereHas('roles', fn ($q) => $q->whereNotIn('name', ['parent']))
+                ->where('is_active', true)->orderBy('name')->get(['id', 'name', 'email']),
+            'subjects' => $subjectQuery->get(['id', 'name', 'code', 'section_id']),
+            'academicYears' => AcademicYear::orderByDesc('start_date')->get(['id', 'year_label']),
+            'filters' => ['academic_year_id' => $yearId],
+            'canManage' => $user->can('teaching_load.manage'),
+        ]);
+    }
+
+    public function store(
+        AssignTeacherRequest $request,
+        SchoolClass $schoolClass,
+        AssignTeacherAction $action,
+    ): RedirectResponse {
+        $data = $request->validated();
+        $teacher = User::findOrFail($data['user_id']);
+        $subject = Subject::findOrFail($data['subject_id']);
+        $academicYear = AcademicYear::findOrFail($data['academic_year_id']);
+
+        try {
+            $action->execute($request->user(), $teacher, $schoolClass, $subject, $academicYear);
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->withErrors(['assignment' => $e->getMessage()]);
+        }
+
+        return redirect()->back()->with('message', 'Teacher assigned.');
+    }
+
+    public function destroy(
+        SchoolClass $schoolClass,
+        TeacherAssignment $teacherAssignment,
+        RemoveTeacherAssignmentAction $action,
+    ): RedirectResponse {
+        try {
+            $action->execute(request()->user(), $teacherAssignment);
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->withErrors(['assignment' => $e->getMessage()]);
+        }
+
+        return redirect()->back()->with('message', 'Assignment removed.');
+    }
+}
