@@ -330,21 +330,24 @@ class ValidateStudentImportJob implements ShouldQueue
 
             // Final status for new row: if any error was added, set to error
             if ($status === 'new') {
-                $hasError = collect($messages)->contains(fn ($m) => ($m['level'] ?? '') === 'error');
+                $hasError = collect($messages)->contains(fn ($m) => $m['level'] === 'error');
                 if ($hasError) {
                     $status = 'error';
                 }
             }
 
             $this->saveRow($import, $rowNum, $payload, $status, $messages, null);
-            $counts[$status] = ($counts[$status] ?? 0) + 1;
+            $counts[$status]++;
         }
 
         $import->update(['status' => 'ready', 'totals' => $counts]);
     }
 
-    /** @param  array<string, mixed>  $payload
-     * @param  array<int, array<string, string>>  $messages */
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<int, array<string, string>>  $messages
+     * @param  array<string, mixed>|null  $result
+     */
     private function saveRow(Import $import, int $rowNum, array $payload, string $status, array $messages, ?array $result): void
     {
         ImportRow::create([

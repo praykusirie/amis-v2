@@ -23,6 +23,7 @@ class FileParser
             : self::parseCsv($path);
     }
 
+    /** @return array{headers: string[], rows: array<int, array<string, string>>} */
     private static function parseCsv(string $path): array
     {
         $raw = file_get_contents($path);
@@ -56,6 +57,7 @@ class FileParser
         return $result;
     }
 
+    /** @return array{headers: string[], rows: array<int, array<string, string>>} */
     private static function parseXlsx(string $path): array
     {
         $reader = new XlsxReader;
