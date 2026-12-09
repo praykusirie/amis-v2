@@ -7,6 +7,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property array<string, mixed>|null $payload
+ * @property array<string, mixed>|null $messages
+ * @property array<string, mixed>|null $result
+ */
 class ImportRow extends Model
 {
     /** @use HasFactory<ImportRowFactory> */

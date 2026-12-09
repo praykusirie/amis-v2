@@ -9,6 +9,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property array<string, mixed>|null $options
+ * @property array<string, mixed>|null $totals
+ */
 class Import extends Model
 {
     /** @use HasFactory<ImportFactory> */

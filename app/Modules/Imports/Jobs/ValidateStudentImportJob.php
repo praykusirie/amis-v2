@@ -71,7 +71,7 @@ class ValidateStudentImportJob implements ShouldQueue
         $canonical = $mapping['canonical'];
         $globalWarnings = $mapping['warnings'];
 
-        $options = $import->options ?? [];
+        $options = is_array($import->options) ? $import->options : [];
         $updateContactsOnly = (bool) ($options['update_contacts_only'] ?? false);
         $defaultClassId = $options['default_class_id'] ?? null;
 
@@ -119,6 +119,7 @@ class ValidateStudentImportJob implements ShouldQueue
                 array_map(fn ($w) => ['level' => 'warning', 'text' => $w], $globalWarnings),
                 []
             );
+            /** @var 'new'|'update'|'duplicate'|'error' $status */
             $status = 'new';
             $payload = [];
 

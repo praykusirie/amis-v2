@@ -158,7 +158,7 @@ class ImportController extends Controller
         ]);
 
         foreach ($rows as $row) {
-            $payload = $row->payload ?? [];
+            $payload = is_array($row->payload) ? $row->payload : [];
             $messages = collect($row->messages ?? [])->pluck('text')->implode('; ');
             $cells = [
                 $row->row_number,
