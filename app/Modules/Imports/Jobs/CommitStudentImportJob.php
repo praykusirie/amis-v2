@@ -71,7 +71,6 @@ class CommitStudentImportJob implements ShouldQueue
                 Log::error('Import commit failed', [
                     'import_id' => $this->importId,
                     'row_id' => $row->id,
-                    'exception' => $e->getMessage(),
                 ]);
                 $row->update([
                     'status' => 'error',
@@ -83,23 +82,22 @@ class CommitStudentImportJob implements ShouldQueue
             }
         }
 
-        // Recompute from full row state so repeat commits show accurate totals.
-        $committed = $import->rows()->where('status', 'committed')->get(['payload']);
-        $totals['created'] = $committed->filter(
-            fn ($r) => empty((is_array($r->payload) ? $r->payload : [])['existing_student_id'])
-        )->count();
-        $totals['updated'] = $committed->count() - $totals['created'];
-        $totals['failed'] = $import->rows()->where('status', 'error')->count();
-
+        $statusCounts = $import->rows()->selectRaw('status, COUNT(*) as count')->groupBy('status')->pluck('count', 'status');
         $import->update([
             'status' => 'completed',
-            'totals' => $totals,
+            'totals' => [
+                'created' => $statusCounts['committed'] ?? 0,
+                'updated' => $statusCounts['update'] ?? 0,
+                'duplicate' => $statusCounts['duplicate'] ?? 0,
+                'skipped' => $statusCounts['skipped'] ?? 0,
+                'failed' => $statusCounts['error'] ?? 0,
+            ],
             'completed_at' => now(),
         ]);
 
         AuditService::log($actor, 'import.committed', 'import', $import->id, null, array_merge(
             ['import_id' => $import->id],
-            $totals
+            $import->totals ?? []
         ));
     }
 
