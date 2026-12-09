@@ -31,6 +31,7 @@ beforeEach(function () {
 function importUser(): User
 {
     $user = User::factory()->create();
+    $user->assignRole('admission_officer');
     $user->givePermissionTo(['students.add', 'guardians.manage']);
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 
@@ -319,6 +320,84 @@ test('guardian_matched_inside_file_and_against_existing_guardian', function () {
     // Both rows should have matched_guardian_id pointing to $dbGuardian
     foreach ($rows as $row) {
         expect($row->payload['guardian1']['matched_guardian_id'] ?? null)->toBe($dbGuardian->id);
+    }
+});
+
+// ── R6b: Two siblings sharing a phone → one guardian created ─────────────────
+
+test('two_siblings_in_same_import_share_one_guardian', function () {
+    $year = makeYear();
+    $class = makeClass($year);
+    $user = importUser();
+
+    $csv = "admission_number,first_name,last_name,date_of_birth,gender,class_name,guardian1_name,guardian1_phone\n";
+    $csv .= "AMI001,Alice,Smith,15/03/2015,F,Year 3 A,Parent One,0712111111\n";
+    $csv .= "AMI002,Bob,Smith,22/07/2014,M,Year 3 A,Parent One,0712111111\n";
+
+    $file = csvUpload($csv);
+    $path = $file->store('imports', 'private');
+
+    $import = Import::create([
+        'type' => 'students',
+        'user_id' => $user->id,
+        'original_filename' => 'test.csv',
+        'stored_path' => $path,
+        'status' => 'uploaded',
+        'options' => [],
+    ]);
+
+    (new ValidateStudentImportJob($import->id, $user->id))->handle();
+    $import->refresh();
+    $import->update(['status' => 'ready']);
+    (new CommitStudentImportJob($import->id, $user->id))->handle();
+
+    // Exactly one guardian must have been created
+    expect(Guardian::where('phone_e164', '+255712111111')->count())->toBe(1);
+
+    $guardian = Guardian::where('phone_e164', '+255712111111')->first();
+    $student1 = Student::where('admission_number', 'AMI001')->first();
+    $student2 = Student::where('admission_number', 'AMI002')->first();
+
+    // Both students linked to that one guardian
+    expect($student1->guardians()->where('guardian_id', $guardian->id)->exists())->toBeTrue();
+    expect($student2->guardians()->where('guardian_id', $guardian->id)->exists())->toBeTrue();
+});
+
+// ── R6c: Three rows sharing one guardian → one guardian created ───────────────
+
+test('three_siblings_in_same_import_share_one_guardian', function () {
+    $year = makeYear();
+    $class = makeClass($year);
+    $user = importUser();
+
+    $csv = "admission_number,first_name,last_name,date_of_birth,gender,class_name,guardian1_name,guardian1_phone\n";
+    $csv .= "AMI001,Alice,Smith,15/03/2015,F,Year 3 A,Shared Parent,0712222222\n";
+    $csv .= "AMI002,Bob,Smith,22/07/2014,M,Year 3 A,Shared Parent,0712222222\n";
+    $csv .= "AMI003,Carol,Smith,10/05/2013,F,Year 3 A,Shared Parent,0712222222\n";
+
+    $file = csvUpload($csv);
+    $path = $file->store('imports', 'private');
+
+    $import = Import::create([
+        'type' => 'students',
+        'user_id' => $user->id,
+        'original_filename' => 'test.csv',
+        'stored_path' => $path,
+        'status' => 'uploaded',
+        'options' => [],
+    ]);
+
+    (new ValidateStudentImportJob($import->id, $user->id))->handle();
+    $import->refresh();
+    $import->update(['status' => 'ready']);
+    (new CommitStudentImportJob($import->id, $user->id))->handle();
+
+    // Exactly one guardian for all three
+    expect(Guardian::where('phone_e164', '+255712222222')->count())->toBe(1);
+    $guardian = Guardian::where('phone_e164', '+255712222222')->first();
+    foreach (['AMI001', 'AMI002', 'AMI003'] as $admNo) {
+        $student = Student::where('admission_number', $admNo)->first();
+        expect($student->guardians()->where('guardian_id', $guardian->id)->exists())->toBeTrue();
     }
 });
 

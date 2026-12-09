@@ -155,11 +155,28 @@ class AppShellTest extends TestCase
             'class-staff.index',
             'teacher-assignments.index',
             'student-subjects.index',
+            'imports.students.create',
         ];
 
         foreach ($routeNames as $name) {
             $this->assertTrue(Route::has($name), "Route '$name' is missing from Laravel's route list.");
         }
+    }
+
+    public function test_import_students_nav_visible_to_user_with_students_add(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $user = User::factory()->create();
+        $user->givePermissionTo('students.add');
+
+        $response = $this->actingAs($user)->get('/dashboard');
+
+        $response->assertInertia(
+            fn ($page) => $page->where(
+                'auth.abilities',
+                fn ($abilities) => collect($abilities)->contains('students.add')
+            )
+        );
     }
 
     // ── Task 6: Home redirects + registration disabled ───────────────────────

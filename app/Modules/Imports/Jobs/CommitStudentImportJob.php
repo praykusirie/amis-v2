@@ -9,6 +9,7 @@ use App\Modules\Core\Services\AuditService;
 use App\Modules\Identity\Actions\LinkGuardianAction;
 use App\Modules\Identity\Actions\StoreGuardianAction;
 use App\Modules\Identity\Models\Guardian;
+use App\Modules\Identity\Services\GuardianMatcher;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Imports\Models\ImportRow;
 use Illuminate\Bus\Queueable;
@@ -18,6 +19,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 
 class CommitStudentImportJob implements ShouldQueue
 {
@@ -66,15 +68,28 @@ class CommitStudentImportJob implements ShouldQueue
                     $row->update(['status' => 'committed', 'result' => $result]);
                 });
             } catch (\Throwable $e) {
+                Log::error('Import commit failed', [
+                    'import_id' => $this->importId,
+                    'row_id' => $row->id,
+                    'exception' => $e->getMessage(),
+                ]);
                 $row->update([
                     'status' => 'error',
-                    'messages' => array_merge($row->messages ?? [], [
-                        ['level' => 'error', 'text' => 'Commit failed: '.$e->getMessage()],
+                    'messages' => array_merge(is_array($row->messages) ? $row->messages : [], [
+                        ['level' => 'error', 'text' => 'Commit failed, see the log'],
                     ]),
                 ]);
                 $totals['failed']++;
             }
         }
+
+        // Recompute from full row state so repeat commits show accurate totals.
+        $committed = $import->rows()->where('status', 'committed')->get(['payload']);
+        $totals['created'] = $committed->filter(
+            fn ($r) => empty((is_array($r->payload) ? $r->payload : [])['existing_student_id'])
+        )->count();
+        $totals['updated'] = $committed->count() - $totals['created'];
+        $totals['failed'] = $import->rows()->where('status', 'error')->count();
 
         $import->update([
             'status' => 'completed',
@@ -155,6 +170,14 @@ class CommitStudentImportJob implements ShouldQueue
 
         if (empty($gData['name']) && empty($gData['phone']) && empty($gData['email'])) {
             return null;
+        }
+
+        // Re-query DB at commit time: a sibling earlier in this batch may have already created the guardian.
+        $liveMatch = GuardianMatcher::findMatches($gData['phone'] ?? null, $gData['email'] ?? null)->first();
+        if ($liveMatch) {
+            (new LinkGuardianAction)->execute($student, $liveMatch, ['is_primary' => false], $actor);
+
+            return $liveMatch->id;
         }
 
         $guardian = (new StoreGuardianAction)->execute([
