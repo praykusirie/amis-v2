@@ -61,6 +61,13 @@ export const navigation: AppNavGroup[] = [
                 permission: 'students.add',
                 keywords: ['upload', 'csv', 'xlsx', 'bulk'],
             },
+            {
+                title: 'Import Staff',
+                routeName: 'imports.staff.create',
+                icon: Upload,
+                permission: 'staff.manage',
+                keywords: ['upload', 'csv', 'xlsx', 'bulk', 'teachers', 'employees'],
+            },
         ],
     },
     {
@@ -93,6 +100,13 @@ export const navigation: AppNavGroup[] = [
                 icon: GraduationCap,
                 permission: 'students.subjects.manage',
                 keywords: ['elective', 'optional', 'subject selection'],
+            },
+            {
+                title: 'Import Teaching Load',
+                routeName: 'imports.teaching-load.create',
+                icon: Upload,
+                permission: 'teaching_load.manage',
+                keywords: ['upload', 'csv', 'xlsx', 'bulk', 'timetable', 'allocation'],
             },
         ],
     },

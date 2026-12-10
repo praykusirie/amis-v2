@@ -6,8 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Services\AuditService;
 use App\Modules\Imports\Http\Requests\StoreImportRequest;
+use App\Modules\Imports\Http\Requests\StoreStaffImportRequest;
+use App\Modules\Imports\Http\Requests\StoreTeachingLoadImportRequest;
+use App\Modules\Imports\Jobs\CommitStaffImportJob;
 use App\Modules\Imports\Jobs\CommitStudentImportJob;
+use App\Modules\Imports\Jobs\CommitTeachingLoadImportJob;
+use App\Modules\Imports\Jobs\ValidateStaffImportJob;
 use App\Modules\Imports\Jobs\ValidateStudentImportJob;
+use App\Modules\Imports\Jobs\ValidateTeachingLoadImportJob;
 use App\Modules\Imports\Models\Import;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -90,9 +96,78 @@ class ImportController extends Controller
         ]);
     }
 
+    // ── Staff import ─────────────────────────────────────────────────────────
+
+    public function staffCreate(): InertiaResponse
+    {
+        $this->authorize('create', [Import::class, 'staff']);
+
+        return Inertia::render('imports/staff-upload');
+    }
+
+    public function staffStore(StoreStaffImportRequest $request): RedirectResponse
+    {
+        $file = $request->file('file');
+        $storedPath = $file->store('imports', 'private');
+
+        $import = Import::create([
+            'type' => 'staff',
+            'user_id' => $request->user()->id,
+            'original_filename' => $file->getClientOriginalName(),
+            'stored_path' => $storedPath,
+            'status' => 'uploaded',
+            'options' => [
+                'send_now' => $request->boolean('send_now'),
+                'update_roles' => $request->boolean('update_roles'),
+            ],
+        ]);
+
+        AuditService::log($request->user(), 'import.created', 'import', $import->id, null,
+            ['import_id' => $import->id, 'type' => 'staff']
+        );
+
+        ValidateStaffImportJob::dispatch($import->id, $request->user()->id);
+
+        return redirect()->route('imports.show', $import)->with('success', 'File uploaded. Validation is running.');
+    }
+
+    // ── Teaching-load import ──────────────────────────────────────────────────
+
+    public function teachingLoadCreate(): InertiaResponse
+    {
+        $this->authorize('create', [Import::class, 'teaching_load']);
+
+        return Inertia::render('imports/teaching-load-upload');
+    }
+
+    public function teachingLoadStore(StoreTeachingLoadImportRequest $request): RedirectResponse
+    {
+        $file = $request->file('file');
+        $storedPath = $file->store('imports', 'private');
+
+        $import = Import::create([
+            'type' => 'teaching_load',
+            'user_id' => $request->user()->id,
+            'original_filename' => $file->getClientOriginalName(),
+            'stored_path' => $storedPath,
+            'status' => 'uploaded',
+            'options' => [],
+        ]);
+
+        AuditService::log($request->user(), 'import.created', 'import', $import->id, null,
+            ['import_id' => $import->id, 'type' => 'teaching_load']
+        );
+
+        ValidateTeachingLoadImportJob::dispatch($import->id, $request->user()->id);
+
+        return redirect()->route('imports.show', $import)->with('success', 'File uploaded. Validation is running.');
+    }
+
+    // ── Shared commit (dispatches the right job by type) ─────────────────────
+
     public function commit(Request $request, Import $import): RedirectResponse
     {
-        $this->authorize('create', Import::class);
+        $this->authorize('create', [Import::class, $import->type]);
 
         if (! in_array($import->status, ['ready'], true)) {
             return back()->withErrors(['import' => 'Import is not ready to commit.']);
@@ -103,7 +178,11 @@ class ImportController extends Controller
             return back()->withErrors(['import' => 'No committable rows.']);
         }
 
-        CommitStudentImportJob::dispatch($import->id, $request->user()->id);
+        match ($import->type) {
+            'staff' => CommitStaffImportJob::dispatch($import->id, $request->user()->id),
+            'teaching_load' => CommitTeachingLoadImportJob::dispatch($import->id, $request->user()->id),
+            default => CommitStudentImportJob::dispatch($import->id, $request->user()->id),
+        };
 
         return redirect()->route('imports.result', $import)->with('success', 'Commit started. Refresh to see results.');
     }
@@ -136,7 +215,13 @@ class ImportController extends Controller
             ['import_id' => $import->id]
         );
 
-        return redirect()->route('imports.students.create')->with('success', 'Import cancelled.');
+        $cancelRedirect = match ($import->type) {
+            'staff' => redirect()->route('imports.staff.create'),
+            'teaching_load' => redirect()->route('imports.teaching-load.create'),
+            default => redirect()->route('imports.students.create'),
+        };
+
+        return $cancelRedirect->with('success', 'Import cancelled.');
     }
 
     public function exportErrors(Request $request, Import $import): Response
@@ -147,27 +232,13 @@ class ImportController extends Controller
 
         $output = fopen('php://temp', 'r+');
 
-        // Headers
-        fputcsv($output, [
-            'Row',
-            'Admission Number',
-            'First Name',
-            'Last Name',
-            'Status',
-            'Messages',
-        ]);
+        [$csvHeaders, $rowBuilder] = $this->exportErrorsConfig($import->type);
+        fputcsv($output, $csvHeaders);
 
         foreach ($rows as $row) {
             $payload = is_array($row->payload) ? $row->payload : [];
             $messages = collect($row->messages ?? [])->pluck('text')->implode('; ');
-            $cells = [
-                $row->row_number,
-                $payload['admission_number'] ?? '',
-                $payload['first_name'] ?? '',
-                $payload['last_name'] ?? '',
-                $row->status,
-                $messages,
-            ];
+            $cells = $rowBuilder($row->row_number, $payload, $row->status, $messages);
 
             // Formula injection prefix
             $cells = array_map(function ($cell) {
@@ -218,5 +289,28 @@ class ImportController extends Controller
             'Content-Type' => 'text/csv',
             'Content-Disposition' => 'attachment; filename="students-import-template.csv"',
         ]);
+    }
+
+    /**
+     * Returns CSV headers and a row builder closure for the given import type.
+     *
+     * @return array{string[], \Closure(int, array<string,mixed>, string, string): array<mixed>}
+     */
+    private function exportErrorsConfig(string $type): array
+    {
+        return match ($type) {
+            'staff' => [
+                ['Row', 'Email', 'Full Name', 'Status', 'Messages'],
+                fn (int $n, array $p, string $s, string $m) => [$n, $p['email'] ?? '', $p['full_name'] ?? '', $s, $m],
+            ],
+            'teaching_load' => [
+                ['Row', 'Teacher', 'Subject', 'Class', 'Status', 'Messages'],
+                fn (int $n, array $p, string $s, string $m) => [$n, $p['teacher_name'] ?? '', $p['subject_name'] ?? '', $p['class_name'] ?? '', $s, $m],
+            ],
+            default => [
+                ['Row', 'Admission Number', 'First Name', 'Last Name', 'Status', 'Messages'],
+                fn (int $n, array $p, string $s, string $m) => [$n, $p['admission_number'] ?? '', $p['first_name'] ?? '', $p['last_name'] ?? '', $s, $m],
+            ],
+        };
     }
 }
