@@ -127,7 +127,7 @@ class TeachingLoadCellParser
     public static function expandStreams(string $raw): array
     {
         // Split by any non-alpha separator
-        $parts = preg_split('/[^A-Za-z]+/', trim($raw)) ?? [];
+        $parts = preg_split('/[^A-Za-z]+/', trim($raw)) ?: [];
         $streams = [];
         foreach ($parts as $part) {
             $part = strtoupper(trim($part));

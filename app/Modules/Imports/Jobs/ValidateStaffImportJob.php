@@ -235,7 +235,7 @@ class ValidateStaffImportJob implements ShouldQueue
 
         $roleRaw = StaffHeaderMapper::value($row, $canonical, 'role');
         if ($roleRaw) {
-            $rawList = preg_split('/[\s,;|]+/', trim($roleRaw)) ?? [];
+            $rawList = preg_split('/[\s,;|]+/', trim($roleRaw)) ?: [];
             foreach ($rawList as $r) {
                 $r = trim($r);
                 if (empty($r)) {
@@ -296,7 +296,7 @@ class ValidateStaffImportJob implements ShouldQueue
         }
 
         $ids = [];
-        $parts = preg_split('/[\s,;|]+/', trim($sectionsRaw)) ?? [];
+        $parts = preg_split('/[\s,;|]+/', trim($sectionsRaw)) ?: [];
         foreach ($parts as $part) {
             $part = trim($part);
             if (empty($part)) {

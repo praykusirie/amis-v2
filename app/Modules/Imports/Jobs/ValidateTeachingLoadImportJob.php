@@ -21,6 +21,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
 class ValidateTeachingLoadImportJob implements ShouldQueue
@@ -308,7 +309,7 @@ class ValidateTeachingLoadImportJob implements ShouldQueue
                         }
                     }
 
-                    if ($currentTeacher && $class && $subject) {
+                    if ($currentTeacher && $subject) {
                         $payload = [
                             'teacher_id' => $currentTeacher->id,
                             'class_id' => $class->id,
@@ -367,6 +368,7 @@ class ValidateTeachingLoadImportJob implements ShouldQueue
     /**
      * Resolve a subject name (with alias) for a given class's section.
      */
+    /** @param  array<string, string>  $aliases */
     private function resolveSubject(string $name, SchoolClass $class, array $aliases): ?Subject
     {
         $class->loadMissing('yearGroup');
@@ -415,6 +417,10 @@ class ValidateTeachingLoadImportJob implements ShouldQueue
         return [$matches[0], false];
     }
 
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  array<string, string>  $canonical
+     */
     private function getVal(array $row, array $canonical, string $key): ?string
     {
         if (! isset($canonical[$key])) {
