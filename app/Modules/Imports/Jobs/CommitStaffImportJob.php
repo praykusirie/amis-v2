@@ -1,0 +1,232 @@
+<?php
+
+namespace App\Modules\Imports\Jobs;
+
+use App\Models\User;
+use App\Modules\Core\Actions\AssignClassStaffAction;
+use App\Modules\Core\Models\ClassStaff;
+use App\Modules\Core\Models\SchoolClass;
+use App\Modules\Core\Services\AuditService;
+use App\Modules\Identity\Actions\AssignRoleAction;
+use App\Modules\Identity\Actions\AssignSectionAction;
+use App\Modules\Identity\Actions\CreateStaffAction;
+use App\Modules\Identity\Models\StaffProfile;
+use App\Modules\Imports\Models\Import;
+use App\Modules\Imports\Models\ImportRow;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
+
+class CommitStaffImportJob implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    public function __construct(
+        private readonly int $importId,
+        private readonly int $actorId,
+    ) {}
+
+    public function handle(): void
+    {
+        $import = Import::findOrFail($this->importId);
+        $actor = User::findOrFail($this->actorId);
+
+        Gate::forUser($actor)->authorize('create', [Import::class, 'staff']);
+
+        $import->update(['status' => 'committing']);
+
+        $options = is_array($import->options) ? $import->options : [];
+        $sendEmail = (bool) ($options['send_now'] ?? false);
+        $updateRoles = (bool) ($options['update_roles'] ?? false);
+
+        $totals = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0];
+
+        $rows = $import->rows()->whereIn('status', ['new', 'update', 'committed'])->get();
+
+        foreach ($rows as $row) {
+            if ($row->status === 'committed') {
+                $totals['skipped']++;
+
+                continue;
+            }
+
+            try {
+                DB::transaction(function () use ($row, $actor, $sendEmail, $updateRoles, &$totals) {
+                    $payload = $row->payload ?? [];
+
+                    if ($row->status === 'update') {
+                        $result = $this->commitUpdate($row, $actor, $payload, $updateRoles);
+                        $totals['updated']++;
+                    } else {
+                        $result = $this->commitNew($row, $actor, $payload, $sendEmail);
+                        $totals['created']++;
+                    }
+
+                    $row->update(['status' => 'committed', 'result' => $result]);
+                });
+            } catch (\Throwable $e) {
+                Log::error('Staff import commit failed', [
+                    'import_id' => $this->importId,
+                    'row_id' => $row->id,
+                    'error' => $e->getMessage(),
+                ]);
+                $row->update([
+                    'status' => 'error',
+                    'messages' => array_merge(is_array($row->messages) ? $row->messages : [], [
+                        ['level' => 'error', 'text' => 'Commit failed, see the log'],
+                    ]),
+                ]);
+                $totals['failed']++;
+            }
+        }
+
+        $statusCounts = $import->rows()
+            ->selectRaw('status, COUNT(*) as count')
+            ->groupBy('status')
+            ->pluck('count', 'status');
+
+        $import->update([
+            'status' => 'completed',
+            'totals' => [
+                'created' => $statusCounts['committed'] ?? 0,
+                'updated' => $statusCounts['update'] ?? 0,
+                'skipped' => $statusCounts['skipped'] ?? 0,
+                'failed' => $statusCounts['error'] ?? 0,
+            ],
+            'completed_at' => now(),
+        ]);
+
+        AuditService::log($actor, 'import.committed', 'import', $import->id, null, array_merge(
+            ['import_id' => $import->id],
+            $import->totals ?? []
+        ));
+    }
+
+    /** @param  array<string, mixed>  $payload
+     * @return array<string, mixed> */
+    private function commitNew(ImportRow $row, User $actor, array $payload, bool $sendEmail): array
+    {
+        $roles = $payload['roles'] ?? [];
+        $primaryRole = $roles[0] ?? 'subject_teacher';
+        $extraRoles = array_slice($roles, 1);
+
+        $user = (new CreateStaffAction)->execute(
+            $actor,
+            [
+                'name' => $payload['full_name'] ?: ($payload['email'] ?? ''),
+                'email' => $payload['email'],
+                'is_active' => $payload['is_active'] ?? true,
+            ],
+            array_filter([
+                'phone' => $payload['phone'] ?? null,
+                'job_title' => $payload['job_title'] ?? null,
+                'department' => $payload['department'] ?? null,
+                'employment_type' => $payload['employment_type'] ?? null,
+            ], fn ($v) => $v !== null),
+            $primaryRole,
+            $payload['section_ids'] ?? [],
+            $sendEmail,
+        );
+
+        // Assign additional roles
+        foreach ($extraRoles as $role) {
+            (new AssignRoleAction)->execute($actor, $user, $role);
+        }
+
+        // Homeroom class assignment
+        $classWarnings = [];
+        if (! empty($payload['homeroom_class_id']) && empty($payload['homeroom_class_conflict'])) {
+            $hClass = SchoolClass::find($payload['homeroom_class_id']);
+            if ($hClass) {
+                try {
+                    // Re-check at commit time (live state)
+                    $alreadyHomeroom = ClassStaff::where('class_id', $hClass->id)->where('role', 'homeroom')->lockForUpdate()->exists();
+                    $teacherAlreadyHomeroom = ClassStaff::where('user_id', $user->id)->where('role', 'homeroom')->lockForUpdate()->exists();
+                    if ($alreadyHomeroom) {
+                        $classWarnings[] = 'Homeroom class already has a homeroom teacher; assignment skipped.';
+                    } elseif ($teacherAlreadyHomeroom) {
+                        $classWarnings[] = 'Teacher is already a homeroom teacher elsewhere; homeroom assignment skipped.';
+                    } else {
+                        (new AssignClassStaffAction)->execute($actor, $hClass, $user, 'homeroom');
+                    }
+                } catch (\Throwable $e) {
+                    $classWarnings[] = "Homeroom assignment failed: {$e->getMessage()}";
+                }
+            }
+        }
+
+        // Assistant class assignment
+        if (! empty($payload['assistant_class_id'])) {
+            $aClass = SchoolClass::find($payload['assistant_class_id']);
+            if ($aClass) {
+                try {
+                    (new AssignClassStaffAction)->execute($actor, $aClass, $user, 'assistant');
+                } catch (\Throwable $e) {
+                    $classWarnings[] = "Assistant assignment failed: {$e->getMessage()}";
+                }
+            }
+        }
+
+        return array_filter([
+            'user_id' => $user->id,
+            'warnings' => ! empty($classWarnings) ? $classWarnings : null,
+        ], fn ($v) => $v !== null);
+    }
+
+    /** @param  array<string, mixed>  $payload
+     * @return array<string, mixed> */
+    private function commitUpdate(ImportRow $row, User $actor, array $payload, bool $updateRoles): array
+    {
+        $userId = $payload['existing_user_id'];
+        $user = User::findOrFail($userId);
+
+        // Update name if provided
+        if (! empty($payload['full_name'])) {
+            $user->name = $payload['full_name'];
+            $user->save();
+        }
+
+        // Update profile fields
+        $profileData = array_filter([
+            'phone' => $payload['phone'] ?? null,
+            'job_title' => $payload['job_title'] ?? null,
+            'department' => $payload['department'] ?? null,
+            'employment_type' => $payload['employment_type'] ?? null,
+        ], fn ($v) => $v !== null);
+
+        if (! empty($profileData)) {
+            $profile = StaffProfile::where('user_id', $userId)->first();
+            if ($profile) {
+                $profile->update($profileData);
+            } else {
+                StaffProfile::create(array_merge(['user_id' => $userId], $profileData));
+            }
+        }
+
+        AuditService::log($actor, 'staff.updated_via_import', User::class, $userId, null, [
+            'fields' => array_keys($profileData),
+        ]);
+
+        // Apply role changes if update_roles=true
+        $newRoles = $payload['roles'] ?? [];
+        if ($updateRoles && ! empty($newRoles)) {
+            foreach ($newRoles as $role) {
+                if (! $user->hasRole($role)) {
+                    (new AssignRoleAction)->execute($actor, $user, $role);
+                }
+            }
+        }
+
+        // Section sync if provided and update_roles=true
+        if ($updateRoles && ! empty($payload['section_ids'])) {
+            (new AssignSectionAction)->execute($actor, $user, $payload['section_ids']);
+        }
+
+        return ['user_id' => $userId, 'updated_fields' => array_keys($profileData)];
+    }
+}

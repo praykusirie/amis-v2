@@ -29,14 +29,17 @@ class CreateStaffAction
         array $profileData,
         string $roleName,
         array $sectionIds = [],
+        bool $sendEmail = true,
     ): User {
-        return DB::transaction(function () use ($actor, $userData, $profileData, $roleName, $sectionIds) {
+        return DB::transaction(function () use ($actor, $userData, $profileData, $roleName, $sectionIds, $sendEmail) {
+            $isActive = isset($userData['is_active']) ? (bool) $userData['is_active'] : true;
+
             $user = User::create([
                 'name' => $userData['name'],
                 'email' => $userData['email'],
                 // Random hash — never shown or emailed; user sets own password via link.
                 'password' => Hash::make(Str::random(64)),
-                'is_active' => true,
+                'is_active' => $isActive,
             ]);
             // email_verified_at is not user-submitted so forceFill past the guard.
             $user->forceFill(['email_verified_at' => now()])->save();
@@ -58,8 +61,9 @@ class CreateStaffAction
                 ['name' => $user->name, 'email' => $user->email, 'role' => $roleName],
             );
 
-            // Queue set-password notification via the standard password broker.
-            $this->sendSetPasswordNotification($user);
+            if ($sendEmail) {
+                $this->sendSetPasswordNotification($user);
+            }
 
             return $user;
         });
