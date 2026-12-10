@@ -37,6 +37,8 @@ class ValidateTeachingLoadImportJob implements ShouldQueue
         $import = Import::findOrFail($this->importId);
         $actor = User::findOrFail($this->actorId);
 
+        Gate::forUser($actor)->authorize('create', [Import::class, 'teaching_load']);
+
         $import->update(['status' => 'validating']);
 
         try {
@@ -131,7 +133,7 @@ class ValidateTeachingLoadImportJob implements ShouldQueue
             } else {
                 $teacher = User::where('email', strtolower(trim($teacherEmail)))->first();
                 if (! $teacher) {
-                    $messages[] = ['level' => 'error', 'text' => "Teacher with email '{$teacherEmail}' not found."];
+                    $messages[] = ['level' => 'error', 'text' => "No teacher found with email '{$teacherEmail}'."];
                     $status = 'error';
                 } elseif (! $teacher->is_active) {
                     $messages[] = ['level' => 'error', 'text' => "Teacher '{$teacherEmail}' is inactive."];
@@ -376,6 +378,7 @@ class ValidateTeachingLoadImportJob implements ShouldQueue
         $normalised = strtolower(trim($name));
         $resolved = $aliases[$normalised] ?? $name;
 
+        // shortcut: whereRaw used for LOWER(TRIM()) case-fold; value is a parameterized binding (not user-built SQL)
         return Subject::where('section_id', $sectionId)
             ->whereRaw('LOWER(TRIM(name)) = ?', [strtolower(trim($resolved))])
             ->where('is_active', true)
@@ -393,6 +396,7 @@ class ValidateTeachingLoadImportJob implements ShouldQueue
     {
         $key = strtolower(trim($name));
         if (! isset($cache[$key])) {
+            // shortcut: whereRaw used for LOWER(TRIM()) case-fold; value is a parameterized binding (not user-built SQL)
             $matches = User::whereRaw('LOWER(TRIM(name)) = ?', [$key])
                 ->where('is_active', true)
                 ->get()

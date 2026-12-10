@@ -99,7 +99,7 @@ test('admin_can_access_teaching_load_import_route', function () {
     $response->assertOk();
 });
 
-test('head_of_secondary_cannot_access_teaching_load_import_route', function () {
+test('head_of_secondary_can_access_teaching_load_import_route', function () {
     $this->seed(RolesAndPermissionsSeeder::class);
     $sec = Section::factory()->create(['code' => 'lower_secondary', 'name' => 'Lower Secondary']);
     $user = User::factory()->create(['is_active' => true]);

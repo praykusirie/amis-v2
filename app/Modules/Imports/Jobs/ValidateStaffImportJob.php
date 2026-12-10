@@ -3,7 +3,6 @@
 namespace App\Modules\Imports\Jobs;
 
 use App\Models\User;
-use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\ClassStaff;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Services\AuditService;
@@ -17,6 +16,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
 class ValidateStaffImportJob implements ShouldQueue
@@ -45,6 +45,8 @@ class ValidateStaffImportJob implements ShouldQueue
     {
         $import = Import::findOrFail($this->importId);
         $actor = User::findOrFail($this->actorId);
+
+        Gate::forUser($actor)->authorize('create', [Import::class, 'staff']);
 
         $import->update(['status' => 'validating']);
 
@@ -95,7 +97,6 @@ class ValidateStaffImportJob implements ShouldQueue
 
         // Load classes for homeroom/assistant resolution
         $resolver = new ClassResolver($actor);
-        AcademicYear::where('is_current', true)->first(); // ensure year exists for class resolution
 
         $counts = ['new' => 0, 'update' => 0, 'duplicate' => 0, 'skipped' => 0, 'error' => 0];
 
@@ -302,6 +303,7 @@ class ValidateStaffImportJob implements ShouldQueue
                 continue;
             }
 
+            // shortcut: whereRaw used for LOWER(TRIM()) case-fold; value is a parameterized binding (not user-built SQL)
             $section = Section::where('code', $part)
                 ->orWhere(fn ($q) => $q->whereRaw('LOWER(TRIM(name)) = ?', [strtolower($part)]))
                 ->first();

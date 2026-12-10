@@ -56,6 +56,7 @@ class CommitTeachingLoadImportJob implements ShouldQueue
                     $subject = Subject::findOrFail($payload['subject_id']);
                     $year = AcademicYear::findOrFail($payload['academic_year_id']);
 
+                    $assignmentResult = 'created';
                     try {
                         (new AssignTeacherAction)->execute($actor, $teacher, $class, $subject, $year);
                         $totals['created']++;
@@ -63,12 +64,13 @@ class CommitTeachingLoadImportJob implements ShouldQueue
                         // "already exists" is idempotent — treat as skipped
                         if (str_contains($e->getMessage(), 'already exists')) {
                             $totals['skipped']++;
+                            $assignmentResult = 'skipped_duplicate';
                         } else {
                             throw $e;
                         }
                     }
 
-                    $row->update(['status' => 'committed', 'result' => ['assignment' => 'created']]);
+                    $row->update(['status' => 'committed', 'result' => ['assignment' => $assignmentResult]]);
                 });
             } catch (\Throwable $e) {
                 Log::error('Teaching load import commit failed', [

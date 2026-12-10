@@ -12,7 +12,6 @@ use App\Modules\Identity\Actions\AssignSectionAction;
 use App\Modules\Identity\Actions\CreateStaffAction;
 use App\Modules\Identity\Models\StaffProfile;
 use App\Modules\Imports\Models\Import;
-use App\Modules\Imports\Models\ImportRow;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -46,10 +45,10 @@ class CommitStaffImportJob implements ShouldQueue
 
         $totals = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0];
 
-        $rows = $import->rows()->whereIn('status', ['new', 'update', 'committed'])->get();
+        $rows = $import->rows()->whereIn('status', ['new', 'update', 'committed', 'updated'])->get();
 
         foreach ($rows as $row) {
-            if ($row->status === 'committed') {
+            if (in_array($row->status, ['committed', 'updated'], true)) {
                 $totals['skipped']++;
 
                 continue;
@@ -60,14 +59,15 @@ class CommitStaffImportJob implements ShouldQueue
                     $payload = $row->payload ?? [];
 
                     if ($row->status === 'update') {
-                        $result = $this->commitUpdate($row, $actor, $payload, $updateRoles);
+                        $result = $this->commitUpdate($actor, $payload, $updateRoles);
                         $totals['updated']++;
+                        // 'updated' terminal status keeps created/updated counts accurate on re-query
+                        $row->update(['status' => 'updated', 'result' => $result]);
                     } else {
-                        $result = $this->commitNew($row, $actor, $payload, $sendEmail);
+                        $result = $this->commitNew($actor, $payload, $sendEmail);
                         $totals['created']++;
+                        $row->update(['status' => 'committed', 'result' => $result]);
                     }
-
-                    $row->update(['status' => 'committed', 'result' => $result]);
                 });
             } catch (\Throwable $e) {
                 Log::error('Staff import commit failed', [
@@ -94,7 +94,7 @@ class CommitStaffImportJob implements ShouldQueue
             'status' => 'completed',
             'totals' => [
                 'created' => $statusCounts['committed'] ?? 0,
-                'updated' => $statusCounts['update'] ?? 0,
+                'updated' => $statusCounts['updated'] ?? 0,
                 'skipped' => $statusCounts['skipped'] ?? 0,
                 'failed' => $statusCounts['error'] ?? 0,
             ],
@@ -109,7 +109,7 @@ class CommitStaffImportJob implements ShouldQueue
 
     /** @param  array<string, mixed>  $payload
      * @return array<string, mixed> */
-    private function commitNew(ImportRow $row, User $actor, array $payload, bool $sendEmail): array
+    private function commitNew(User $actor, array $payload, bool $sendEmail): array
     {
         $roles = $payload['roles'] ?? [];
         $primaryRole = $roles[0] ?? 'subject_teacher';
@@ -180,8 +180,11 @@ class CommitStaffImportJob implements ShouldQueue
 
     /** @param  array<string, mixed>  $payload
      * @return array<string, mixed> */
-    private function commitUpdate(ImportRow $row, User $actor, array $payload, bool $updateRoles): array
+    private function commitUpdate(User $actor, array $payload, bool $updateRoles): array
     {
+        // shortcut: homeroom/assistant class assignments are not updated for existing staff;
+        // they are managed separately via the class-staff UI. When this becomes a requirement,
+        // add a commitUpdateClassAssignments() step here.
         $userId = $payload['existing_user_id'];
         $user = User::findOrFail($userId);
 
