@@ -541,3 +541,34 @@ test('head_of_primary_cannot_post_staff_import', function () {
 
     $response->assertForbidden();
 });
+
+// ── Real-disk: proves config/filesystems.php has a 'private' disk defined ────
+
+test('real_disk_staff_upload_stores_file_and_creates_import', function () {
+    $tmpRoot = sys_get_temp_dir().'/amis_test_private_'.uniqid();
+    mkdir($tmpRoot, 0777, true);
+    config(['filesystems.disks.private.root' => $tmpRoot]);
+    Storage::forgetDisk('private');
+
+    try {
+        $actor = adminUser();
+        $csv = "full_name,email,role\nQuinn Staff,quinn@school.test,subject_teacher\n";
+        $file = staffCsvUpload($csv);
+
+        $response = $this->actingAs($actor)->post(route('imports.staff.store'), [
+            'file' => $file,
+            'send_now' => false,
+            'update_roles' => false,
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $import = Import::where('type', 'staff')->latest()->first();
+        expect($import)->not->toBeNull();
+        expect(Storage::disk('private')->exists($import->stored_path))->toBeTrue();
+    } finally {
+        Storage::forgetDisk('private');
+        array_map('unlink', glob("{$tmpRoot}/imports/*") ?: []);
+        @rmdir("{$tmpRoot}/imports");
+        @rmdir($tmpRoot);
+    }
+});

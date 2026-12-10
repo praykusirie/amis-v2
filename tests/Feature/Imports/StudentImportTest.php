@@ -644,3 +644,32 @@ test('cleanup_job_removes_files_and_payloads', function () {
     $row = ImportRow::where('import_id', $import->id)->first();
     expect($row->payload)->toBeNull();
 });
+
+// ── Real-disk: proves config/filesystems.php has a 'private' disk defined ────
+
+test('real_disk_student_upload_stores_file_and_creates_import', function () {
+    $tmpRoot = sys_get_temp_dir().'/amis_test_private_'.uniqid();
+    mkdir($tmpRoot, 0777, true);
+    config(['filesystems.disks.private.root' => $tmpRoot]);
+    Storage::forgetDisk('private');
+
+    try {
+        $user = importUser();
+        // UploadedFile::fake() lets us set the MIME explicitly; mimes:csv fails on
+        // Windows with real finfo (returns text/plain). The disk under test is still real.
+        $file = UploadedFile::fake()->create('students.csv', 1, 'text/csv');
+
+        $response = $this->actingAs($user)
+            ->post(route('imports.students.store'), ['file' => $file]);
+
+        $response->assertSessionHasNoErrors();
+        $import = Import::where('type', 'students')->latest()->first();
+        expect($import)->not->toBeNull();
+        expect(Storage::disk('private')->exists($import->stored_path))->toBeTrue();
+    } finally {
+        Storage::forgetDisk('private');
+        array_map('unlink', glob("{$tmpRoot}/imports/*") ?: []);
+        @rmdir("{$tmpRoot}/imports");
+        @rmdir($tmpRoot);
+    }
+});

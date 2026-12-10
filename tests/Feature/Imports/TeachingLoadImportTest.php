@@ -443,3 +443,30 @@ test('post_teaching_load_import_dispatches_validate_job', function () {
     $response->assertRedirect();
     Queue::assertPushed(ValidateTeachingLoadImportJob::class);
 });
+
+// ── Real-disk: proves config/filesystems.php has a 'private' disk defined ────
+
+test('real_disk_teaching_load_upload_stores_file_and_creates_import', function () {
+    $tmpRoot = sys_get_temp_dir().'/amis_test_private_'.uniqid();
+    mkdir($tmpRoot, 0777, true);
+    config(['filesystems.disks.private.root' => $tmpRoot]);
+    Storage::forgetDisk('private');
+
+    try {
+        $actor = tlAdminUser();
+        $csv = "TeacherEmail,SubjectName,ClassName\n";
+        $file = tlCsvUpload($csv);
+
+        $response = $this->actingAs($actor)->post(route('imports.teaching-load.store'), ['file' => $file]);
+
+        $response->assertSessionHasNoErrors();
+        $import = Import::where('type', 'teaching_load')->latest()->first();
+        expect($import)->not->toBeNull();
+        expect(Storage::disk('private')->exists($import->stored_path))->toBeTrue();
+    } finally {
+        Storage::forgetDisk('private');
+        array_map('unlink', glob("{$tmpRoot}/imports/*") ?: []);
+        @rmdir("{$tmpRoot}/imports");
+        @rmdir($tmpRoot);
+    }
+});

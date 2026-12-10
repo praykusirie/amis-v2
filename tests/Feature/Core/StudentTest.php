@@ -576,3 +576,41 @@ test('update photo rejects a file over 2 MB', function () {
         ])
         ->assertSessionHasErrors('photo');
 });
+
+// ── Real-disk: proves config/filesystems.php has a 'private' disk defined ────
+
+test('real_disk_student_photo_upload_and_view', function () {
+    $tmpRoot = sys_get_temp_dir().'/amis_test_private_'.uniqid();
+    mkdir($tmpRoot, 0777, true);
+    config(['filesystems.disks.private.root' => $tmpRoot]);
+    Storage::forgetDisk('private');
+
+    try {
+        ['year' => $year, 'class' => $class] = makeClassWithYear();
+        $actor = User::factory()->create();
+        grantPerms($actor, 'students.photo', 'students.view');
+        ClassStaff::factory()->homeroom()->create(['user_id' => $actor->id, 'class_id' => $class->id]);
+        $student = Student::factory()->create();
+        Enrollment::factory()->create(['student_id' => $student->id, 'academic_year_id' => $year->id, 'class_id' => $class->id, 'status' => 'active']);
+
+        $file = UploadedFile::fake()->create('photo.jpg', 100, 'image/jpeg');
+
+        $this->actingAs($actor)
+            ->post(route('students.photo.update', $student), ['photo' => $file])
+            ->assertSessionHasNoErrors();
+
+        $student->refresh();
+        $photoPath = $student->photo_path;
+        expect($photoPath)->not->toBeNull();
+        expect(Storage::disk('private')->exists($photoPath))->toBeTrue();
+
+        $this->actingAs($actor)
+            ->get(route('students.photo', $student))
+            ->assertOk();
+    } finally {
+        Storage::forgetDisk('private');
+        array_map('unlink', glob("{$tmpRoot}/student-photos/*") ?: []);
+        @rmdir("{$tmpRoot}/student-photos");
+        @rmdir($tmpRoot);
+    }
+});
