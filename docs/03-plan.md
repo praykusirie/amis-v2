@@ -35,6 +35,7 @@ Exit: CI green on an empty app; login with 2FA works; `php artisan test` passes.
 - [x] 1.5 Guardians: link parent users to many students; sibling matching by email/phone.
 - [x] 1.6 Subjects, teacher assignments, class staff (homeroom/assistant), student subjects.
 - [x] 1.7a CSV/XLSX import for students (queued, with error report) — PR #40.
+- [x] 1.7b CSV/XLSX import for staff and teaching load (queued, Validate → Commit pattern) — PR #42.
 Exit: an admin can set up a full year for all sections; permission tests pass.
 
 ## Phase 2 – Roles and permissions (1 week)
