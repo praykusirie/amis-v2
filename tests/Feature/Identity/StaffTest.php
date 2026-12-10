@@ -870,4 +870,38 @@ class StaffTest extends TestCase
         $response->assertForbidden();
         $this->assertTrue($teacher->fresh()->is_active);
     }
+
+    // ── Real-disk: proves config/filesystems.php has a 'private' disk defined ─
+
+    public function test_real_disk_staff_photo_upload_and_view(): void
+    {
+        $tmpRoot = sys_get_temp_dir().'/amis_test_private_'.uniqid();
+        mkdir($tmpRoot, 0777, true);
+        config(['filesystems.disks.private.root' => $tmpRoot]);
+        Storage::forgetDisk('private');
+
+        try {
+            $admin = $this->admin();
+            $teacher = $this->teacher();
+            $file = UploadedFile::fake()->create('photo.jpg', 100, 'image/jpeg');
+
+            $this->actingAs($admin)
+                ->post(route('staff.photo.update', $teacher), ['photo' => $file])
+                ->assertSessionHasNoErrors();
+
+            $teacher->refresh();
+            $photoPath = $teacher->staffProfile?->photo_path;
+            $this->assertNotNull($photoPath);
+            $this->assertTrue(Storage::disk('private')->exists($photoPath));
+
+            $this->actingAs($admin)
+                ->get(route('staff.photo', $teacher))
+                ->assertOk();
+        } finally {
+            Storage::forgetDisk('private');
+            array_map('unlink', glob("{$tmpRoot}/staff-photos/*") ?: []);
+            @rmdir("{$tmpRoot}/staff-photos");
+            @rmdir($tmpRoot);
+        }
+    }
 }
