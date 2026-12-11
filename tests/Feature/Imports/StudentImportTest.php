@@ -673,3 +673,175 @@ test('real_disk_student_upload_stores_file_and_creates_import', function () {
         @rmdir($tmpRoot);
     }
 });
+
+// ── New: DOB formats, name errors, multi-error rows, payload ─────────────────
+
+dataset('dob_formats', [
+    'DD/MM/YYYY zero-padded' => ['15/03/2015', '2015-03-15'],
+    'D/M/YYYY single-digit' => ['1/3/2015',   '2015-03-01'],
+    'ISO YYYY-MM-DD' => ['2015-03-15', '2015-03-15'],
+    // 44927 = 2023-01-01 in Excel serial (1899-12-30 epoch + 44927 days)
+    'Excel serial (44927)' => ['44927',      '2023-01-01'],
+]);
+
+test('dob_format_accepted', function (string $raw, string $expected) {
+    $year = makeYear();
+    $class = makeClass($year);
+    $actor = importUser();
+
+    $csv = "admission_number,first_name,last_name,date_of_birth,gender,class_name\n";
+    $csv .= "AMI001,Test,Student,{$raw},M,Year 3 A\n";
+
+    $import = Import::factory()->create([
+        'type' => 'students', 'user_id' => $actor->id,
+        'stored_path' => 'imports/students.csv',
+        'options' => ['default_class_id' => null, 'update_contacts_only' => false],
+    ]);
+    Storage::disk('private')->put('imports/students.csv', $csv);
+
+    (new ValidateStudentImportJob($import->id, $actor->id))->handle();
+
+    $row = $import->rows()->first();
+    expect($row->status)->not->toBe('error')
+        ->and($row->payload['date_of_birth'])->toBe($expected);
+})->with('dob_formats');
+
+test('excel_serial_below_min_range_is_invalid_dob', function () {
+    $year = makeYear();
+    $class = makeClass($year);
+    $actor = importUser();
+
+    $csv = "admission_number,first_name,last_name,date_of_birth,gender,class_name\n";
+    $csv .= "AMI001,Test,Student,9999,M,Year 3 A\n"; // 9999 < 10000
+
+    $import = Import::factory()->create([
+        'type' => 'students', 'user_id' => $actor->id,
+        'stored_path' => 'imports/students.csv',
+        'options' => ['default_class_id' => null, 'update_contacts_only' => false],
+    ]);
+    Storage::disk('private')->put('imports/students.csv', $csv);
+
+    (new ValidateStudentImportJob($import->id, $actor->id))->handle();
+
+    $row = $import->rows()->first();
+    expect($row->status)->toBe('error');
+    $texts = collect($row->messages)->pluck('text');
+    expect($texts->contains(fn ($t) => str_contains($t, 'Cannot parse date')))->toBeTrue();
+});
+
+test('excel_serial_above_max_range_is_invalid_dob', function () {
+    $year = makeYear();
+    $class = makeClass($year);
+    $actor = importUser();
+
+    $csv = "admission_number,first_name,last_name,date_of_birth,gender,class_name\n";
+    $csv .= "AMI001,Test,Student,60001,M,Year 3 A\n"; // 60001 > 60000
+
+    $import = Import::factory()->create([
+        'type' => 'students', 'user_id' => $actor->id,
+        'stored_path' => 'imports/students.csv',
+        'options' => ['default_class_id' => null, 'update_contacts_only' => false],
+    ]);
+    Storage::disk('private')->put('imports/students.csv', $csv);
+
+    (new ValidateStudentImportJob($import->id, $actor->id))->handle();
+
+    $row = $import->rows()->first();
+    expect($row->status)->toBe('error');
+    $texts = collect($row->messages)->pluck('text');
+    expect($texts->contains(fn ($t) => str_contains($t, 'Cannot parse date')))->toBeTrue();
+});
+
+test('missing_first_name_produces_error', function () {
+    $year = makeYear();
+    $class = makeClass($year);
+    $actor = importUser();
+
+    $csv = "admission_number,first_name,last_name,date_of_birth,gender,class_name\n";
+    $csv .= "AMI001,,Smith,15/03/2015,F,Year 3 A\n";
+
+    $import = Import::factory()->create([
+        'type' => 'students', 'user_id' => $actor->id,
+        'stored_path' => 'imports/students.csv',
+        'options' => ['default_class_id' => null, 'update_contacts_only' => false],
+    ]);
+    Storage::disk('private')->put('imports/students.csv', $csv);
+
+    (new ValidateStudentImportJob($import->id, $actor->id))->handle();
+
+    $row = $import->rows()->first();
+    expect($row->status)->toBe('error');
+    $texts = collect($row->messages)->pluck('text');
+    expect($texts->contains('First name is required.'))->toBeTrue();
+});
+
+test('missing_last_name_produces_error', function () {
+    $year = makeYear();
+    $class = makeClass($year);
+    $actor = importUser();
+
+    $csv = "admission_number,first_name,last_name,date_of_birth,gender,class_name\n";
+    $csv .= "AMI001,Alice,,15/03/2015,F,Year 3 A\n";
+
+    $import = Import::factory()->create([
+        'type' => 'students', 'user_id' => $actor->id,
+        'stored_path' => 'imports/students.csv',
+        'options' => ['default_class_id' => null, 'update_contacts_only' => false],
+    ]);
+    Storage::disk('private')->put('imports/students.csv', $csv);
+
+    (new ValidateStudentImportJob($import->id, $actor->id))->handle();
+
+    $row = $import->rows()->first();
+    expect($row->status)->toBe('error');
+    $texts = collect($row->messages)->pluck('text');
+    expect($texts->contains('Last name is required.'))->toBeTrue();
+});
+
+test('row_with_multiple_problems_collects_all_errors', function () {
+    $year = makeYear();
+    $class = makeClass($year);
+    $actor = importUser();
+
+    // Missing first name AND unknown class — both should appear on the same row
+    $csv = "admission_number,first_name,last_name,date_of_birth,gender,class_name\n";
+    $csv .= "AMI001,,Smith,15/03/2015,F,NoSuchClass\n";
+
+    $import = Import::factory()->create([
+        'type' => 'students', 'user_id' => $actor->id,
+        'stored_path' => 'imports/students.csv',
+        'options' => ['default_class_id' => null, 'update_contacts_only' => false],
+    ]);
+    Storage::disk('private')->put('imports/students.csv', $csv);
+
+    (new ValidateStudentImportJob($import->id, $actor->id))->handle();
+
+    $row = $import->rows()->first();
+    expect($row->status)->toBe('error');
+    $texts = collect($row->messages)->pluck('text');
+    expect($texts->contains('First name is required.'))->toBeTrue();
+    expect($texts->contains(fn ($t) => str_contains($t, 'not found')))->toBeTrue();
+});
+
+test('student_validate_payload_has_admission_number_and_names', function () {
+    $year = makeYear();
+    $class = makeClass($year);
+    $actor = importUser();
+
+    $csv = "admission_number,first_name,last_name,date_of_birth,gender,class_name\n";
+    $csv .= "AMI001,Alice,Smith,15/03/2015,F,Year 3 A\n";
+
+    $import = Import::factory()->create([
+        'type' => 'students', 'user_id' => $actor->id,
+        'stored_path' => 'imports/students.csv',
+        'options' => ['default_class_id' => null, 'update_contacts_only' => false],
+    ]);
+    Storage::disk('private')->put('imports/students.csv', $csv);
+
+    (new ValidateStudentImportJob($import->id, $actor->id))->handle();
+
+    $row = $import->rows()->first();
+    expect($row->payload)->toHaveKey('admission_number')
+        ->and($row->payload)->toHaveKey('first_name')
+        ->and($row->payload)->toHaveKey('last_name');
+});

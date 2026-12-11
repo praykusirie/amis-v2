@@ -572,3 +572,137 @@ test('real_disk_staff_upload_stores_file_and_creates_import', function () {
         @rmdir($tmpRoot);
     }
 });
+
+// ── New: section split, section error, role-section conflict, duplicate email, payload ──
+
+test('sections_split_on_comma_not_space', function () {
+    $actor = adminUser();
+    makeActiveYear();
+
+    $lowerSec = Section::factory()->create(['code' => 'lower_secondary', 'name' => 'Lower Secondary']);
+    $igcse = Section::factory()->create(['code' => 'igcse', 'name' => 'IGCSE']);
+
+    $csv = "full_name,email,role,sections\n";
+    $csv .= "Bob Teacher,bob@school.test,subject_teacher,\"Lower Secondary, IGCSE\"\n";
+
+    $import = Import::factory()->create([
+        'type' => 'staff',
+        'user_id' => $actor->id,
+        'stored_path' => 'imports/staff.csv',
+        'options' => ['send_now' => false, 'update_roles' => false],
+    ]);
+    Storage::disk('private')->put('imports/staff.csv', $csv);
+
+    (new ValidateStaffImportJob($import->id, $actor->id))->handle();
+    $import->refresh();
+
+    expect($import->status)->toBe('ready');
+    $row = $import->rows()->first();
+    expect($row->status)->toBe('new');
+    expect($row->payload['section_ids'])->toHaveCount(2)
+        ->and($row->payload['section_ids'])->toContain($lowerSec->id)
+        ->and($row->payload['section_ids'])->toContain($igcse->id);
+});
+
+test('unresolvable_section_is_a_row_error', function () {
+    $actor = adminUser();
+    makeActiveYear();
+
+    $csv = "full_name,email,role,sections\n";
+    $csv .= "Eve Staff,eve@school.test,subject_teacher,NoSuchSection\n";
+
+    $import = Import::factory()->create([
+        'type' => 'staff',
+        'user_id' => $actor->id,
+        'stored_path' => 'imports/staff.csv',
+        'options' => ['send_now' => false, 'update_roles' => false],
+    ]);
+    Storage::disk('private')->put('imports/staff.csv', $csv);
+
+    (new ValidateStaffImportJob($import->id, $actor->id))->handle();
+    $import->refresh();
+
+    expect($import->status)->toBe('ready');
+    $row = $import->rows()->first();
+    expect($row->status)->toBe('error');
+    $texts = collect($row->messages)->pluck('text');
+    expect($texts->contains(fn ($t) => str_contains($t, "Section 'NoSuchSection' not found")))->toBeTrue();
+});
+
+test('role_section_conflict_is_a_row_error', function () {
+    $actor = adminUser();
+    makeActiveYear();
+
+    // head_of_primary is only valid for early_years/primary — assigning Lower Secondary should error
+    Section::factory()->create(['code' => 'lower_secondary', 'name' => 'Lower Secondary']);
+
+    $csv = "full_name,email,role,sections\n";
+    $csv .= "Frank Head,frank@school.test,head_of_primary,Lower Secondary\n";
+
+    $import = Import::factory()->create([
+        'type' => 'staff',
+        'user_id' => $actor->id,
+        'stored_path' => 'imports/staff.csv',
+        'options' => ['send_now' => false, 'update_roles' => false],
+    ]);
+    Storage::disk('private')->put('imports/staff.csv', $csv);
+
+    (new ValidateStaffImportJob($import->id, $actor->id))->handle();
+    $import->refresh();
+
+    expect($import->status)->toBe('ready');
+    $row = $import->rows()->first();
+    expect($row->status)->toBe('error');
+    $texts = collect($row->messages)->pluck('text');
+    expect($texts->contains(fn ($t) => str_contains($t, "Role 'head_of_primary' is not valid for section(s)")))->toBeTrue();
+});
+
+test('duplicate_email_in_file_produces_error_on_second_row', function () {
+    $actor = adminUser();
+    makeActiveYear();
+
+    $csv = "full_name,email,role\n";
+    $csv .= "Alice Staff,alice@school.test,subject_teacher\n";
+    $csv .= "Alice Clone,ALICE@school.test,homeroom_teacher\n"; // same email, different case
+
+    $import = Import::factory()->create([
+        'type' => 'staff',
+        'user_id' => $actor->id,
+        'stored_path' => 'imports/staff.csv',
+        'options' => ['send_now' => false, 'update_roles' => false],
+    ]);
+    Storage::disk('private')->put('imports/staff.csv', $csv);
+
+    (new ValidateStaffImportJob($import->id, $actor->id))->handle();
+    $import->refresh();
+
+    expect($import->status)->toBe('ready');
+    $rows = $import->rows()->orderBy('row_number')->get();
+    expect($rows[0]->status)->toBe('new');
+    expect($rows[1]->status)->toBe('error');
+    $texts = collect($rows[1]->messages)->pluck('text');
+    expect($texts->contains(fn ($t) => str_contains($t, 'Duplicate email in this file (first seen on row')))->toBeTrue();
+});
+
+test('staff_validate_payload_has_email_name_and_roles', function () {
+    $actor = adminUser();
+    makeActiveYear();
+
+    $csv = "full_name,email,role\n";
+    $csv .= "Grace Staff,grace@school.test,subject_teacher\n";
+
+    $import = Import::factory()->create([
+        'type' => 'staff',
+        'user_id' => $actor->id,
+        'stored_path' => 'imports/staff.csv',
+        'options' => ['send_now' => false, 'update_roles' => false],
+    ]);
+    Storage::disk('private')->put('imports/staff.csv', $csv);
+
+    (new ValidateStaffImportJob($import->id, $actor->id))->handle();
+
+    $row = $import->rows()->first();
+    expect($row->payload)->toHaveKey('email')
+        ->and($row->payload)->toHaveKey('full_name')
+        ->and($row->payload)->toHaveKey('roles');
+});

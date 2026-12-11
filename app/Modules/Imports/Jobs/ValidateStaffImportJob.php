@@ -36,6 +36,19 @@ class ValidateStaffImportJob implements ShouldQueue
         'deputy_lower_secondary', 'deputy_upper_secondary',
     ];
 
+    /**
+     * Roles that are only valid for specific section codes.
+     * A role not listed here is valid in any section.
+     *
+     * @var array<string, string[]>
+     */
+    private const ROLE_SECTION_MAP = [
+        'head_of_primary' => ['early_years', 'primary'],
+        'head_of_secondary' => ['lower_secondary', 'igcse', 'a_level'],
+        'deputy_lower_secondary' => ['lower_secondary'],
+        'deputy_upper_secondary' => ['igcse', 'a_level'],
+    ];
+
     public function __construct(
         private readonly int $importId,
         private readonly int $actorId,
@@ -81,6 +94,10 @@ class ValidateStaffImportJob implements ShouldQueue
         // Pre-load existing users by email
         $existingEmails = User::pluck('id', 'email')->all();
 
+        // Track emails seen in this file (lowercase) to detect intra-file duplicates
+        /** @var array<string, int> $seenEmails email → first row_number */
+        $seenEmails = [];
+
         // Track in-file homeroom claims: class_id → row_number of first claim
         /** @var array<int, int> $homeroomClaims */
         $homeroomClaims = [];
@@ -120,6 +137,16 @@ class ValidateStaffImportJob implements ShouldQueue
             $email = strtolower(trim($email));
             $payload['email'] = $email;
 
+            // Intra-file duplicate email (case-insensitive — both lowercased)
+            if (isset($seenEmails[$email])) {
+                $messages[] = ['level' => 'error', 'text' => "Duplicate email in this file (first seen on row {$seenEmails[$email]})."];
+                $this->saveRow($import, $rowNum, $payload, 'error', $messages, null);
+                $counts['error']++;
+
+                continue;
+            }
+            $seenEmails[$email] = $rowNum;
+
             // Full name
             $fullName = StaffHeaderMapper::value($row, $canonical, 'full_name');
             $payload['full_name'] = $fullName ?? '';
@@ -145,8 +172,11 @@ class ValidateStaffImportJob implements ShouldQueue
             $payload['roles'] = $roles;
 
             // Resolve sections
-            $sectionIds = $this->resolveSections($row, $canonical, $messages);
+            $sectionIds = $this->resolveSections($row, $canonical, $messages, $status);
             $payload['section_ids'] = $sectionIds;
+
+            // Role-section conflict: some roles are only valid in specific sections
+            $this->checkRoleSectionConflicts($roles, $sectionIds, $messages, $status);
 
             // Homeroom class (from IsHomeroom+HomeroomClass or homeroom_class column)
             $isHomeroom = $this->parseBool(StaffHeaderMapper::value($row, $canonical, 'is_homeroom'), false);
@@ -282,13 +312,15 @@ class ValidateStaffImportJob implements ShouldQueue
 
     /**
      * Resolve sections column into section IDs.
+     * Split on commas, semicolons and pipes only — never on spaces, because section
+     * names can contain spaces (e.g. "Lower Secondary").
      *
      * @param  array<string,mixed>  $row
      * @param  array<string,string>  $canonical
-     * @param  array<int, array<string,string>>  $messages
+     * @param  array<int, array<string,string>>  $messages  (modified in place)
      * @return int[]
      */
-    private function resolveSections(array $row, array $canonical, array &$messages): array
+    private function resolveSections(array $row, array $canonical, array &$messages, string &$status): array
     {
         $sectionsRaw = StaffHeaderMapper::value($row, $canonical, 'sections');
         if (empty($sectionsRaw)) {
@@ -296,26 +328,60 @@ class ValidateStaffImportJob implements ShouldQueue
         }
 
         $ids = [];
-        $parts = preg_split('/[\s,;|]+/', trim($sectionsRaw)) ?: [];
+        $parts = preg_split('/[,;|]+/', trim($sectionsRaw)) ?: [];
         foreach ($parts as $part) {
             $part = trim($part);
             if (empty($part)) {
                 continue;
             }
 
+            // Match by code first, then case-insensitive name
             // shortcut: whereRaw used for LOWER(TRIM()) case-fold; value is a parameterized binding (not user-built SQL)
             $section = Section::where('code', $part)
                 ->orWhere(fn ($q) => $q->whereRaw('LOWER(TRIM(name)) = ?', [strtolower($part)]))
                 ->first();
 
             if ($section === null) {
-                $messages[] = ['level' => 'warning', 'text' => "Section '{$part}' not found; skipped."];
+                $messages[] = ['level' => 'error', 'text' => "Section '{$part}' not found."];
+                $status = 'error';
             } else {
                 $ids[] = $section->id;
             }
         }
 
         return $ids;
+    }
+
+    /**
+     * Check that section-scoped roles are only assigned to compatible sections.
+     *
+     * @param  string[]  $roles
+     * @param  int[]  $sectionIds
+     * @param  array<int, array<string,string>>  $messages  (modified in place)
+     */
+    private function checkRoleSectionConflicts(array $roles, array $sectionIds, array &$messages, string &$status): void
+    {
+        if (empty($sectionIds)) {
+            return; // no sections assigned; skip — handled elsewhere or intentional
+        }
+
+        // Load the section codes for the resolved IDs in one query
+        $assignedCodes = Section::whereIn('id', $sectionIds)->pluck('code')->all();
+
+        foreach ($roles as $role) {
+            if (! isset(self::ROLE_SECTION_MAP[$role])) {
+                continue; // role has no section restriction
+            }
+            $allowed = self::ROLE_SECTION_MAP[$role];
+            $conflict = array_diff($assignedCodes, $allowed);
+            if (! empty($conflict)) {
+                $messages[] = [
+                    'level' => 'error',
+                    'text' => "Role '{$role}' is not valid for section(s): ".implode(', ', $conflict).'. Allowed sections: '.implode(', ', $allowed).'.',
+                ];
+                $status = 'error';
+            }
+        }
     }
 
     private function parseBool(?string $value, bool $default): bool
