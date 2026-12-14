@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 class RequireTwoFactorForAdmins
 {
     /**
-     * Routes that admin/super_admin may access even without confirmed 2FA.
+     * Routes that admins and delegated access managers may reach without confirmed 2FA.
      * Prevents redirect loops and allows the user to set up and log out.
      */
     private const ALLOW_LIST = [
@@ -35,7 +35,8 @@ class RequireTwoFactorForAdmins
             return $next($request);
         }
 
-        if (! $user->hasAnyRole(['admin', 'super_admin'])) {
+        if (! $user->hasAnyRole(['admin', 'super_admin'])
+            && ! $user->permissions()->whereIn('name', config('permissions_catalog.two_factor_when_granted'))->exists()) {
             return $next($request);
         }
 

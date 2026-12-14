@@ -307,3 +307,33 @@ export interface Paginated<T> {
     prev_page_url: string | null;
     next_page_url: string | null;
 }
+
+export type PermissionSource = 'role_default' | 'extra_grant' | 'revoked' | 'none';
+
+/** module name => permission key => label */
+export type PermissionCatalog = Record<string, Record<string, string>>;
+
+export interface AccessHistoryEntry {
+    id: number;
+    actor: string;
+    action: string;
+    detail: string | null;
+    reason: string | null;
+    at: string | null;
+}
+
+/** What a section leader may see of a staff member. */
+export interface LimitedStaffMember {
+    id: number;
+    name: string;
+    roles: { name: string }[];
+    sections: { id: number; name: string }[];
+    staff_profile: { job_title: string | null };
+}
+
+export interface RoleColumn {
+    name: string;
+    permissions: string[];
+    version: string;
+    editable: boolean;
+}

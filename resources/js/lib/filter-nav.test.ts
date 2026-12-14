@@ -88,3 +88,15 @@ describe('filterNav', () => {
         expect(result[0].items[0].children![0].title).toBe('Staff');
     });
 });
+
+describe('filterNav with a list of permissions', () => {
+    const groups = [{ title: 'People', items: [{ title: 'Staff', routeName: 'staff.index', icon: null as never, permission: ['a', 'b'] }] }];
+
+    it('keeps the item when any one is held', () => {
+        expect(filterNav(groups, ['b'])).toHaveLength(1);
+    });
+
+    it('drops the item when none is held', () => {
+        expect(filterNav(groups, ['c'])).toHaveLength(0);
+    });
+});

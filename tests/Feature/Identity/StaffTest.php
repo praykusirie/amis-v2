@@ -347,8 +347,8 @@ class StaffTest extends TestCase
 
         // Another actor tries to deactivate the last active super_admin.
         $actor2 = User::factory()->withConfirmedTwoFactor()->create()->assignRole('super_admin');
-        // But now actor2 is active too! Make actor2 also inactive...
-        $actor2->forceFill(['is_active' => false])->save();
+        // Deactivated in the database after their account was loaded (another request got there first).
+        User::whereKey($actor2->id)->update(['is_active' => false]);
 
         $this->expectException(\InvalidArgumentException::class);
 

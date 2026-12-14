@@ -19,6 +19,9 @@ class AuditService
         ?array $before = null,
         ?array $after = null,
     ): void {
+        // Jobs and console commands have no matched route, so no client to record.
+        $request = request()->route() ? request() : null;
+
         AuditEvent::create([
             'actor_id' => $actor?->id,
             'actor_name' => $actor !== null ? $actor->name : 'system',
@@ -27,6 +30,8 @@ class AuditService
             'entity_id' => (string) $entityId,
             'before_json' => $before,
             'after_json' => $after,
+            'ip_address' => $request?->ip(),
+            'user_agent' => $request?->userAgent(),
             'created_at' => now(),
         ]);
     }

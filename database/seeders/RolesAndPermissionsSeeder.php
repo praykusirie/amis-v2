@@ -324,6 +324,16 @@ class RolesAndPermissionsSeeder extends Seeder
         'staff.view' => ['super_admin', 'admin'],
         'staff.manage' => ['super_admin', 'admin'],
 
+        // ── Access management (task 2.2) ──────────────────────────────────────
+        'roles.manage' => ['super_admin'],
+        'permissions.user.manage' => ['super_admin', 'admin'],
+        // Limited to three teaching roles within the holder's own sections.
+        'staff.roles.assign_limited' => [
+            'super_admin', 'admin',
+            'head_of_primary', 'head_of_secondary',
+            'deputy_lower_secondary', 'deputy_upper_secondary',
+        ],
+
         // ── Guardians ─────────────────────────────────────────────────────────
         // guardians.* is separate from the v1 parents.manage permission, which
         // was for the parent portal (parent_accounts). guardians.* covers the

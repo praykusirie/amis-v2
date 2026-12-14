@@ -138,7 +138,7 @@ class ClassStaffAssignmentTest extends TestCase
 
     public function test_assign_homeroom_refuses_second_homeroom_for_same_class(): void
     {
-        $actor = $this->userWith('homeroom.assign', 'homeroom.manage');
+        $actor = $this->userWith('homeroom.assign', 'homeroom.manage', 'staff.roles.assign_limited');
         $section = Section::factory()->create();
         $actor->sections()->attach($section->id);
 
@@ -147,6 +147,8 @@ class ClassStaffAssignmentTest extends TestCase
 
         $teacher1 = $this->staffUser();
         $teacher2 = $this->staffUser();
+        $teacher1->sections()->attach($section->id);
+        $teacher2->sections()->attach($section->id);
         $action = new AssignClassStaffAction;
 
         // Assign first homeroom.
@@ -161,7 +163,7 @@ class ClassStaffAssignmentTest extends TestCase
 
     public function test_assign_homeroom_refuses_teacher_who_is_already_homeroom_elsewhere(): void
     {
-        $actor = $this->userWith('homeroom.assign', 'homeroom.manage');
+        $actor = $this->userWith('homeroom.assign', 'homeroom.manage', 'staff.roles.assign_limited');
         $section = Section::factory()->create();
         $actor->sections()->attach($section->id);
 
@@ -170,6 +172,7 @@ class ClassStaffAssignmentTest extends TestCase
         $class2 = SchoolClass::factory()->create(['year_group_id' => $yg->id, 'stream' => 'B']);
 
         $teacher = $this->staffUser();
+        $teacher->sections()->attach($section->id);
         $action = new AssignClassStaffAction;
 
         // Teacher is homeroom in class1.

@@ -4,6 +4,7 @@ namespace App\Modules\Identity\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Core\Models\AuditEvent;
 use App\Modules\Core\Services\AuditService;
 use App\Modules\Identity\Actions\CreateStaffAction;
 use App\Modules\Identity\Actions\DeactivateUserAction;
@@ -13,6 +14,7 @@ use App\Modules\Identity\Http\Requests\StoreStaffRequest;
 use App\Modules\Identity\Http\Requests\UpdateStaffRequest;
 use App\Modules\Identity\Models\StaffProfile;
 use App\Modules\Identity\Notifications\StaffEmailChangedNotification;
+use App\Modules\Identity\Services\EffectivePermissionService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,18 +30,32 @@ class StaffController extends Controller
 
     public function index(Request $request): Response
     {
-        $this->authorize('viewAny', User::class);
+        // Section leaders without staff.view get the limited list: own sections only.
+        $limited = ! $request->user()->can('viewAny', User::class);
+
+        if ($limited) {
+            $this->authorize('viewLimitedAny', User::class);
+        }
 
         $query = User::with(['roles', 'staffProfile', 'sections']);
+
+        if ($limited) {
+            $sectionIds = $request->user()->sections()->pluck('sections.id');
+            $query->whereHas('sections', fn ($q) => $q->whereIn('sections.id', $sectionIds));
+        }
 
         if (! $request->user()->hasRole('super_admin')) {
             $query->withoutRole('super_admin');
         }
 
         if ($search = (string) $request->string('search')->trim()) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
+            $query->where(function ($q) use ($search, $limited) {
+                $q->where('name', 'like', "%{$search}%");
+
+                // Searching by email would let a limited viewer probe addresses they cannot see.
+                if (! $limited) {
+                    $q->orWhere('email', 'like', "%{$search}%");
+                }
             });
         }
 
@@ -47,7 +63,7 @@ class StaffController extends Controller
             $query->role($role);
         }
 
-        if ($request->has('active')) {
+        if (! $limited && $request->has('active')) {
             $query->where('is_active', (bool) $request->boolean('active'));
         }
 
@@ -57,7 +73,12 @@ class StaffController extends Controller
 
         $staff = $query->orderBy('name')->paginate(25)->withQueryString();
 
+        if ($limited) {
+            $staff->through(fn (User $member) => $this->limitedMember($member));
+        }
+
         return Inertia::render('staff/index', [
+            'limited' => $limited,
             'staff' => $staff,
             'roles' => Role::orderBy('name')->pluck('name'),
             'filters' => $request->only(['search', 'role', 'active', 'section_id']),
@@ -98,16 +119,78 @@ class StaffController extends Controller
         return redirect()->route('staff.show', $user)->with('status', 'Staff member created. A set-password email has been sent.');
     }
 
-    public function show(User $staff): Response
+    public function show(Request $request, User $staff, EffectivePermissionService $permissions): Response
     {
-        $this->authorize('view', $staff);
+        $actor = $request->user();
+        $limited = ! $actor->can('view', $staff);
+
+        if ($limited) {
+            $this->authorize('viewLimited', $staff);
+        }
 
         $staff->load(['roles', 'staffProfile', 'sections']);
 
-        return Inertia::render('staff/show', [
-            'staff' => $staff,
-            'canManage' => request()->user()->can('staff.manage'),
-        ]);
+        $props = [
+            'limited' => $limited,
+            'staff' => $limited ? $this->limitedMember($staff) : $staff,
+            'accessHistory' => $this->accessHistory($staff),
+            'assignableRoles' => Role::orderBy('id')->pluck('name')
+                ->filter(fn (string $role) => $actor->can('changeRole', [$staff, $role])
+                    && ($role !== 'super_admin' || $actor->hasRole('super_admin')))
+                ->values(),
+            'permissionVersion' => $permissions->userVersion($staff),
+            'canManage' => ! $limited && $actor->can('staff.manage'),
+            'canManageUserPermissions' => false,
+        ];
+
+        if (! $limited && ! $staff->hasRole('super_admin') && $actor->can('managePermissions', $staff)) {
+            $props['canManageUserPermissions'] = true;
+            $props['permissionCatalog'] = config('permissions_catalog.modules');
+            $props['userPermissionSources'] = $permissions->describeForUser($staff);
+            $props['sensitivePermissions'] = [...config('permissions_catalog.pinned'), ...config('permissions_catalog.sensitive')];
+        }
+
+        return Inertia::render('staff/show', $props);
+    }
+
+    /**
+     * Only what a section leader may see. Add fields here deliberately.
+     *
+     * @return array<string, mixed>
+     */
+    private function limitedMember(User $member): array
+    {
+        return [
+            'id' => $member->id,
+            'name' => $member->name,
+            'roles' => $member->getRoleNames()->map(fn (string $name) => ['name' => $name])->values(),
+            'sections' => $member->sections->map->only(['id', 'name'])->values(),
+            'staff_profile' => ['job_title' => $member->staffProfile?->job_title],
+        ];
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function accessHistory(User $staff): array
+    {
+        return AuditEvent::where('entity_type', User::class)
+            ->where('entity_id', (string) $staff->id)
+            ->whereIn('action', ['role.assigned', 'role.removed', 'permission.granted', 'permission.revoked', 'permission.reset_to_defaults'])
+            ->latest('id')
+            ->limit(50)
+            ->get()
+            ->map(fn (AuditEvent $event) => [
+                'id' => $event->id,
+                'actor' => $event->actor_name,
+                'action' => $event->action,
+                'detail' => $event->after_json['role_added']
+                    ?? $event->after_json['role_removed']
+                    ?? $event->after_json['permission']
+                    ?? null,
+                'reason' => $event->after_json['reason'] ?? null,
+                'at' => $event->created_at?->toISOString(),
+            ])
+            ->values()
+            ->all();
     }
 
     public function edit(User $staff): Response

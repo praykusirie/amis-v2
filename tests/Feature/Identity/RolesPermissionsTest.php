@@ -12,6 +12,7 @@ use App\Modules\Identity\Actions\RevokePermissionAction;
 use App\Modules\Identity\Models\UserPermissionRevoke;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\SectionSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Permission;
@@ -162,10 +163,12 @@ class RolesPermissionsTest extends TestCase
             'trash.purge', 'trash.restore', 'trash.view',
             'users.edit_others', 'users.manage',
             'year_groups.manage', 'year_groups.view',
+            // 3 new permissions added in task 2.2
+            'permissions.user.manage', 'roles.manage', 'staff.roles.assign_limited',
         ];
 
-        // admin = everything except trash.purge and sms.manage
-        $adminPermissions = array_values(array_diff($allPermissions, ['trash.purge', 'sms.manage']));
+        // admin = everything except trash.purge, sms.manage and roles.manage
+        $adminPermissions = array_values(array_diff($allPermissions, ['trash.purge', 'sms.manage', 'roles.manage']));
 
         $headsPermissions = [
             'academic_years.view',
@@ -187,6 +190,7 @@ class RolesPermissionsTest extends TestCase
             'trash.restore', 'trash.view',
             'users.manage',
             'year_groups.manage', 'year_groups.view',
+            'staff.roles.assign_limited',
         ];
 
         $deputiesPermissions = [
@@ -207,6 +211,7 @@ class RolesPermissionsTest extends TestCase
             'trash.restore', 'trash.view',
             'users.manage',
             'year_groups.manage', 'year_groups.view',
+            'staff.roles.assign_limited',
         ];
 
         return [
@@ -594,7 +599,7 @@ class RolesPermissionsTest extends TestCase
 
         $target = User::factory()->create();
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(AuthorizationException::class);
         (new AssignRoleAction)->execute($actor, $target, 'subject_teacher');
     }
 
@@ -847,6 +852,7 @@ class RolesPermissionsTest extends TestCase
 
         $admin = User::factory()->create();
         $admin->assignRole('admin');
+        $admin->givePermissionTo('roles.manage');
 
         Permission::create(['name' => 'custom.unreachable']);
 
@@ -1082,6 +1088,7 @@ class RolesPermissionsTest extends TestCase
 
         $admin = User::factory()->create();
         $admin->assignRole('admin');
+        $admin->givePermissionTo('roles.manage');
 
         // Revoke sections.manage from the admin actor.
         (new RevokePermissionAction)->execute($superAdmin, $admin, 'sections.manage');

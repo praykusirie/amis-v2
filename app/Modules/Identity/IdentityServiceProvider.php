@@ -12,6 +12,7 @@ use App\Modules\Identity\Policies\GuardianPolicy;
 use App\Modules\Identity\Policies\StaffProfilePolicy;
 use App\Modules\Identity\Policies\UserPermissionRevokePolicy;
 use App\Modules\Identity\Policies\UserPolicy;
+use App\Modules\Identity\Services\EffectivePermissionService;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -33,18 +34,19 @@ class IdentityServiceProvider extends ServiceProvider
                 $guard = array_shift($args);
             }
 
-            if (method_exists($user, 'hasRole') && $user->hasRole('super_admin')) {
-                return true;
-            }
+            if ($user instanceof User) {
+                // A deactivated account can do nothing, whatever its roles say.
+                if ($user->is_active === false) {
+                    return false;
+                }
 
-            if (
-                method_exists($user, 'permissionRevokes')
-                && $user->permissionRevokes()
-                    ->join('permissions', 'permissions.id', '=', 'user_permission_revokes.permission_id')
-                    ->where('permissions.name', $ability)
-                    ->exists()
-            ) {
-                return false;
+                if ($user->hasRole('super_admin')) {
+                    return true;
+                }
+
+                if (app(EffectivePermissionService::class)->isRevoked($user, $ability)) {
+                    return false;
+                }
             }
 
             if (method_exists($user, 'checkPermissionTo')) {

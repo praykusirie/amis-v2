@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Core\Models\ClassStaff;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Services\AuditService;
+use App\Modules\Identity\Actions\AssignRoleAction;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -49,20 +50,10 @@ class AssignClassStaffAction
                 'role' => $role,
             ]);
 
-            // Add the matching spatie role if the teacher does not already hold it.
-            // Called directly (not via AssignRoleAction) because heads are not admin-level
-            // but do hold homeroom.assign permission; the assignment itself is already authorized.
+            // Add the matching role if missing, under the same rules as assigning it directly.
             $spatiRole = self::SPATIE_ROLE_MAP[$role];
             if (! $teacher->hasRole($spatiRole)) {
-                $teacher->assignRole($spatiRole);
-                AuditService::log(
-                    $actor,
-                    'role.assigned',
-                    User::class,
-                    $teacher->id,
-                    ['roles' => $teacher->getRoleNames()->diff([$spatiRole])->values()->toArray()],
-                    ['roles' => $teacher->fresh()->getRoleNames()->toArray()],
-                );
+                (new AssignRoleAction)->execute($actor, $teacher, $spatiRole);
             }
 
             AuditService::log(
