@@ -11,6 +11,7 @@ use App\Modules\Imports\Models\ImportRow;
 use App\Modules\Imports\Support\ClassResolver;
 use App\Modules\Imports\Support\FileParser;
 use App\Modules\Imports\Support\StaffHeaderMapper;
+use App\Modules\Imports\Support\StaffRoleColumns;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -91,8 +92,8 @@ class ValidateStaffImportJob implements ShouldQueue
         $options = is_array($import->options) ? $import->options : [];
         $updateRoles = (bool) ($options['update_roles'] ?? false);
 
-        // Pre-load existing users by email
-        $existingEmails = User::pluck('id', 'email')->all();
+        // Pre-load existing users by email, lowercased like the file's
+        $existingEmails = array_change_key_case(User::pluck('id', 'email')->all());
 
         // Track emails seen in this file (lowercase) to detect intra-file duplicates
         /** @var array<string, int> $seenEmails email → first row_number */
@@ -234,6 +235,16 @@ class ValidateStaffImportJob implements ShouldQueue
                 }
             }
 
+            // Set $status itself: an update row that only carries an error message would still be committed.
+            if (isset($payload['existing_user_id'])) {
+                $target = User::findOrFail($payload['existing_user_id']);
+
+                if ($target->hasRole('super_admin') || Gate::forUser($actor)->denies('update', $target)) {
+                    $messages[] = ['level' => 'error', 'text' => 'You may not edit this account.'];
+                    $status = 'error';
+                }
+            }
+
             $this->saveRow($import, $rowNum, $payload, $status, $messages, null);
             $counts[$status]++;
         }
@@ -254,8 +265,7 @@ class ValidateStaffImportJob implements ShouldQueue
         $roles = [];
 
         // Primary flag: IsAdmin → admin
-        $isAdmin = $this->parseBool(StaffHeaderMapper::value($row, $canonical, 'is_admin'), false);
-        if ($isAdmin) {
+        if (StaffRoleColumns::isAdminFlag($row, $canonical)) {
             $roles[] = 'admin';
             $messages[] = ['level' => 'warning', 'text' => 'IsAdmin=TRUE: role set to admin. Review before committing.'];
         }
@@ -263,33 +273,24 @@ class ValidateStaffImportJob implements ShouldQueue
         // Primary flag: IsCPA → subject_teacher (only if no other role set via role column)
         $isCpa = $this->parseBool(StaffHeaderMapper::value($row, $canonical, 'is_cpa'), false);
 
-        $roleRaw = StaffHeaderMapper::value($row, $canonical, 'role');
-        if ($roleRaw) {
-            $rawList = preg_split('/[\s,;|]+/', trim($roleRaw)) ?: [];
-            foreach ($rawList as $r) {
-                $r = trim($r);
-                if (empty($r)) {
-                    continue;
-                }
+        foreach (StaffRoleColumns::tokens($row, $canonical) as $r) {
+            if ($r === 'super_admin') {
+                $messages[] = ['level' => 'error', 'text' => "Role 'super_admin' may not be imported."];
+                $status = 'error';
 
-                if ($r === 'super_admin') {
-                    $messages[] = ['level' => 'error', 'text' => "Role 'super_admin' may not be imported."];
-                    $status = 'error';
-
-                    continue;
-                }
-
-                if (! in_array($r, self::VALID_ROLES, true)) {
-                    $messages[] = ['level' => 'error', 'text' => "Unknown role '{$r}'."];
-                    $status = 'error';
-
-                    continue;
-                }
-
-                // exam_reviewer requires head or deputy — will be checked at commit time
-                // (we don't know the full final role set yet here if roles are being added)
-                $roles[] = $r;
+                continue;
             }
+
+            if (! in_array($r, self::VALID_ROLES, true)) {
+                $messages[] = ['level' => 'error', 'text' => "Unknown role '{$r}'."];
+                $status = 'error';
+
+                continue;
+            }
+
+            // exam_reviewer requires head or deputy — will be checked at commit time
+            // (we don't know the full final role set yet here if roles are being added)
+            $roles[] = $r;
         }
 
         // If IsCPA=TRUE and still no role, default to subject_teacher

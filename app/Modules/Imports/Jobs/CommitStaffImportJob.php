@@ -12,6 +12,8 @@ use App\Modules\Identity\Actions\AssignSectionAction;
 use App\Modules\Identity\Actions\CreateStaffAction;
 use App\Modules\Identity\Models\StaffProfile;
 use App\Modules\Imports\Models\Import;
+use App\Modules\Imports\Models\ImportRow;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -69,18 +71,17 @@ class CommitStaffImportJob implements ShouldQueue
                         $row->update(['status' => 'committed', 'result' => $result]);
                     }
                 });
+            } catch (AuthorizationException|\InvalidArgumentException $e) {
+                // A refusal: these messages are written for the person importing.
+                $this->markFailed($row, $e->getMessage());
+                $totals['failed']++;
             } catch (\Throwable $e) {
                 Log::error('Staff import commit failed', [
                     'import_id' => $this->importId,
                     'row_id' => $row->id,
                     'error' => $e->getMessage(),
                 ]);
-                $row->update([
-                    'status' => 'error',
-                    'messages' => array_merge(is_array($row->messages) ? $row->messages : [], [
-                        ['level' => 'error', 'text' => 'Commit failed, see the log'],
-                    ]),
-                ]);
+                $this->markFailed($row, 'Commit failed, see the log');
                 $totals['failed']++;
             }
         }
@@ -105,6 +106,16 @@ class CommitStaffImportJob implements ShouldQueue
             ['import_id' => $import->id],
             $import->totals ?? []
         ));
+    }
+
+    private function markFailed(ImportRow $row, string $reason): void
+    {
+        $row->update([
+            'status' => 'error',
+            'messages' => array_merge(is_array($row->messages) ? $row->messages : [], [
+                ['level' => 'error', 'text' => $reason],
+            ]),
+        ]);
     }
 
     /** @param  array<string, mixed>  $payload
@@ -186,7 +197,12 @@ class CommitStaffImportJob implements ShouldQueue
         // they are managed separately via the class-staff UI. When this becomes a requirement,
         // add a commitUpdateClassAssignments() step here.
         $userId = $payload['existing_user_id'];
-        $user = User::findOrFail($userId);
+        $user = User::lockForUpdate()->findOrFail($userId);
+
+        // Checked again here: roles can change after the preview. super_admin accounts are never imported over.
+        if ($user->hasRole('super_admin') || Gate::forUser($actor)->denies('update', $user)) {
+            throw new AuthorizationException('You may not edit this account.');
+        }
 
         // Update name if provided
         if (! empty($payload['full_name'])) {
@@ -220,6 +236,10 @@ class CommitStaffImportJob implements ShouldQueue
         if ($updateRoles && ! empty($newRoles)) {
             foreach ($newRoles as $role) {
                 if (! $user->hasRole($role)) {
+                    if (Gate::forUser($actor)->denies('changeRole', [$user, $role])) {
+                        throw new AuthorizationException("You may not give this account the role '{$role}'.");
+                    }
+
                     (new AssignRoleAction)->execute($actor, $user, $role);
                 }
             }

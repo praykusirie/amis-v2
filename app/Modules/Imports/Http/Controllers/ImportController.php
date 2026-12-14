@@ -5,6 +5,7 @@ namespace App\Modules\Imports\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Services\AuditService;
+use App\Modules\Identity\Http\Controllers\ConfirmsPassword;
 use App\Modules\Imports\Http\Requests\StoreImportRequest;
 use App\Modules\Imports\Http\Requests\StoreStaffImportRequest;
 use App\Modules\Imports\Http\Requests\StoreTeachingLoadImportRequest;
@@ -15,17 +16,20 @@ use App\Modules\Imports\Jobs\ValidateStaffImportJob;
 use App\Modules\Imports\Jobs\ValidateStudentImportJob;
 use App\Modules\Imports\Jobs\ValidateTeachingLoadImportJob;
 use App\Modules\Imports\Models\Import;
+use App\Modules\Imports\Support\StaffRoleColumns;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
 class ImportController extends Controller
 {
     use AuthorizesRequests;
+    use ConfirmsPassword;
 
     public function create(): InertiaResponse
     {
@@ -110,6 +114,14 @@ class ImportController extends Controller
     {
         $file = $request->file('file');
         $storedPath = $file->store('imports', 'private');
+
+        // Same rule as the access screen: handing out admin needs a recent password.
+        if (! $this->passwordRecentlyConfirmed($request)
+            && StaffRoleColumns::fileAsksForAdmin(Storage::disk('private')->path($storedPath))) {
+            Storage::disk('private')->delete($storedPath);
+
+            return redirect()->guest(route('password.confirm'));
+        }
 
         $import = Import::create([
             'type' => 'staff',
@@ -229,7 +241,7 @@ class ImportController extends Controller
     {
         $this->authorize('view', $import);
 
-        $rows = $import->rows()->whereNotIn('status', ['committed'])->get();
+        $rows = $import->rows()->whereNotIn('status', ['committed', 'updated'])->get();
 
         $output = fopen('php://temp', 'r+');
 
