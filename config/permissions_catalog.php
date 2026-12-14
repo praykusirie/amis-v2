@@ -3,6 +3,9 @@
 return [
     // Only super_admin may grant these (password + reason). trash.purge and sms.manage
     // are never granted to anyone but super_admin, whoever grants.
+    // A direct grant of any of these makes the holder set up 2FA, like an admin.
+    'two_factor_when_granted' => ['permissions.user.manage', 'roles.manage', 'staff.manage', 'staff.roles.assign_limited'],
+
     'pinned' => ['trash.purge', 'sms.manage', 'roles.manage', 'permissions.user.manage'],
 
     // admin may grant these, with password confirmation and a reason.

@@ -22,32 +22,24 @@ class ResetUserPermissionsAction
             $reason,
             $version,
             function (User $actor, User $target) {
-                $this->assertMayRestore($actor, $target);
+                $this->assertMayReset($actor, $target);
                 $target->permissionRevokes()->delete();
                 $target->syncPermissions([]);
             },
         );
     }
 
-    /** Lifting a revoke gives the permission back, so the grant rules apply. */
-    private function assertMayRestore(User $actor, User $target): void
+    /** Reset takes direct grants away and gives revoked permissions back: both sides are checked. */
+    private function assertMayReset(User $actor, User $target): void
     {
-        if ($actor->hasRole('super_admin')) {
-            return;
-        }
-
         $revoked = $target->permissionRevokes()
             ->join('permissions', 'permissions.id', '=', 'user_permission_revokes.permission_id')
             ->pluck('permissions.name');
 
-        $reserved = config('permissions_catalog.pinned');
-
-        if (! $actor->hasRole('admin')) {
-            $reserved = [...$reserved, ...config('permissions_catalog.sensitive')];
-        }
+        UserPermissionChange::assertNotReserved($actor, $revoked->concat($target->permissions()->pluck('name')));
 
         foreach ($revoked as $permission) {
-            if (in_array($permission, $reserved, true) || ! $actor->can($permission)) {
+            if (! $actor->hasRole('super_admin') && ! $actor->can($permission)) {
                 throw new \InvalidArgumentException("Only someone who may grant '{$permission}' can reset it.");
             }
         }

@@ -151,6 +151,11 @@ Enforcement deferred to task 1.6 when classes exist (open item in 03-plan.md).
 - Only `admin` or `super_admin` may change another account's email, and only they may edit an admin or leader account.
   Removing the `super_admin` role also drops direct grants of `trash.purge` and `sms.manage`.
 - Role and permission names must match the stored name exactly, including case.
+- Only `super_admin` may change their own roles. Assigning `admin` or `super_admin` on the access screen needs password confirmation.
+- Revoke and reset follow the grant rules: pinned by `super_admin` only, sensitive by `admin` or `super_admin` only.
+- Parent-only accounts are never given a permission.
+- A direct grant of `permissions.user.manage`, `roles.manage`, `staff.manage` or `staff.roles.assign_limited` requires 2FA.
+- A non-admin holding `permissions.user.manage` may not grant, revoke or reset for an admin, `super_admin`, head or deputy.
 - Sensitive keys, labels and the other lists live in `config/permissions_catalog.php`.
 - A reason (10+ characters) is required for every revoke, role toggle, reset, pinned or sensitive grant, and role change made
   on these screens. Staff creation and import record none.

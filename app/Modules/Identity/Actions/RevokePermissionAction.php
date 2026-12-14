@@ -29,6 +29,8 @@ class RevokePermissionAction
                     throw new \InvalidArgumentException('Permissions cannot be revoked from a super_admin.');
                 }
 
+                UserPermissionChange::assertNotReserved($actor, [$permissionName]);
+
                 UserPermissionRevoke::firstOrCreate(
                     ['user_id' => $target->id, 'permission_id' => Permission::findByName($permissionName)->id],
                     ['revoked_by' => $actor->id],

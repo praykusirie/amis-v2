@@ -52,6 +52,10 @@ class GrantPermissionAction
     {
         $isSuperAdmin = $actor->hasRole('super_admin');
 
+        if ($target->getRoleNames()->all() === ['parent']) {
+            throw new \InvalidArgumentException('Parent accounts cannot be given permissions.');
+        }
+
         // Never to a non-super_admin, whoever asks.
         if (in_array($permissionName, self::SUPER_ADMIN_ONLY, true) && ! $target->hasRole('super_admin')) {
             throw new \InvalidArgumentException("'{$permissionName}' may only be held by super_admin.");

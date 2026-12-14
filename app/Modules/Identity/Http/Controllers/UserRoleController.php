@@ -16,21 +16,22 @@ class UserRoleController extends Controller
 
     public function store(RoleAssignmentRequest $request, User $staff): RedirectResponse
     {
-        return $this->change($request, 'Role assigned.', fn () => (new AssignRoleAction)->execute(
+        return $this->change($request, ['admin', 'super_admin'], 'Role assigned.', fn () => (new AssignRoleAction)->execute(
             $request->user(), $staff, $request->roleName(), $request->validated('reason'), $request->validated('version'),
         ));
     }
 
     public function destroy(RoleAssignmentRequest $request, User $staff, string $role): RedirectResponse
     {
-        return $this->change($request, 'Role removed.', fn () => (new RemoveRoleAction)->execute(
+        return $this->change($request, ['super_admin'], 'Role removed.', fn () => (new RemoveRoleAction)->execute(
             $request->user(), $staff, $role, $request->validated('reason'), $request->validated('version'),
         ));
     }
 
-    private function change(RoleAssignmentRequest $request, string $message, Closure $action): RedirectResponse
+    /** @param  string[]  $confirmFor  roles that need a recent password confirmation */
+    private function change(RoleAssignmentRequest $request, array $confirmFor, string $message, Closure $action): RedirectResponse
     {
-        if ($request->roleName() === 'super_admin' && ! $this->passwordRecentlyConfirmed($request)) {
+        if (in_array($request->roleName(), $confirmFor, true) && ! $this->passwordRecentlyConfirmed($request)) {
             return redirect()->guest(route('password.confirm'));
         }
 

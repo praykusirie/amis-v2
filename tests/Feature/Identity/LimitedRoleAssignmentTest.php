@@ -35,9 +35,9 @@ class LimitedRoleAssignmentTest extends TestCase
     }
 
     /** @param  string[]  $sections */
-    private function staff(string $role, array $sections = ['primary']): User
+    private function staff(string $role, array $sections = ['primary'], bool $twoFactor = false): User
     {
-        $factory = in_array($role, ['super_admin', 'admin'], true)
+        $factory = $twoFactor || in_array($role, ['super_admin', 'admin'], true)
             ? User::factory()->withConfirmedTwoFactor()
             : User::factory();
         $user = $factory->create();
@@ -169,7 +169,7 @@ class LimitedRoleAssignmentTest extends TestCase
     public function test_adversarial_non_leader_holder_cannot_change_own_roles(): void
     {
         // Only the self-change check stops this one: the actor is not a leader.
-        $holder = $this->staff('subject_teacher');
+        $holder = $this->staff('subject_teacher', twoFactor: true);
         $holder->givePermissionTo('staff.roles.assign_limited');
 
         $this->assignRole($holder, $holder, 'homeroom_teacher')->assertForbidden();
@@ -265,7 +265,7 @@ class LimitedRoleAssignmentTest extends TestCase
 
     public function test_a_granted_assign_limited_permission_does_not_widen_the_limited_rules(): void
     {
-        $holder = $this->staff('subject_teacher');
+        $holder = $this->staff('subject_teacher', twoFactor: true);
         $holder->givePermissionTo('staff.roles.assign_limited');
         $outside = $this->staff('subject_teacher', ['igcse']);
         $leader = $this->staff('head_of_primary');
@@ -279,7 +279,7 @@ class LimitedRoleAssignmentTest extends TestCase
 
     public function test_a_granted_staff_manage_permission_does_not_give_full_role_assignment(): void
     {
-        $holder = $this->staff('subject_teacher');
+        $holder = $this->staff('subject_teacher', twoFactor: true);
         $holder->givePermissionTo('staff.manage');
         $target = $this->staff('subject_teacher');
 

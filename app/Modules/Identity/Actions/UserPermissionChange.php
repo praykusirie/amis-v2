@@ -44,6 +44,32 @@ class UserPermissionChange
         $target->unsetRelation('permissions');
     }
 
+    /**
+     * Pinned permissions are super_admin's to give or take, sensitive ones admin's and super_admin's.
+     *
+     * @param  iterable<string>  $permissions
+     *
+     * @throws \InvalidArgumentException
+     */
+    public static function assertNotReserved(User $actor, iterable $permissions): void
+    {
+        if ($actor->hasRole('super_admin')) {
+            return;
+        }
+
+        $reserved = config('permissions_catalog.pinned');
+
+        if (! $actor->hasRole('admin')) {
+            $reserved = [...$reserved, ...config('permissions_catalog.sensitive')];
+        }
+
+        foreach ($permissions as $permission) {
+            if (in_array($permission, $reserved, true)) {
+                throw new \InvalidArgumentException("You may not change '{$permission}' for another account.");
+            }
+        }
+    }
+
     /** @return array{grants: string[], revokes: string[]} */
     private function snapshot(User $user): array
     {

@@ -16,13 +16,17 @@ class UserPolicy
     /** Assign or remove $role on $target. super_admin is bypassed by Gate::before. */
     public function changeRole(User $user, User $target, string $role): bool
     {
+        // Nobody changes their own roles. super_admin never reaches this method (Gate::before).
+        if ($user->id === $target->id) {
+            return false;
+        }
+
         if ($user->hasRole('admin') && $user->can('staff.manage')) {
             return true;
         }
 
         return $user->can('staff.roles.assign_limited')
             && in_array($role, config('permissions_catalog.limited_assignable_roles'), true)
-            && $user->id !== $target->id
             && ! $target->hasAnyRole(self::PROTECTED_FROM_LEADERS)
             && $this->sectionsWithin($target, $user);
     }
@@ -30,6 +34,10 @@ class UserPolicy
     /** Grant, revoke or reset the per-person permissions of $target. */
     public function managePermissions(User $user, User $target): bool
     {
+        if ($target->hasAnyRole(self::PROTECTED_FROM_LEADERS) && ! $user->hasAnyRole(['super_admin', 'admin'])) {
+            return false;
+        }
+
         if ($target->hasRole('super_admin') && ! $user->hasRole('super_admin')) {
             return false;
         }

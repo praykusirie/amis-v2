@@ -34,9 +34,9 @@ class AccessEscalationTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
     }
 
-    private function staff(string $role): User
+    private function staff(string $role, bool $twoFactor = false): User
     {
-        $factory = in_array($role, ['super_admin', 'admin'], true)
+        $factory = $twoFactor || in_array($role, ['super_admin', 'admin'], true)
             ? User::factory()->withConfirmedTwoFactor()
             : User::factory();
         $user = $factory->create();
@@ -102,7 +102,7 @@ class AccessEscalationTest extends TestCase
 
     public function test_a_granted_staff_manage_cannot_edit_admins_or_leaders(): void
     {
-        $holder = $this->staff('subject_teacher');
+        $holder = $this->staff('subject_teacher', twoFactor: true);
         $holder->givePermissionTo('staff.manage', 'staff.view');
 
         foreach (['admin', 'head_of_primary', 'deputy_lower_secondary'] as $role) {
@@ -170,13 +170,13 @@ class AccessEscalationTest extends TestCase
 
     public function test_admin_cannot_assign_super_admin_by_changing_the_case(): void
     {
-        $admin = $this->staff('admin');
+        $target = $this->staff('subject_teacher');
 
-        $this->actingAs($admin)
-            ->post(route('identity.user-roles.assign', $admin), [...$this->body($admin), 'role' => 'Super_Admin'])
+        $this->actingAs($this->staff('admin'))
+            ->post(route('identity.user-roles.assign', $target), [...$this->body($target), 'role' => 'Super_Admin'])
             ->assertSessionHasErrors('role');
 
-        $this->assertFalse($admin->fresh()->hasRole('super_admin'));
+        $this->assertFalse($target->fresh()->hasRole('super_admin'));
     }
 
     public function test_admin_cannot_create_a_super_admin_by_changing_the_case(): void
@@ -229,7 +229,7 @@ class AccessEscalationTest extends TestCase
 
     public function test_a_granted_staff_manage_cannot_change_anothers_email(): void
     {
-        $holder = $this->staff('subject_teacher');
+        $holder = $this->staff('subject_teacher', twoFactor: true);
         $holder->givePermissionTo('staff.manage', 'staff.view');
         $target = $this->staff('accountant');
 
@@ -247,7 +247,7 @@ class AccessEscalationTest extends TestCase
     public function test_a_delegated_non_admin_cannot_grant_or_restore_sensitive_permissions(): void
     {
         $superAdmin = $this->staff('super_admin');
-        $delegate = $this->staff('subject_teacher');
+        $delegate = $this->staff('subject_teacher', twoFactor: true);
         $delegate->givePermissionTo('permissions.user.manage', 'sms.send');
         $target = $this->staff('accountant');
         $this->confirmed($delegate);
@@ -294,5 +294,112 @@ class AccessEscalationTest extends TestCase
 
         $this->assertFalse($target->fresh()->can('trash.purge'));
         $this->assertSame(['trash.purge'], AuditEvent::where('action', 'role.removed')->sole()->after_json['grants_removed']);
+    }
+
+    public function test_a_delegated_non_admin_cannot_touch_the_permissions_of_admins_or_leaders(): void
+    {
+        $delegate = $this->staff('subject_teacher', twoFactor: true);
+        $delegate->givePermissionTo('permissions.user.manage', 'students.view');
+        $this->confirmed($delegate);
+
+        foreach (['admin', 'head_of_primary', 'head_of_secondary', 'deputy_lower_secondary', 'deputy_upper_secondary'] as $role) {
+            $target = $this->staff($role);
+
+            $this->post(route('identity.user-permissions.grant', $target), [...$this->body($target), 'permission' => 'students.view'])
+                ->assertForbidden();
+            $this->post(route('identity.user-permissions.revoke', $target), [...$this->body($target), 'permission' => 'students.view'])
+                ->assertForbidden();
+            $this->post(route('identity.user-permissions.reset', $target), $this->body($target))->assertForbidden();
+        }
+
+        $this->assertTrue($delegate->can('managePermissions', $this->staff('accountant')));
+        $this->assertTrue($this->staff('admin')->can('managePermissions', $this->staff('head_of_primary')));
+    }
+
+    public function test_an_admin_cannot_change_their_own_roles(): void
+    {
+        $admin = $this->staff('admin');
+        $this->confirmed($admin);
+
+        $this->post(route('identity.user-roles.assign', $admin), [...$this->body($admin), 'role' => 'subject_teacher'])
+            ->assertForbidden();
+        $this->delete(route('identity.user-roles.remove', [$admin, 'admin']), $this->body($admin))->assertForbidden();
+
+        $this->assertSame(['admin'], $admin->fresh()->getRoleNames()->all());
+    }
+
+    public function test_assigning_the_admin_role_requires_password_confirmation(): void
+    {
+        $target = $this->staff('subject_teacher');
+        $body = [...$this->body($target), 'role' => 'admin'];
+        $this->actingAs($this->staff('admin'));
+
+        $this->post(route('identity.user-roles.assign', $target), $body)->assertRedirect(route('password.confirm'));
+        $this->assertFalse($target->fresh()->hasRole('admin'));
+
+        $this->withSession(['auth.password_confirmed_at' => time()])
+            ->post(route('identity.user-roles.assign', $target), $body)
+            ->assertSessionHasNoErrors();
+        $this->assertTrue($target->fresh()->hasRole('admin'));
+    }
+
+    public function test_revoke_follows_the_same_reserved_rules_as_grant(): void
+    {
+        $superAdmin = $this->staff('super_admin');
+        $delegate = $this->staff('subject_teacher');
+        $delegate->givePermissionTo('permissions.user.manage');
+        $accountant = $this->staff('accountant');
+        $otherAdmin = $this->staff('admin');
+
+        foreach ([[$delegate, $accountant, 'accounts.manage'], [$this->staff('admin'), $otherAdmin, 'permissions.user.manage']] as [$actor, $target, $permission]) {
+            try {
+                (new RevokePermissionAction)->execute($actor, $target, $permission, 'Reason long enough to pass');
+                $this->fail("{$permission} was revoked without the right to grant it.");
+            } catch (\InvalidArgumentException) {
+                $this->assertTrue($target->fresh()->can($permission));
+            }
+        }
+
+        (new RevokePermissionAction)->execute($superAdmin, $otherAdmin, 'permissions.user.manage', 'Reason long enough to pass');
+        $this->assertFalse($otherAdmin->fresh()->can('permissions.user.manage'));
+    }
+
+    public function test_admin_cannot_reset_away_a_pinned_grant(): void
+    {
+        $target = $this->staff('subject_teacher');
+        (new GrantPermissionAction)->execute($this->staff('super_admin'), $target, 'roles.manage', 'Reason long enough to pass');
+
+        $this->confirmed($this->staff('admin'))
+            ->post(route('identity.user-permissions.reset', $target), $this->body($target))
+            ->assertSessionHasErrors('permission');
+
+        $this->assertTrue($target->fresh()->can('roles.manage'));
+    }
+
+    public function test_nothing_can_be_granted_to_a_parent_only_account(): void
+    {
+        $parent = $this->staff('parent');
+
+        foreach ([$this->staff('admin'), $this->staff('super_admin')] as $actor) {
+            try {
+                (new GrantPermissionAction)->execute($actor, $parent, 'students.view');
+                $this->fail('A parent account was given a permission.');
+            } catch (\InvalidArgumentException) {
+                $this->assertFalse($parent->fresh()->can('students.view'));
+            }
+        }
+    }
+
+    public function test_a_granted_access_management_permission_requires_two_factor(): void
+    {
+        foreach (['permissions.user.manage', 'roles.manage', 'staff.manage', 'staff.roles.assign_limited'] as $permission) {
+            $holder = $this->staff('subject_teacher');
+            $holder->givePermissionTo($permission);
+
+            $this->actingAs($holder)->get(route('dashboard'))->assertRedirect(route('two-factor.index'));
+        }
+
+        $this->actingAs($this->staff('subject_teacher'))->get(route('dashboard'))->assertOk();
+        $this->actingAs($this->staff('head_of_primary'))->get(route('dashboard'))->assertOk();
     }
 }
