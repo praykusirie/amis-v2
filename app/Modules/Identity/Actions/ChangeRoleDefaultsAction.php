@@ -84,6 +84,10 @@ class ChangeRoleDefaultsAction
             throw new \InvalidArgumentException('Pinned permissions cannot be changed on a role: '.implode(', ', $pinned).'.');
         }
 
+        if (! $actor->hasAnyRole(['super_admin', 'admin']) && array_intersect($changed, config('permissions_catalog.sensitive')) !== []) {
+            throw new \InvalidArgumentException('Only an admin may change sensitive permissions on a role.');
+        }
+
         if ($roleName !== 'admin' && array_intersect($added, config('permissions_catalog.admin_floor')) !== []) {
             throw new \InvalidArgumentException('These permissions cannot be a default below admin.');
         }

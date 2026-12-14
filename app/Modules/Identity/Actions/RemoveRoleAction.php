@@ -38,6 +38,15 @@ class RemoveRoleAction
 
             $before = $locked->getRoleNames()->all();
             $locked->removeRole($roleName);
+
+            // These two exist only for super_admin, so a direct grant must not outlive the role.
+            $dropped = $roleName === 'super_admin'
+                ? $locked->permissions()->whereIn('name', ['trash.purge', 'sms.manage'])->pluck('name')->all()
+                : [];
+
+            if ($dropped !== []) {
+                $locked->revokePermissionTo($dropped);
+            }
             app(PermissionRegistrar::class)->forgetCachedPermissions();
 
             AuditService::log(
@@ -49,6 +58,7 @@ class RemoveRoleAction
                 [
                     'roles' => $locked->roles()->pluck('name')->all(),
                     'role_removed' => $roleName,
+                    ...($dropped !== [] ? ['grants_removed' => $dropped] : []),
                     'target_name' => $locked->name,
                     'actor_roles' => $actor->getRoleNames()->all(),
                     'reason' => $reason,

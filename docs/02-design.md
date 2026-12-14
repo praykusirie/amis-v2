@@ -147,6 +147,10 @@ Enforcement deferred to task 1.6 when classes exist (open item in 03-plan.md).
   Holders may also open a read-only staff view (name, job title, roles, sections, access history) for staff sharing a section.
 - Pinned (`trash.purge`, `sms.manage`, `roles.manage`, `permissions.user.manage`): never added to or removed from a role in the UI;
   only `super_admin` may grant them per person (`trash.purge` and `sms.manage` never to a non-`super_admin`).
+- Only `admin` or `super_admin` may grant, restore by reset, or toggle on a role a sensitive permission.
+- Only `admin` or `super_admin` may change another account's email, and only they may edit an admin or leader account.
+  Removing the `super_admin` role also drops direct grants of `trash.purge` and `sms.manage`.
+- Role and permission names must match the stored name exactly, including case.
 - Sensitive keys, labels and the other lists live in `config/permissions_catalog.php`.
 - A reason (10+ characters) is required for every revoke, role toggle, reset, pinned or sensitive grant, and role change made
   on these screens. Staff creation and import record none.

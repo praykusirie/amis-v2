@@ -8,7 +8,9 @@ use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\YearGroup;
 use App\Modules\Identity\Actions\AssignRoleAction;
+use App\Modules\Identity\Actions\ChangeRoleDefaultsAction;
 use App\Modules\Identity\Actions\GrantPermissionAction;
+use App\Modules\Identity\Actions\RemoveRoleAction;
 use App\Modules\Identity\Actions\ResetUserPermissionsAction;
 use App\Modules\Identity\Actions\RevokePermissionAction;
 use App\Modules\Identity\Services\EffectivePermissionService;
@@ -258,5 +260,39 @@ class AccessEscalationTest extends TestCase
             ->assertSessionHasErrors('permission');
 
         $this->assertFalse($target->fresh()->can('sms.send'));
+    }
+
+    public function test_a_delegated_non_admin_cannot_toggle_sensitive_permissions_on_a_role(): void
+    {
+        $delegate = $this->staff('head_of_primary');
+        $delegate->givePermissionTo('roles.manage');
+        $admin = Role::findByName('admin')->permissions->pluck('name')->all();
+
+        foreach ([
+            ['subject_teacher', [...Role::findByName('subject_teacher')->permissions->pluck('name')->all(), 'staff.roles.assign_limited']],
+            ['admin', array_values(array_diff($admin, ['staff.manage']))],
+        ] as [$role, $permissions]) {
+            try {
+                (new ChangeRoleDefaultsAction)->execute($delegate, $role, $permissions, 'Reason long enough to pass');
+                $this->fail("A delegated non-admin changed a sensitive permission on {$role}.");
+            } catch (\InvalidArgumentException) {
+                app(PermissionRegistrar::class)->forgetCachedPermissions();
+            }
+        }
+
+        $this->assertFalse(Role::findByName('subject_teacher')->hasPermissionTo('staff.roles.assign_limited'));
+        $this->assertTrue(Role::findByName('admin')->hasPermissionTo('staff.manage'));
+    }
+
+    public function test_removing_super_admin_also_drops_super_admin_only_grants(): void
+    {
+        $superAdmin = $this->staff('super_admin');
+        $target = $this->staff('super_admin');
+        (new GrantPermissionAction)->execute($superAdmin, $target, 'trash.purge', 'Reason long enough to pass');
+
+        (new RemoveRoleAction)->execute($superAdmin, $target, 'super_admin', 'Reason long enough to pass');
+
+        $this->assertFalse($target->fresh()->can('trash.purge'));
+        $this->assertSame(['trash.purge'], AuditEvent::where('action', 'role.removed')->sole()->after_json['grants_removed']);
     }
 }
