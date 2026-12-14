@@ -31,11 +31,11 @@ class DobParserTest extends TestCase
         DobParser::parse('12/16/2017');
     }
 
-    public function test_rejects_iso_format(): void
+    public function test_accepts_iso_format(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $result = DobParser::parse('2017-12-16');
 
-        DobParser::parse('2017-12-16');
+        $this->assertSame('2017-12-16', $result->format('Y-m-d'));
     }
 
     public function test_rejects_empty_string(): void

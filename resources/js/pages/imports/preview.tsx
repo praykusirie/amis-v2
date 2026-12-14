@@ -18,6 +18,7 @@ interface ImportRow {
 
 interface ImportData {
     id: number;
+    type: string;
     status: string;
     totals: Record<string, number> | null;
     original_filename: string;
@@ -39,6 +40,79 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 const TERMINAL = ['ready', 'failed', 'cancelled', 'completed'];
+
+function str(v: unknown): string {
+    return typeof v === 'string' ? v : '';
+}
+
+function StudentCols({ row }: { row: ImportRow }) {
+    return (
+        <>
+            <TableCell>{str(row.payload?.admission_number) || '—'}</TableCell>
+            <TableCell>{[str(row.payload?.first_name), str(row.payload?.last_name)].filter(Boolean).join(' ') || '—'}</TableCell>
+        </>
+    );
+}
+
+function StaffCols({ row }: { row: ImportRow }) {
+    const roles = Array.isArray(row.payload?.roles) ? (row.payload.roles as string[]).join(', ') : '—';
+    return (
+        <>
+            <TableCell>{str(row.payload?.email) || '—'}</TableCell>
+            <TableCell>{str(row.payload?.full_name) || '—'}</TableCell>
+            <TableCell>{roles}</TableCell>
+        </>
+    );
+}
+
+function TeachingLoadCols({ row }: { row: ImportRow }) {
+    return (
+        <>
+            <TableCell>{str(row.payload?.teacher_name) || '—'}</TableCell>
+            <TableCell>{str(row.payload?.subject_name) || '—'}</TableCell>
+            <TableCell>{str(row.payload?.class_name) || '—'}</TableCell>
+        </>
+    );
+}
+
+function ColumnHeaders({ type }: { type: string }) {
+    if (type === 'staff') {
+        return (
+            <>
+                <TableHead>Email</TableHead>
+                <TableHead>Name</TableHead>
+                <TableHead>Role(s)</TableHead>
+            </>
+        );
+    }
+    if (type === 'teaching_load') {
+        return (
+            <>
+                <TableHead>Teacher</TableHead>
+                <TableHead>Subject</TableHead>
+                <TableHead>Class</TableHead>
+            </>
+        );
+    }
+    return (
+        <>
+            <TableHead>Admission #</TableHead>
+            <TableHead>Name</TableHead>
+        </>
+    );
+}
+
+function RowCols({ type, row }: { type: string; row: ImportRow }) {
+    if (type === 'staff') return <StaffCols row={row} />;
+    if (type === 'teaching_load') return <TeachingLoadCols row={row} />;
+    return <StudentCols row={row} />;
+}
+
+function commitLabel(type: string): string {
+    if (type === 'staff') return 'Create / update staff';
+    if (type === 'teaching_load') return 'Create assignments';
+    return 'Create students';
+}
 
 export default function ImportPreview({ import: imp, rows: initialRows }: Props) {
     const [importStatus, setImportStatus] = useState(imp.status);
@@ -83,7 +157,7 @@ export default function ImportPreview({ import: imp, rows: initialRows }: Props)
                 : initialRows.filter((r) => r.status === 'duplicate');
 
     function handleCommit() {
-        if (!confirm('Commit these rows? This will create students and guardians.')) return;
+        if (!confirm(`${commitLabel(imp.type)}? This cannot be undone.`)) return;
         setCommitting(true);
         router.post(route('imports.commit', imp.id));
     }
@@ -152,8 +226,7 @@ export default function ImportPreview({ import: imp, rows: initialRows }: Props)
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Row</TableHead>
-                                    <TableHead>Admission #</TableHead>
-                                    <TableHead>Name</TableHead>
+                                    <ColumnHeaders type={imp.type} />
                                     <TableHead>Status</TableHead>
                                     <TableHead>Messages</TableHead>
                                 </TableRow>
@@ -162,10 +235,7 @@ export default function ImportPreview({ import: imp, rows: initialRows }: Props)
                                 {filtered.map((row) => (
                                     <TableRow key={row.id}>
                                         <TableCell className="font-mono">{row.row_number}</TableCell>
-                                        <TableCell>{(row.payload?.admission_number as string) ?? '—'}</TableCell>
-                                        <TableCell>
-                                            {[row.payload?.first_name as string, row.payload?.last_name as string].filter(Boolean).join(' ') || '—'}
-                                        </TableCell>
+                                        <RowCols type={imp.type} row={row} />
                                         <TableCell>
                                             <Badge className={STATUS_COLORS[row.status] ?? ''}>{row.status}</Badge>
                                         </TableCell>

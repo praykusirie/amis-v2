@@ -81,7 +81,14 @@ class FileParser
         foreach ($reader->getSheetIterator() as $sheet) {
             foreach ($sheet->getRowIterator() as $row) {
                 $cells = array_map(
-                    fn ($cell) => (string) $cell->getValue(),
+                    function ($cell) {
+                        $v = $cell->getValue();
+                        if ($v instanceof \DateTimeInterface) {
+                            return $v->format('Y-m-d');
+                        }
+
+                        return (string) $v;
+                    },
                     $row->getCells()
                 );
 

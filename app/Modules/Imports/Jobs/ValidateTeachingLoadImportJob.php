@@ -89,7 +89,7 @@ class ValidateTeachingLoadImportJob implements ShouldQueue
         $aliases = config('teaching_load_aliases', []);
 
         $counts = ['new' => 0, 'duplicate' => 0, 'skipped' => 0, 'error' => 0];
-        $rowNum = 0;
+        $rowNum = 1;
 
         if ($detected['layout'] === TeachingLoadHeaderMapper::LAYOUT_PRIMARY) {
             $this->validatePrimaryRows($import, $rawRows, $detected['canonical'], $actor, $resolver, $year, $aliases, $counts, $rowNum);
@@ -173,13 +173,16 @@ class ValidateTeachingLoadImportJob implements ShouldQueue
                 }
             }
 
+            // Always store display fields so the preview page can render them
+            $payload['teacher_name'] = $teacher !== null ? $teacher->name : ($teacherEmail ?? '');
+            $payload['subject_name'] = $subject !== null ? $subject->name : ($subjectName ?? '');
+            $payload['class_name'] = $class !== null ? $class->display_name : ($className ?? '');
+
             if ($teacher && $class && $subject) {
-                $payload = [
-                    'teacher_id' => $teacher->id,
-                    'class_id' => $class->id,
-                    'subject_id' => $subject->id,
-                    'academic_year_id' => $year->id,
-                ];
+                $payload['teacher_id'] = $teacher->id;
+                $payload['class_id'] = $class->id;
+                $payload['subject_id'] = $subject->id;
+                $payload['academic_year_id'] = $year->id;
 
                 // Check duplicate — teacher_assignments uses user_id, not teacher_id
                 if (TeacherAssignment::where([
@@ -309,13 +312,16 @@ class ValidateTeachingLoadImportJob implements ShouldQueue
                         }
                     }
 
+                    // Always store display fields so the preview page can render them
+                    $payload['teacher_name'] = $currentTeacher !== null ? $currentTeacher->name : ($currentTeacherName ?? '');
+                    $payload['subject_name'] = $subject !== null ? $subject->name : $parsed['subject'];
+                    $payload['class_name'] = $class->display_name;
+
                     if ($currentTeacher && $subject) {
-                        $payload = [
-                            'teacher_id' => $currentTeacher->id,
-                            'class_id' => $class->id,
-                            'subject_id' => $subject->id,
-                            'academic_year_id' => $year->id,
-                        ];
+                        $payload['teacher_id'] = $currentTeacher->id;
+                        $payload['class_id'] = $class->id;
+                        $payload['subject_id'] = $subject->id;
+                        $payload['academic_year_id'] = $year->id;
 
                         // Check duplicate — teacher_assignments uses user_id, not teacher_id
                         if (TeacherAssignment::where([

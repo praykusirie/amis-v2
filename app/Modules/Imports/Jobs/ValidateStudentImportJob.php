@@ -187,6 +187,19 @@ class ValidateStudentImportJob implements ShouldQueue
                 $messages[] = ['level' => 'warning', 'text' => "Name split from \"$fullName\": first=\"$firstName\" last=\"$lastName\". Please review."];
             }
 
+            if (empty($firstName)) {
+                $messages[] = ['level' => 'error', 'text' => 'First name is required.'];
+                if ($status !== 'duplicate') {
+                    $status = 'error';
+                }
+            }
+            if (empty($lastName)) {
+                $messages[] = ['level' => 'error', 'text' => 'Last name is required.'];
+                if ($status !== 'duplicate') {
+                    $status = 'error';
+                }
+            }
+
             $payload['first_name'] = $firstName ?? '';
             $payload['last_name'] = $lastName ?? '';
             $payload['nationality'] = HeaderMapper::value($row, $canonical, 'nationality');

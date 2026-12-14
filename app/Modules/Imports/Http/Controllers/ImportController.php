@@ -77,6 +77,7 @@ class ImportController extends Controller
         return Inertia::render('imports/preview', [
             'import' => [
                 'id' => $import->id,
+                'type' => $import->type,
                 'status' => $import->status,
                 'totals' => $import->totals,
                 'original_filename' => $import->original_filename,

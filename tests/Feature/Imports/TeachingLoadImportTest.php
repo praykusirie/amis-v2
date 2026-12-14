@@ -470,3 +470,104 @@ test('real_disk_teaching_load_upload_stores_file_and_creates_import', function (
         @rmdir($tmpRoot);
     }
 });
+
+// ── New: row numbering, teacher-not-found full stop, payload fields ───────────
+
+test('primary_layout_row_numbers_start_at_1', function () {
+    $actor = tlAdminUser();
+    $scene = makePrimaryScene();
+
+    $csv = "TeacherEmail,SubjectName,ClassName\n";
+    $csv .= "{$scene['teacher']->email},Mathematics,Year 3 A\n";
+    $csv .= "{$scene['teacher']->email},Mathematics,Year 3 A\n"; // duplicate for second row
+
+    $import = Import::factory()->create([
+        'type' => 'teaching_load',
+        'user_id' => $actor->id,
+        'stored_path' => 'imports/load.csv',
+        'options' => [],
+    ]);
+    Storage::disk('private')->put('imports/load.csv', $csv);
+
+    (new ValidateTeachingLoadImportJob($import->id, $actor->id))->handle();
+
+    $rows = $import->rows()->orderBy('row_number')->get();
+    expect($rows->first()->row_number)->toBe(1);
+    expect($rows->last()->row_number)->toBeGreaterThan(0);
+});
+
+test('primary_layout_teacher_not_found_message_ends_with_full_stop', function () {
+    $actor = tlAdminUser();
+    $scene = makePrimaryScene();
+
+    $csv = "TeacherEmail,SubjectName,ClassName\n";
+    $csv .= "nobody@school.test,Mathematics,Year 3 A\n";
+
+    $import = Import::factory()->create([
+        'type' => 'teaching_load',
+        'user_id' => $actor->id,
+        'stored_path' => 'imports/load.csv',
+        'options' => [],
+    ]);
+    Storage::disk('private')->put('imports/load.csv', $csv);
+
+    (new ValidateTeachingLoadImportJob($import->id, $actor->id))->handle();
+
+    $row = $import->rows()->first();
+    expect($row->status)->toBe('error');
+    $texts = collect($row->messages)->pluck('text');
+    $notFoundMsg = $texts->first(fn ($t) => str_contains($t, 'not found') || str_contains($t, 'No teacher found'));
+    expect($notFoundMsg)->not->toBeNull()
+        ->and(str_ends_with($notFoundMsg, '.'))->toBeTrue();
+});
+
+test('v1_layout_teacher_not_found_message_ends_with_full_stop', function () {
+    $actor = tlAdminUser();
+    $scene = makePrimaryScene(); // creates Year 3 A, so class lookup succeeds
+
+    // v1 layout: serial, teacher name, subject/class cell
+    // "Mathematics 3A" parses as subject=Mathematics year=3 stream=A
+    // Teacher name does not exist in DB → teacher-not-found error fires per row
+    $csv = "S/N,TEACHERS NAME,SUBJECTS\n";
+    $csv .= "1,Nobody Test Existing,Mathematics 3A\n";
+
+    $import = Import::factory()->create([
+        'type' => 'teaching_load',
+        'user_id' => $actor->id,
+        'stored_path' => 'imports/load.csv',
+        'options' => [],
+    ]);
+    Storage::disk('private')->put('imports/load.csv', $csv);
+
+    (new ValidateTeachingLoadImportJob($import->id, $actor->id))->handle();
+
+    $row = $import->rows()->first();
+    expect($row->status)->toBe('error');
+    $texts = collect($row->messages)->pluck('text');
+    $notFoundMsg = $texts->first(fn ($t) => str_contains($t, 'not found'));
+    expect($notFoundMsg)->not->toBeNull()
+        ->and(str_ends_with($notFoundMsg, '.'))->toBeTrue();
+});
+
+test('teaching_load_validate_payload_has_teacher_subject_class', function () {
+    $actor = tlAdminUser();
+    $scene = makePrimaryScene();
+
+    $csv = "TeacherEmail,SubjectName,ClassName\n";
+    $csv .= "{$scene['teacher']->email},Mathematics,Year 3 A\n";
+
+    $import = Import::factory()->create([
+        'type' => 'teaching_load',
+        'user_id' => $actor->id,
+        'stored_path' => 'imports/load.csv',
+        'options' => [],
+    ]);
+    Storage::disk('private')->put('imports/load.csv', $csv);
+
+    (new ValidateTeachingLoadImportJob($import->id, $actor->id))->handle();
+
+    $row = $import->rows()->first();
+    expect($row->payload)->toHaveKey('teacher_name')
+        ->and($row->payload)->toHaveKey('subject_name')
+        ->and($row->payload)->toHaveKey('class_name');
+});
