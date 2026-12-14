@@ -162,10 +162,12 @@ class RolesPermissionsTest extends TestCase
             'trash.purge', 'trash.restore', 'trash.view',
             'users.edit_others', 'users.manage',
             'year_groups.manage', 'year_groups.view',
+            // 3 new permissions added in task 2.2
+            'permissions.user.manage', 'roles.manage', 'staff.roles.assign_limited',
         ];
 
-        // admin = everything except trash.purge and sms.manage
-        $adminPermissions = array_values(array_diff($allPermissions, ['trash.purge', 'sms.manage']));
+        // admin = everything except trash.purge, sms.manage and roles.manage
+        $adminPermissions = array_values(array_diff($allPermissions, ['trash.purge', 'sms.manage', 'roles.manage']));
 
         $headsPermissions = [
             'academic_years.view',
@@ -187,6 +189,7 @@ class RolesPermissionsTest extends TestCase
             'trash.restore', 'trash.view',
             'users.manage',
             'year_groups.manage', 'year_groups.view',
+            'staff.roles.assign_limited',
         ];
 
         $deputiesPermissions = [
@@ -207,6 +210,7 @@ class RolesPermissionsTest extends TestCase
             'trash.restore', 'trash.view',
             'users.manage',
             'year_groups.manage', 'year_groups.view',
+            'staff.roles.assign_limited',
         ];
 
         return [

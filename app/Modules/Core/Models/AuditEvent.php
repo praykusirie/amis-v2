@@ -23,6 +23,8 @@ class AuditEvent extends Model
         'entity_id',
         'before_json',
         'after_json',
+        'ip_address',
+        'user_agent',
         'created_at',
     ];
 
@@ -33,6 +35,15 @@ class AuditEvent extends Model
             'after_json' => 'array',
             'created_at' => 'datetime',
         ];
+    }
+
+    /** The audit log is append-only. Query-builder writes skip these hooks: never use them here. */
+    protected static function booted(): void
+    {
+        $refuse = fn () => throw new \LogicException('Audit events are append-only.');
+
+        static::updating($refuse);
+        static::deleting($refuse);
     }
 
     /** @return BelongsTo<User, $this> */

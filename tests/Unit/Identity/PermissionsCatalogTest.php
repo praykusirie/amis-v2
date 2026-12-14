@@ -28,6 +28,7 @@ class PermissionsCatalogTest extends TestCase
             'sms.send', 'sms.center', 'sms.audit.all',
             'examinations.review', 'examinations.print', 'examinations.edit_copies',
             'users.edit_others', 'sections.manage', 'rollover.manage', 'stream_transfer.manage', 'files.download',
+            'staff.manage', 'staff.roles.assign_limited',
         ], config('permissions_catalog.sensitive'));
         $this->assertSame(
             ['homeroom_teacher', 'assistant_teacher', 'subject_teacher'],
@@ -41,6 +42,13 @@ class PermissionsCatalogTest extends TestCase
         $this->assertNotEmpty($keys);
 
         $this->assertSame([], array_values(array_diff($keys, Permission::pluck('name')->all())));
+    }
+
+    public function test_every_seeded_permission_has_exactly_one_label(): void
+    {
+        $labelled = array_merge(...array_values(array_map('array_keys', config('permissions_catalog.modules'))));
+
+        $this->assertEqualsCanonicalizing(Permission::pluck('name')->all(), $labelled);
     }
 
     public function test_new_permissions_have_exact_default_holders(): void

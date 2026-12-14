@@ -2,10 +2,9 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\User;
+use App\Modules\Identity\Services\EffectivePermissionService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
-use Spatie\Permission\Models\Permission;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -28,29 +27,6 @@ class HandleInertiaRequests extends Middleware
         return parent::version($request);
     }
 
-    /** @return string[] */
-    private function userAbilities(?User $user): array
-    {
-        if (! $user) {
-            return [];
-        }
-
-        if ($user->hasRole('super_admin')) {
-            return Permission::pluck('name')->all();
-        }
-
-        $revokedNames = $user->permissionRevokes()
-            ->join('permissions', 'permissions.id', '=', 'user_permission_revokes.permission_id')
-            ->pluck('permissions.name')
-            ->all();
-
-        return $user->getAllPermissions()
-            ->pluck('name')
-            ->diff($revokedNames)
-            ->values()
-            ->all();
-    }
-
     /**
      * Define the props that are shared by default.
      *
@@ -64,7 +40,9 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => [
                 'user' => $request->user()?->only(['id', 'name', 'email', 'email_verified_at']),
-                'abilities' => $this->userAbilities($request->user()),
+                'abilities' => $request->user()
+                    ? app(EffectivePermissionService::class)->effectiveAbilities($request->user())
+                    : [],
             ],
             'flash' => [
                 'message' => fn () => $request->session()->get('message'),
