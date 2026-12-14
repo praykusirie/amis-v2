@@ -1,13 +1,31 @@
+import AccessHistoryList from '@/components/identity/access-history-list';
+import UserPermissionsPanel from '@/components/identity/user-permissions-panel';
+import UserRolesPanel from '@/components/identity/user-roles-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type StaffMember } from '@/types';
+import {
+    type AccessHistoryEntry,
+    type BreadcrumbItem,
+    type LimitedStaffMember,
+    type PermissionCatalog,
+    type PermissionSource,
+    type StaffMember,
+} from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 
-interface Props {
-    staff: StaffMember;
+interface SharedProps {
+    accessHistory: AccessHistoryEntry[];
+    assignableRoles: string[];
+    permissionVersion: string;
     canManage: boolean;
+    canManageUserPermissions: boolean;
+    permissionCatalog?: PermissionCatalog;
+    userPermissionSources?: Record<string, PermissionSource>;
+    sensitivePermissions?: string[];
 }
+
+type Props = SharedProps & ({ limited: false; staff: StaffMember } | { limited: true; staff: LimitedStaffMember });
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
     return (
@@ -18,7 +36,8 @@ function Field({ label, value }: { label: string; value: string | null | undefin
     );
 }
 
-export default function StaffShow({ staff, canManage }: Props) {
+export default function StaffShow(props: Props) {
+    const { staff, canManage } = props;
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Staff', href: '/staff' },
         { title: staff.name, href: `/staff/${staff.id}` },
@@ -37,12 +56,12 @@ export default function StaffShow({ staff, canManage }: Props) {
     }
 
     function handleResend() {
-        if (confirm(`Resend set-password email to ${staff.email}?`)) {
+        if (!props.limited && confirm(`Resend set-password email to ${props.staff.email}?`)) {
             router.post(`/staff/${staff.id}/resend-set-password`);
         }
     }
 
-    const p = staff.staff_profile;
+    const p = props.limited ? null : props.staff.staff_profile;
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -52,14 +71,17 @@ export default function StaffShow({ staff, canManage }: Props) {
                 <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div>
                         <h1 className="text-xl font-semibold">{staff.name}</h1>
-                        <p className="text-muted-foreground text-sm">{staff.email}</p>
+                        <p className="text-muted-foreground text-sm">
+                            {props.limited ? (props.staff.staff_profile.job_title ?? '—') : props.staff.email}
+                        </p>
                         <div className="mt-1 flex gap-2">
                             {staff.roles.map((r) => (
                                 <Badge key={r.name} variant="outline">
                                     {r.name.replace(/_/g, ' ')}
                                 </Badge>
                             ))}
-                            {staff.is_active ? <Badge variant="default">Active</Badge> : <Badge variant="secondary">Inactive</Badge>}
+                            {!props.limited &&
+                                (props.staff.is_active ? <Badge variant="default">Active</Badge> : <Badge variant="secondary">Inactive</Badge>)}
                         </div>
                     </div>
 
@@ -68,7 +90,7 @@ export default function StaffShow({ staff, canManage }: Props) {
                             <Button variant="outline" size="sm" asChild>
                                 <Link href={`/staff/${staff.id}/edit`}>Edit</Link>
                             </Button>
-                            {staff.is_active ? (
+                            {!props.limited && props.staff.is_active ? (
                                 <Button variant="outline" size="sm" className="text-destructive" onClick={handleDeactivate}>
                                     Deactivate
                                 </Button>
@@ -84,17 +106,19 @@ export default function StaffShow({ staff, canManage }: Props) {
                     )}
                 </div>
 
-                {/* Profile details */}
-                <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    <Field label="Staff number" value={p?.staff_number} />
-                    <Field label="Phone" value={p?.phone} />
-                    <Field label="Job title" value={p?.job_title} />
-                    <Field label="Department" value={p?.department} />
-                    <Field label="Employment type" value={p?.employment_type ? p.employment_type.replace(/_/g, ' ') : null} />
-                    <Field label="Date joined" value={p?.date_joined} />
-                    <Field label="Emergency contact" value={p?.emergency_contact_name} />
-                    <Field label="Emergency phone" value={p?.emergency_contact_phone} />
-                </dl>
+                {/* Profile details: not sent to limited viewers */}
+                {!props.limited && (
+                    <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        <Field label="Staff number" value={p?.staff_number} />
+                        <Field label="Phone" value={p?.phone} />
+                        <Field label="Job title" value={p?.job_title} />
+                        <Field label="Department" value={p?.department} />
+                        <Field label="Employment type" value={p?.employment_type ? p.employment_type.replace(/_/g, ' ') : null} />
+                        <Field label="Date joined" value={p?.date_joined} />
+                        <Field label="Emergency contact" value={p?.emergency_contact_name} />
+                        <Field label="Emergency phone" value={p?.emergency_contact_phone} />
+                    </dl>
+                )}
 
                 {/* Sections */}
                 {staff.sections.length > 0 && (
@@ -109,6 +133,27 @@ export default function StaffShow({ staff, canManage }: Props) {
                         </div>
                     </div>
                 )}
+
+                {props.assignableRoles.length > 0 && (
+                    <UserRolesPanel
+                        staffId={staff.id}
+                        heldRoles={staff.roles.map((r) => r.name)}
+                        assignableRoles={props.assignableRoles}
+                        version={props.permissionVersion}
+                    />
+                )}
+
+                {props.canManageUserPermissions && props.permissionCatalog && props.userPermissionSources && (
+                    <UserPermissionsPanel
+                        staffId={staff.id}
+                        catalog={props.permissionCatalog}
+                        sources={props.userPermissionSources}
+                        sensitive={props.sensitivePermissions ?? []}
+                        version={props.permissionVersion}
+                    />
+                )}
+
+                <AccessHistoryList entries={props.accessHistory} />
             </div>
         </AppLayout>
     );

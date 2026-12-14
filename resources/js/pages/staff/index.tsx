@@ -13,11 +13,12 @@ interface Props {
     roles: string[];
     filters: { search?: string; role?: string; active?: string };
     canManage: boolean;
+    limited: boolean;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Staff', href: '/staff' }];
 
-export default function StaffIndex({ staff, roles, filters, canManage }: Props) {
+export default function StaffIndex({ staff, roles, filters, canManage, limited }: Props) {
     const [search, setSearch] = useState(filters.search ?? '');
 
     function applyFilter(params: Record<string, string | undefined>) {
@@ -46,7 +47,12 @@ export default function StaffIndex({ staff, roles, filters, canManage }: Props) 
                 {/* Filters */}
                 <div className="mb-4 flex flex-col gap-2 sm:flex-row">
                     <form onSubmit={handleSearch} className="flex gap-2">
-                        <Input placeholder="Search name or email…" value={search} onChange={(e) => setSearch(e.target.value)} className="w-56" />
+                        <Input
+                            placeholder={limited ? 'Search name…' : 'Search name or email…'}
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            className="w-56"
+                        />
                         <Button type="submit" variant="outline" size="sm">
                             Search
                         </Button>
@@ -66,16 +72,18 @@ export default function StaffIndex({ staff, roles, filters, canManage }: Props) 
                         </SelectContent>
                     </Select>
 
-                    <Select value={filters.active ?? ''} onValueChange={(v) => applyFilter({ active: v || undefined })}>
-                        <SelectTrigger className="w-36">
-                            <SelectValue placeholder="All status" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="">All status</SelectItem>
-                            <SelectItem value="1">Active</SelectItem>
-                            <SelectItem value="0">Inactive</SelectItem>
-                        </SelectContent>
-                    </Select>
+                    {!limited && (
+                        <Select value={filters.active ?? ''} onValueChange={(v) => applyFilter({ active: v || undefined })}>
+                            <SelectTrigger className="w-36">
+                                <SelectValue placeholder="All status" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="">All status</SelectItem>
+                                <SelectItem value="1">Active</SelectItem>
+                                <SelectItem value="0">Inactive</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    )}
                 </div>
 
                 {staff.data.length === 0 ? (
@@ -87,10 +95,10 @@ export default function StaffIndex({ staff, roles, filters, canManage }: Props) 
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Name</TableHead>
-                                        <TableHead>Email</TableHead>
+                                        {!limited && <TableHead>Email</TableHead>}
                                         <TableHead>Role</TableHead>
                                         <TableHead>Job Title</TableHead>
-                                        <TableHead>Status</TableHead>
+                                        {!limited && <TableHead>Status</TableHead>}
                                         <TableHead />
                                     </TableRow>
                                 </TableHeader>
@@ -98,7 +106,7 @@ export default function StaffIndex({ staff, roles, filters, canManage }: Props) 
                                     {staff.data.map((member) => (
                                         <TableRow key={member.id}>
                                             <TableCell className="font-medium">{member.name}</TableCell>
-                                            <TableCell className="text-muted-foreground text-sm">{member.email}</TableCell>
+                                            {!limited && <TableCell className="text-muted-foreground text-sm">{member.email}</TableCell>}
                                             <TableCell>
                                                 {member.roles[0] ? (
                                                     <Badge variant="outline">{member.roles[0].name.replace(/_/g, ' ')}</Badge>
@@ -107,13 +115,15 @@ export default function StaffIndex({ staff, roles, filters, canManage }: Props) 
                                                 )}
                                             </TableCell>
                                             <TableCell className="text-muted-foreground text-sm">{member.staff_profile?.job_title ?? '—'}</TableCell>
-                                            <TableCell>
-                                                {member.is_active ? (
-                                                    <Badge variant="default">Active</Badge>
-                                                ) : (
-                                                    <Badge variant="secondary">Inactive</Badge>
-                                                )}
-                                            </TableCell>
+                                            {!limited && (
+                                                <TableCell>
+                                                    {member.is_active ? (
+                                                        <Badge variant="default">Active</Badge>
+                                                    ) : (
+                                                        <Badge variant="secondary">Inactive</Badge>
+                                                    )}
+                                                </TableCell>
+                                            )}
                                             <TableCell>
                                                 <Button variant="ghost" size="sm" asChild>
                                                     <Link href={`/staff/${member.id}`}>View</Link>

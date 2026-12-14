@@ -4,7 +4,8 @@ export interface AppNavItem {
     title: string;
     routeName: string;
     icon: LucideIcon;
-    permission?: string;
+    /** A list means any one of them is enough. */
+    permission?: string | string[];
     section?: string;
     keywords?: string[];
     children?: AppNavItem[];
@@ -48,7 +49,7 @@ function filterItems(items: AppNavItem[], abilities: string[]): AppNavItem[] {
             return { ...item, children: filteredChildren };
         })
         .filter((item) => {
-            const ownAllowed = !item.permission || abilities.includes(item.permission);
+            const ownAllowed = !item.permission || [item.permission].flat().some((p) => abilities.includes(p));
             if (!ownAllowed) {
                 return false;
             }
