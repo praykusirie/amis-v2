@@ -39,7 +39,7 @@ Exit: CI green on an empty app; login with 2FA works; `php artisan test` passes.
 Exit: an admin can set up a full year for all sections; permission tests pass.
 
 ## Phase 2 – Roles and permissions (1 week)
-- [ ] 2.2 Role-level permission toggles plus per-user grant and revoke UI (like v1 Users screen), for all 14 roles.
+- [x] 2.2 Role-level permission toggles plus per-user grant and revoke UI (like v1 Users screen), for all 14 roles.
 - [ ] 2.3 Permission-matrix test (every role × ability).
 Exit: matrix test green; a deputy cannot see other sections.
 
