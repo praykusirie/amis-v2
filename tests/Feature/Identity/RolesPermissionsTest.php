@@ -12,6 +12,7 @@ use App\Modules\Identity\Actions\RevokePermissionAction;
 use App\Modules\Identity\Models\UserPermissionRevoke;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\SectionSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Permission;
@@ -598,7 +599,7 @@ class RolesPermissionsTest extends TestCase
 
         $target = User::factory()->create();
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(AuthorizationException::class);
         (new AssignRoleAction)->execute($actor, $target, 'subject_teacher');
     }
 
@@ -851,6 +852,7 @@ class RolesPermissionsTest extends TestCase
 
         $admin = User::factory()->create();
         $admin->assignRole('admin');
+        $admin->givePermissionTo('roles.manage');
 
         Permission::create(['name' => 'custom.unreachable']);
 
@@ -1086,6 +1088,7 @@ class RolesPermissionsTest extends TestCase
 
         $admin = User::factory()->create();
         $admin->assignRole('admin');
+        $admin->givePermissionTo('roles.manage');
 
         // Revoke sections.manage from the admin actor.
         (new RevokePermissionAction)->execute($superAdmin, $admin, 'sections.manage');

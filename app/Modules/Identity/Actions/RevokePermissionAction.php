@@ -3,62 +3,38 @@
 namespace App\Modules\Identity\Actions;
 
 use App\Models\User;
-use App\Modules\Core\Services\AuditService;
 use App\Modules\Identity\Models\UserPermissionRevoke;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Auth\Access\AuthorizationException;
 use Spatie\Permission\Models\Permission;
 
 class RevokePermissionAction
 {
     /**
-     * Revoke a permission from $target, performed by $actor.
-     * Creates a row in user_permission_revokes so the Gate::before blocks it even if the role carries it.
-     * Rules:
-     *  - Only super_admin/admin may revoke.
-     *  - admin cannot revoke from a super_admin.
+     * Revoke a permission from $target. The revoke row beats both the role default and a direct grant.
+     * super_admin accounts bypass every check, so they cannot be restricted this way.
      *
      * @throws \InvalidArgumentException
+     * @throws AuthorizationException
      */
-    public function execute(?User $actor, User $target, string $permissionName): void
+    public function execute(?User $actor, User $target, string $permissionName, ?string $reason = null, ?string $version = null): void
     {
-        $this->authorize($actor, $target);
+        (new UserPermissionChange)->apply(
+            $actor,
+            $target,
+            'permission.revoked',
+            $reason,
+            $version,
+            function (User $actor, User $target) use ($permissionName) {
+                if ($target->hasRole('super_admin')) {
+                    throw new \InvalidArgumentException('Permissions cannot be revoked from a super_admin.');
+                }
 
-        $permission = Permission::findByName($permissionName);
-
-        DB::transaction(function () use ($actor, $target, $permission, $permissionName) {
-            UserPermissionRevoke::firstOrCreate([
-                'user_id' => $target->id,
-                'permission_id' => $permission->id,
-            ], [
-                'revoked_by' => $actor?->id,
-            ]);
-
-            AuditService::log(
-                $actor,
-                'permission.revoked',
-                User::class,
-                $target->id,
-                null,
-                ['permission' => $permissionName],
-            );
-        });
-    }
-
-    private function authorize(?User $actor, User $target): void
-    {
-        if ($actor === null) {
-            throw new \InvalidArgumentException('An actor is required to revoke permissions.');
-        }
-
-        $isSuperAdmin = $actor->hasRole('super_admin');
-        $isAdmin = $actor->hasRole('admin');
-
-        if (! $isSuperAdmin && ! $isAdmin) {
-            throw new \InvalidArgumentException('Only super_admin or admin may revoke permissions.');
-        }
-
-        if (! $isSuperAdmin && $target->hasRole('super_admin')) {
-            throw new \InvalidArgumentException('Only super_admin may modify a super_admin account.');
-        }
+                UserPermissionRevoke::firstOrCreate(
+                    ['user_id' => $target->id, 'permission_id' => Permission::findByName($permissionName)->id],
+                    ['revoked_by' => $actor->id],
+                );
+            },
+            ['permission' => $permissionName],
+        );
     }
 }

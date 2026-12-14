@@ -7,7 +7,13 @@ use App\Modules\Core\Factories\AuditEventFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property array<string, mixed>|null $before_json
+ * @property array<string, mixed>|null $after_json
+ * @property Carbon|null $created_at
+ */
 class AuditEvent extends Model
 {
     /** @use HasFactory<AuditEventFactory> */

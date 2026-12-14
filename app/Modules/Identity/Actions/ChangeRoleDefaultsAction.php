@@ -4,38 +4,43 @@ namespace App\Modules\Identity\Actions;
 
 use App\Models\User;
 use App\Modules\Core\Services\AuditService;
+use App\Modules\Identity\Services\EffectivePermissionService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 class ChangeRoleDefaultsAction
 {
-    private const SUPER_ADMIN_ONLY = ['trash.purge', 'sms.manage'];
-
     /**
-     * Replace the default permission set for $roleName.
-     * Rules:
-     *  - Only super_admin/admin may change role defaults.
-     *  - trash.purge and sms.manage can never be added as a default for any role except super_admin.
+     * Replace the default permission set for $roleName. Needs roles.manage. Rules:
+     *  - super_admin is not editable.
+     *  - pinned permissions cannot be added to or removed from any role here.
+     *  - the admin_floor permissions can only be added to admin; parent gets none.
+     *  - a non-super_admin cannot add what they do not hold.
      *
      * @param  string[]  $permissionNames
      *
      * @throws \InvalidArgumentException
+     * @throws AuthorizationException
      */
-    public function execute(?User $actor, string $roleName, array $permissionNames): void
+    public function execute(?User $actor, string $roleName, array $permissionNames, ?string $reason = null, ?string $version = null): void
     {
-        $this->authorize($actor, $roleName, $permissionNames);
+        if ($actor === null) {
+            throw new \InvalidArgumentException('An actor is required to change role defaults.');
+        }
 
-        $role = Role::findByName($roleName);
-        $permissions = Permission::whereIn('name', $permissionNames)->get();
+        DB::transaction(function () use ($actor, $roleName, $permissionNames, $reason, $version) {
+            $role = Role::where('name', $roleName)->lockForUpdate()->firstOrFail();
+            Gate::forUser($actor)->authorize('roles.manage');
+            app(EffectivePermissionService::class)->assertCurrent($role, $version);
 
-        DB::transaction(function () use ($actor, $role, $permissions, $permissionNames) {
-            $before = $role->permissions->pluck('name')->toArray();
+            $before = $role->permissions()->pluck('name')->all();
+            $this->assertRules($actor, $roleName, $before, $permissionNames);
 
-            $role->syncPermissions($permissions);
-
-            app(PermissionRegistrar::class)->forgetCachedPermissions();
+            $role->syncPermissions(Permission::whereIn('name', $permissionNames)->get());
 
             AuditService::log(
                 $actor,
@@ -43,55 +48,49 @@ class ChangeRoleDefaultsAction
                 Role::class,
                 $role->id,
                 ['permissions' => $before],
-                ['permissions' => $permissionNames],
+                array_filter([
+                    'permissions' => $permissionNames,
+                    'role' => $roleName,
+                    'actor_roles' => $actor->getRoleNames()->all(),
+                    'reason' => $reason,
+                ], fn ($value) => $value !== null),
             );
         });
+
+        // After the commit, so nothing re-caches the old set.
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
     /**
-     * @param  string[]  $permissionNames
-     *
-     * @throws \InvalidArgumentException
+     * @param  string[]  $before
+     * @param  string[]  $after
      */
-    private function authorize(?User $actor, string $roleName, array $permissionNames): void
+    private function assertRules(User $actor, string $roleName, array $before, array $after): void
     {
-        if ($actor === null) {
-            throw new \InvalidArgumentException('An actor is required to change role defaults.');
+        if ($roleName === 'super_admin') {
+            throw new \InvalidArgumentException('The super_admin role cannot be edited.');
         }
 
-        $isSuperAdmin = $actor->hasRole('super_admin');
-        $isAdmin = $actor->hasRole('admin');
+        $added = array_diff($after, $before);
+        $changed = [...$added, ...array_diff($before, $after)];
+        $pinned = array_intersect($changed, config('permissions_catalog.pinned'));
 
-        if (! $isSuperAdmin && ! $isAdmin) {
-            throw new \InvalidArgumentException('Only super_admin or admin may change role defaults.');
+        if ($pinned !== []) {
+            throw new \InvalidArgumentException('Pinned permissions cannot be changed on a role: '.implode(', ', $pinned).'.');
         }
 
-        if (! $isSuperAdmin && $roleName === 'super_admin') {
-            throw new \InvalidArgumentException(
-                'Only super_admin may change the super_admin role defaults.'
-            );
+        if ($roleName !== 'admin' && array_intersect($added, config('permissions_catalog.admin_floor')) !== []) {
+            throw new \InvalidArgumentException('These permissions cannot be a default below admin.');
         }
 
-        // super_admin-only permissions may never be a default on any non-super_admin role,
-        // regardless of who the actor is.
-        if ($roleName !== 'super_admin') {
-            foreach (self::SUPER_ADMIN_ONLY as $restricted) {
-                if (in_array($restricted, $permissionNames, true)) {
-                    throw new \InvalidArgumentException(
-                        "'{$restricted}' may only be a default for super_admin."
-                    );
-                }
-            }
+        if ($roleName === 'parent' && $added !== []) {
+            throw new \InvalidArgumentException('The parent role holds no permissions.');
         }
 
-        // Nobody adds a right to a role that they themselves do not hold.
-        // Use can() so the actor's own revokes are respected.
-        if (! $isSuperAdmin) {
-            foreach ($permissionNames as $perm) {
-                if (! $actor->can($perm)) {
-                    throw new \InvalidArgumentException(
-                        "You cannot add permission '{$perm}' to a role: you do not hold it."
-                    );
+        if (! $actor->hasRole('super_admin')) {
+            foreach ($added as $permission) {
+                if (! $actor->can($permission)) {
+                    throw new \InvalidArgumentException("You cannot add a permission you do not hold: '{$permission}'.");
                 }
             }
         }
