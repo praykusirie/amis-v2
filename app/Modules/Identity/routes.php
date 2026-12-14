@@ -2,8 +2,11 @@
 
 use App\Modules\Identity\Http\Controllers\GuardianController;
 use App\Modules\Identity\Http\Controllers\GuardianStudentController;
+use App\Modules\Identity\Http\Controllers\RolePermissionController;
 use App\Modules\Identity\Http\Controllers\StaffController;
 use App\Modules\Identity\Http\Controllers\StaffPhotoController;
+use App\Modules\Identity\Http\Controllers\UserPermissionController;
+use App\Modules\Identity\Http\Controllers\UserRoleController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth', 'verified'])->group(function () {
@@ -22,6 +25,20 @@ Route::middleware(['web', 'auth', 'verified'])->group(function () {
     Route::get('staff/{staff}/photo', [StaffPhotoController::class, 'show'])->name('staff.photo');
     Route::post('staff/{staff}/photo', [StaffPhotoController::class, 'update'])->name('staff.photo.update');
     Route::delete('staff/{staff}/photo', [StaffPhotoController::class, 'destroy'])->name('staff.photo.destroy');
+
+    // Roles and permissions (task 2.2)
+    Route::get('role-permissions', [RolePermissionController::class, 'index'])->name('identity.role-permissions.index');
+    Route::patch('role-permissions/{role}', [RolePermissionController::class, 'update'])
+        ->middleware('password.confirm')->name('identity.role-permissions.update');
+
+    Route::post('staff/{staff}/roles', [UserRoleController::class, 'store'])->name('identity.user-roles.assign');
+    Route::delete('staff/{staff}/roles/{role}', [UserRoleController::class, 'destroy'])->name('identity.user-roles.remove');
+
+    Route::post('staff/{staff}/permissions/grant', [UserPermissionController::class, 'grant'])->name('identity.user-permissions.grant');
+    Route::post('staff/{staff}/permissions/revoke', [UserPermissionController::class, 'revoke'])
+        ->middleware('password.confirm')->name('identity.user-permissions.revoke');
+    Route::post('staff/{staff}/permissions/reset', [UserPermissionController::class, 'reset'])
+        ->middleware('password.confirm')->name('identity.user-permissions.reset');
 
     // Guardians
     Route::post('guardians', [GuardianController::class, 'store'])->name('guardians.store');

@@ -130,6 +130,42 @@ class RolePermissionsUiTest extends TestCase
         }
     }
 
+    public function test_permissions_reserved_for_admin_cannot_be_added_below_admin(): void
+    {
+        $superAdmin = User::factory()->withConfirmedTwoFactor()->create();
+        $superAdmin->assignRole('super_admin');
+
+        foreach (['deputy.all_classes', 'files.download', 'sms.center', 'sms.audit.all'] as $permission) {
+            $this->actingAs($superAdmin)
+                ->withSession($this->confirmedSession())
+                ->patch(route('identity.role-permissions.update', 'subject_teacher'), [
+                    'permissions' => ['results.save', $permission],
+                    'reason' => "Attempt to add {$permission}",
+                    'version' => $this->version('subject_teacher'),
+                ])
+                ->assertSessionHasErrors('permissions');
+        }
+    }
+
+    public function test_admin_role_can_be_saved_while_keeping_its_pinned_permission(): void
+    {
+        $superAdmin = User::factory()->withConfirmedTwoFactor()->create();
+        $superAdmin->assignRole('super_admin');
+        $permissions = Role::findByName('admin')->permissions->pluck('name')->reject(fn ($p) => $p === 'students.delete')->values()->all();
+
+        $this->actingAs($superAdmin)
+            ->withSession($this->confirmedSession())
+            ->patch(route('identity.role-permissions.update', 'admin'), [
+                'permissions' => $permissions,
+                'reason' => 'Admins should not delete students',
+                'version' => $this->version('admin'),
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertTrue(Role::findByName('admin')->hasPermissionTo('permissions.user.manage'));
+        $this->assertFalse(Role::findByName('admin')->hasPermissionTo('students.delete'));
+    }
+
     public function test_updating_role_defaults_resets_cache_updates_gate_and_logs_audit(): void
     {
         $superAdmin = User::factory()->withConfirmedTwoFactor()->create();

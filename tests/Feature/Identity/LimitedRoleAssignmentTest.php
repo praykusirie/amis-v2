@@ -238,6 +238,7 @@ class LimitedRoleAssignmentTest extends TestCase
     public function test_last_super_admin_cannot_remove_own_super_admin_role(): void
     {
         $only = $this->staff('super_admin', []);
+        $this->withSession(['auth.password_confirmed_at' => time()]);
 
         $this->removeRole($only, $only, 'super_admin')->assertSessionHasErrors();
         $this->assertTrue($only->fresh()->hasRole('super_admin'));
@@ -250,6 +251,41 @@ class LimitedRoleAssignmentTest extends TestCase
         $this->staff('super_admin', []);
         $this->removeRole($only, $only, 'super_admin')->assertSessionHasNoErrors();
         $this->assertFalse($only->fresh()->hasRole('super_admin'));
+    }
+
+    public function test_removing_a_super_admin_role_requires_password_confirmation(): void
+    {
+        $actor = $this->staff('super_admin', []);
+        $other = $this->staff('super_admin', []);
+
+        $this->removeRole($actor, $other, 'super_admin')->assertRedirect(route('password.confirm'));
+
+        $this->assertTrue($other->fresh()->hasRole('super_admin'));
+    }
+
+    public function test_a_granted_assign_limited_permission_does_not_widen_the_limited_rules(): void
+    {
+        $holder = $this->staff('subject_teacher');
+        $holder->givePermissionTo('staff.roles.assign_limited');
+        $outside = $this->staff('subject_teacher', ['igcse']);
+        $leader = $this->staff('head_of_primary');
+        $inside = $this->staff('subject_teacher');
+
+        $this->assignRole($holder, $outside, 'homeroom_teacher')->assertForbidden();
+        $this->assignRole($holder, $leader, 'homeroom_teacher')->assertForbidden();
+        $this->assignRole($holder, $inside, 'accountant')->assertForbidden();
+        $this->assignRole($holder, $inside, 'homeroom_teacher')->assertSessionHasNoErrors();
+    }
+
+    public function test_a_granted_staff_manage_permission_does_not_give_full_role_assignment(): void
+    {
+        $holder = $this->staff('subject_teacher');
+        $holder->givePermissionTo('staff.manage');
+        $target = $this->staff('subject_teacher');
+
+        $this->assignRole($holder, $target, 'accountant')->assertForbidden();
+
+        $this->assertSame(['subject_teacher'], $this->rolesOf($target));
     }
 
     public function test_role_assign_and_remove_require_a_reason(): void
@@ -403,6 +439,24 @@ class LimitedRoleAssignmentTest extends TestCase
         }
 
         $this->assertSame(0, ClassStaff::count());
+    }
+
+    public function test_class_staff_never_gives_a_role_the_actor_could_not_assign_directly(): void
+    {
+        // Holds homeroom.assign, so may fill class-staff slots, but may not assign roles.
+        $actor = $this->staff('subject_teacher');
+        $actor->givePermissionTo('homeroom.assign');
+        $target = $this->staff('subject_teacher');
+
+        $this->assignRole($actor, $target, 'assistant_teacher')->assertForbidden();
+
+        try {
+            (new AssignClassStaffAction)->execute($actor, $this->primaryClass(), $target, 'assistant');
+            $this->fail('class staff gave a role the actor cannot assign');
+        } catch (AuthorizationException) {
+            $this->assertSame(['subject_teacher'], $this->rolesOf($target));
+            $this->assertSame(0, ClassStaff::count());
+        }
     }
 
     public function test_class_staff_gives_the_role_to_an_in_section_teacher(): void
