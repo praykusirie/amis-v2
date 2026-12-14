@@ -135,6 +135,23 @@ Section rules:
 classes only. A direct per-user grant allows secondary. Heads/deputies/admin are not limited.
 Enforcement deferred to task 1.6 when classes exist (open item in 03-plan.md).
 
+**Access management (task 2.2)**
+- Effective permissions: deactivated account → none; `super_admin` → all; otherwise (role defaults ∪ direct grants) − revokes.
+  `EffectivePermissionService` is the only place that computes this.
+- `roles.manage` (`super_admin`): edit role defaults. The `super_admin` role is not editable; `parent` gets nothing.
+- `permissions.user.manage` (`super_admin`, `admin`): per-person grant, revoke, reset. Never on yourself (except `super_admin`),
+  never on a `super_admin` unless you are one, never a permission you do not hold.
+- `staff.roles.assign_limited` (`super_admin`, `admin`, heads, deputies): a non-admin holder may assign or remove only
+  `homeroom_teacher`, `assistant_teacher`, `subject_teacher`, only for staff whose sections are a non-empty subset of their own,
+  never themselves, an admin, a `super_admin` or a leader. The same rules apply when a class-staff assignment would add a role.
+  Holders may also open a read-only staff view (name, job title, roles, sections, access history) for staff sharing a section.
+- Pinned (`trash.purge`, `sms.manage`, `roles.manage`, `permissions.user.manage`): never added to or removed from a role in the UI;
+  only `super_admin` may grant them per person (`trash.purge` and `sms.manage` never to a non-`super_admin`).
+- Sensitive keys, labels and the other lists live in `config/permissions_catalog.php`.
+- A reason (10+ characters) is required for every revoke, role toggle, reset, pinned or sensitive grant, and role change made
+  on these screens. Staff creation and import record none.
+- `audit_events` is append-only.
+
 All checks in Policies via `$user->can('module.ability')`; the UI only hides.
 A permission-matrix test (task 2.3) covers every role × ability.
 
