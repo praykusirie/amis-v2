@@ -204,11 +204,16 @@ class CommitStaffImportJob implements ShouldQueue
             throw new AuthorizationException('You may not edit this account.');
         }
 
+        $before = ['name' => $user->name];
+        $after = [];
+
         // Update name if provided
         if (! empty($payload['full_name'])) {
             $user->name = $payload['full_name'];
             $user->save();
         }
+
+        $after['name'] = $user->name;
 
         // Update profile fields
         $profileData = array_filter([
@@ -220,6 +225,11 @@ class CommitStaffImportJob implements ShouldQueue
 
         if (! empty($profileData)) {
             $profile = StaffProfile::where('user_id', $userId)->first();
+            foreach (array_keys($profileData) as $field) {
+                $before[$field] = $profile?->getAttribute($field);
+            }
+            $after += $profileData;
+
             if ($profile) {
                 $profile->update($profileData);
             } else {
@@ -227,9 +237,7 @@ class CommitStaffImportJob implements ShouldQueue
             }
         }
 
-        AuditService::log($actor, 'staff.updated_via_import', User::class, $userId, null, [
-            'fields' => array_keys($profileData),
-        ]);
+        AuditService::log($actor, 'staff.updated_via_import', User::class, $userId, $before, $after);
 
         // Apply role changes if update_roles=true
         $newRoles = $payload['roles'] ?? [];

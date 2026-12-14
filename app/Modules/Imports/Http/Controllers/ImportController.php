@@ -182,6 +182,10 @@ class ImportController extends Controller
     {
         $this->authorize('create', [Import::class, $import->type]);
 
+        // The password check happens at upload, so a staff file is committed by its uploader only.
+        // Not a policy rule: Gate::before would let a super_admin past it.
+        abort_if($import->type === 'staff' && $import->user_id !== $request->user()->id, 403);
+
         if (! in_array($import->status, ['ready'], true)) {
             return back()->withErrors(['import' => 'Import is not ready to commit.']);
         }

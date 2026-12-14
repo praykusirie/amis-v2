@@ -3,6 +3,7 @@
 namespace Tests\Feature\Imports;
 
 use App\Models\User;
+use App\Modules\Core\Models\AuditEvent;
 use App\Modules\Core\Models\ClassStaff;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
@@ -259,5 +260,36 @@ class StaffImportAuthorizationTest extends TestCase
         $this->assertStringContainsString('may not give', collect($row->fresh()->messages)->pluck('text')->implode(' '));
         $this->assertSame(['admin'], $admin->fresh()->getRoleNames()->all());
         $this->assertSame($admin->name, $admin->fresh()->name);
+    }
+
+    public function test_only_the_uploader_can_commit_a_staff_import(): void
+    {
+        $uploader = $this->staff('admin');
+        $import = $this->import($uploader);
+        $this->updateRow($import, $this->staff('subject_teacher'));
+        $import->update(['status' => 'ready']);
+
+        foreach ([$this->staff('admin'), $this->staff('super_admin')] as $other) {
+            $this->actingAs($other)->post(route('imports.commit', $import))->assertForbidden();
+        }
+
+        Queue::assertNothingPushed();
+
+        $this->actingAs($uploader)->post(route('imports.commit', $import))->assertSessionHasNoErrors();
+        Queue::assertPushed(CommitStaffImportJob::class, 1);
+    }
+
+    public function test_an_import_update_is_audited_with_before_and_after(): void
+    {
+        $actor = $this->staff('admin');
+        $target = $this->staff('subject_teacher');
+        $import = $this->import($actor);
+        $this->updateRow($import, $target);
+
+        $this->commit($import, $actor);
+
+        $audit = AuditEvent::where('action', 'staff.updated_via_import')->sole();
+        $this->assertSame(['name' => $target->name, 'phone' => null], $audit->before_json);
+        $this->assertSame(['name' => 'Renamed By Import', 'phone' => '0700000000'], $audit->after_json);
     }
 }
