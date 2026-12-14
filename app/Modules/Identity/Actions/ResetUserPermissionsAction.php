@@ -40,8 +40,14 @@ class ResetUserPermissionsAction
             ->join('permissions', 'permissions.id', '=', 'user_permission_revokes.permission_id')
             ->pluck('permissions.name');
 
+        $reserved = config('permissions_catalog.pinned');
+
+        if (! $actor->hasRole('admin')) {
+            $reserved = [...$reserved, ...config('permissions_catalog.sensitive')];
+        }
+
         foreach ($revoked as $permission) {
-            if (in_array($permission, config('permissions_catalog.pinned'), true) || ! $actor->can($permission)) {
+            if (in_array($permission, $reserved, true) || ! $actor->can($permission)) {
                 throw new \InvalidArgumentException("Only someone who may grant '{$permission}' can reset it.");
             }
         }

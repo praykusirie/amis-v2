@@ -7,6 +7,7 @@ use App\Modules\Core\Models\AuditEvent;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\YearGroup;
+use App\Modules\Identity\Actions\AssignRoleAction;
 use App\Modules\Identity\Actions\GrantPermissionAction;
 use App\Modules\Identity\Actions\ResetUserPermissionsAction;
 use App\Modules\Identity\Actions\RevokePermissionAction;
@@ -14,6 +15,7 @@ use App\Modules\Identity\Services\EffectivePermissionService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\SectionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
@@ -162,5 +164,99 @@ class AccessEscalationTest extends TestCase
             ->assertSessionHasErrors('staff');
 
         $this->assertFalse($sectionless->fresh()->hasRole('assistant_teacher'));
+    }
+
+    public function test_admin_cannot_assign_super_admin_by_changing_the_case(): void
+    {
+        $admin = $this->staff('admin');
+
+        $this->actingAs($admin)
+            ->post(route('identity.user-roles.assign', $admin), [...$this->body($admin), 'role' => 'Super_Admin'])
+            ->assertSessionHasErrors('role');
+
+        $this->assertFalse($admin->fresh()->hasRole('super_admin'));
+    }
+
+    public function test_admin_cannot_create_a_super_admin_by_changing_the_case(): void
+    {
+        $this->actingAs($this->staff('admin'))
+            ->post(route('staff.store'), ['name' => 'New Person', 'email' => 'new.person@example.com', 'role' => 'Super_Admin'])
+            ->assertSessionHasErrors('role');
+
+        $this->assertDatabaseMissing('users', ['email' => 'new.person@example.com']);
+    }
+
+    public function test_the_assign_action_refuses_a_role_name_in_another_case(): void
+    {
+        $admin = $this->staff('admin');
+
+        try {
+            (new AssignRoleAction)->execute($admin, $this->staff('subject_teacher'), 'Super_Admin');
+            $this->fail('A role name in another case was accepted.');
+        } catch (\InvalidArgumentException) {
+            $this->assertSame(0, User::role('super_admin')->count());
+        }
+    }
+
+    public function test_role_toggles_refuse_names_in_another_case(): void
+    {
+        $this->confirmed($this->staff('super_admin'));
+
+        foreach ([['subject_teacher', 'Trash.Purge'], ['Parent', 'students.view']] as [$role, $permission]) {
+            $this->patch(route('identity.role-permissions.update', $role), [
+                'permissions' => [$permission],
+                'reason' => 'Reason long enough to pass',
+                'version' => app(EffectivePermissionService::class)->roleVersion(Role::findByName(strtolower($role))),
+            ])->assertSessionHasErrors();
+        }
+
+        $this->assertFalse(Role::findByName('subject_teacher')->hasPermissionTo('trash.purge'));
+        $this->assertCount(0, Role::findByName('parent')->permissions);
+    }
+
+    public function test_grant_refuses_a_permission_name_in_another_case(): void
+    {
+        $target = $this->staff('subject_teacher');
+
+        $this->confirmed($this->staff('super_admin'))
+            ->post(route('identity.user-permissions.grant', $target), [...$this->body($target), 'permission' => 'Trash.Purge'])
+            ->assertSessionHasErrors('permission');
+
+        $this->assertFalse($target->fresh()->can('trash.purge'));
+    }
+
+    public function test_a_granted_staff_manage_cannot_change_anothers_email(): void
+    {
+        $holder = $this->staff('subject_teacher');
+        $holder->givePermissionTo('staff.manage', 'staff.view');
+        $target = $this->staff('accountant');
+
+        $this->actingAs($holder)
+            ->patch(route('staff.update', $target), ['name' => $target->name, 'email' => 'taken@example.com'])
+            ->assertForbidden();
+        $this->assertSame($target->email, $target->fresh()->email);
+
+        $this->actingAs($this->staff('admin'))
+            ->patch(route('staff.update', $target), ['name' => $target->name, 'email' => 'moved@example.com'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('moved@example.com', $target->fresh()->email);
+    }
+
+    public function test_a_delegated_non_admin_cannot_grant_or_restore_sensitive_permissions(): void
+    {
+        $superAdmin = $this->staff('super_admin');
+        $delegate = $this->staff('subject_teacher');
+        $delegate->givePermissionTo('permissions.user.manage', 'sms.send');
+        $target = $this->staff('accountant');
+        $this->confirmed($delegate);
+
+        $this->post(route('identity.user-permissions.grant', $target), [...$this->body($target), 'permission' => 'sms.send'])
+            ->assertSessionHasErrors('permission');
+
+        (new RevokePermissionAction)->execute($superAdmin, $target, 'sms.send');
+        $this->post(route('identity.user-permissions.reset', $target), $this->body($target))
+            ->assertSessionHasErrors('permission');
+
+        $this->assertFalse($target->fresh()->can('sms.send'));
     }
 }

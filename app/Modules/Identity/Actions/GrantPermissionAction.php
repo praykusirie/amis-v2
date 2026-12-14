@@ -61,6 +61,10 @@ class GrantPermissionAction
             throw new \InvalidArgumentException("Only super_admin may grant '{$permissionName}'.");
         }
 
+        if (! $actor->hasAnyRole(['super_admin', 'admin']) && in_array($permissionName, config('permissions_catalog.sensitive'), true)) {
+            throw new \InvalidArgumentException("Only an admin may grant '{$permissionName}'.");
+        }
+
         if (! $isSuperAdmin && ! $actor->can($permissionName)) {
             throw new \InvalidArgumentException("You cannot grant a permission you do not hold: '{$permissionName}'.");
         }

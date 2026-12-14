@@ -64,7 +64,7 @@ class RemoveRoleAction
         // Locking the role row serialises two super_admins removing each other.
         Role::where('name', 'super_admin')->lockForUpdate()->first();
 
-        if (! User::role('super_admin')->where('is_active', true)->whereKeyNot($target->id)->exists()) {
+        if (! User::role('super_admin')->where('is_active', true)->whereKeyNot($target->id)->lockForUpdate()->first()) {
             throw new \InvalidArgumentException('The last active super_admin cannot lose that role.');
         }
     }

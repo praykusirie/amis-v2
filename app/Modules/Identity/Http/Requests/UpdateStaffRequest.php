@@ -23,8 +23,8 @@ class UpdateStaffRequest extends FormRequest
             /** @var User $target */
             $target = $this->route('staff');
 
-            if ((string) $this->input('email') !== $target->email && ! $this->user()->can('staff.manage')) {
-                abort(403, 'Changing email requires staff.manage permission.');
+            if ((string) $this->input('email') !== $target->email && ! $this->user()->can('changeEmail', $target)) {
+                abort(403, 'Only an admin may change this email.');
             }
         });
     }

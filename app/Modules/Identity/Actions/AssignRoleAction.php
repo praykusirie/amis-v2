@@ -44,6 +44,12 @@ class AssignRoleAction
 
         DB::transaction(function () use ($actor, $target, $roleName, $reason, $version) {
             $locked = User::lockForUpdate()->findOrFail($target->id);
+
+            // The database matches names ignoring case, the guards below do not: refuse anything but the stored name.
+            if (Role::findByName($roleName)->name !== $roleName) {
+                throw new \InvalidArgumentException("Unknown role '{$roleName}'.");
+            }
+
             Gate::forUser($actor)->authorize('changeRole', [$locked, $roleName]);
             app(EffectivePermissionService::class)->assertCurrent($locked, $version);
             $this->assertRules($actor, $locked, $roleName);

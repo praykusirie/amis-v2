@@ -35,6 +35,11 @@ class ChangeRoleDefaultsAction
         DB::transaction(function () use ($actor, $roleName, $permissionNames, $reason, $version) {
             $role = Role::where('name', $roleName)->lockForUpdate()->firstOrFail();
             Gate::forUser($actor)->authorize('roles.manage');
+
+            // Same case trap as role names: the rules below compare strings exactly.
+            if ($role->name !== $roleName || array_diff($permissionNames, Permission::pluck('name')->all()) !== []) {
+                throw new \InvalidArgumentException('Unknown role or permission name.');
+            }
             app(EffectivePermissionService::class)->assertCurrent($role, $version);
 
             $before = $role->permissions()->pluck('name')->all();

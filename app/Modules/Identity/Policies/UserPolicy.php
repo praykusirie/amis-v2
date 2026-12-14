@@ -94,6 +94,13 @@ class UserPolicy
         return $user->can('staff.manage');
     }
 
+    /** Whoever changes an account's email can reset its password, so only admins may change another's. */
+    public function changeEmail(User $user, User $target): bool
+    {
+        return $this->update($user, $target)
+            && ($user->id === $target->id || $user->hasAnyRole(['super_admin', 'admin']));
+    }
+
     public function deactivate(User $user, User $target): bool
     {
         // super_admin is bypassed by Gate::before; this is a fallback for direct policy calls.
