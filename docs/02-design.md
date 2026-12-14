@@ -155,6 +155,9 @@ Enforcement deferred to task 1.6 when classes exist (open item in 03-plan.md).
 - Revoke and reset follow the grant rules: pinned by `super_admin` only, sensitive by `admin` or `super_admin` only.
 - Parent-only accounts are never given a permission.
 - A direct grant of `permissions.user.manage`, `roles.manage`, `staff.manage` or `staff.roles.assign_limited` requires 2FA.
+- Staff import obeys the same rules as the screens: a row for an account the actor may not edit is an error at preview and again
+  at commit; `super_admin` accounts are never updated by import, whoever runs it.
+- Creating an `admin`, on the form or by uploading a file that names the role, needs password confirmation.
 - A non-admin holding `permissions.user.manage` may not grant, revoke or reset for an admin, `super_admin`, head or deputy.
 - Sensitive keys, labels and the other lists live in `config/permissions_catalog.php`.
 - A reason (10+ characters) is required for every revoke, role toggle, reset, pinned or sensitive grant, and role change made
