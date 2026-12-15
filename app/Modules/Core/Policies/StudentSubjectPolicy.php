@@ -13,6 +13,12 @@ class StudentSubjectPolicy
         return $user->can('students.subjects.manage');
     }
 
+    public function viewClass(User $user, SchoolClass $class): bool
+    {
+        return $user->can('students.subjects.manage')
+            && $this->canAccessClassSection($user, $class->id);
+    }
+
     public function create(User $user): bool
     {
         return $user->can('students.subject_assign');

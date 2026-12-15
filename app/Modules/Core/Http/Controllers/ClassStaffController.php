@@ -43,7 +43,7 @@ class ClassStaffController extends Controller
 
     public function index(SchoolClass $schoolClass): Response
     {
-        $this->authorize('viewAny', ClassStaff::class);
+        $this->authorize('viewClass', [ClassStaff::class, $schoolClass]);
 
         $staff = ClassStaff::with('user')
             ->where('class_id', $schoolClass->id)

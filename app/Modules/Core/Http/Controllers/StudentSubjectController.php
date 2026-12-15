@@ -45,7 +45,7 @@ class StudentSubjectController extends Controller
 
     public function index(Request $request, SchoolClass $schoolClass): Response
     {
-        $this->authorize('viewAny', StudentSubject::class);
+        $this->authorize('viewClass', [StudentSubject::class, $schoolClass]);
 
         $yearId = $request->get('academic_year_id');
         $currentYear = AcademicYear::where('is_current', true)->first();

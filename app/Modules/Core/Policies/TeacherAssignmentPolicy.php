@@ -13,6 +13,12 @@ class TeacherAssignmentPolicy
         return $user->can('teaching_load.manage');
     }
 
+    public function viewClass(User $user, SchoolClass $class): bool
+    {
+        return $user->can('teaching_load.manage')
+            && $this->canAccessClassSection($user, $class->id);
+    }
+
     public function create(User $user): bool
     {
         return $user->can('teaching_load.manage');

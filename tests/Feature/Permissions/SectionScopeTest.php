@@ -164,17 +164,6 @@ it('leaks nothing from other sections into lists, counts, search and filters', f
     expect($dropdown)->toBe($expectedClassIds, 'class filter dropdown');
 })->with('scope actors');
 
-it('pins today’s behaviour of the class-level pages: any holder of the permission reads any class (finding F9)', function () {
-    $world = scopeWorld();
-    $head = scopeActor(scopeActors()['head_of_primary']);
-    $statuses = [];
-    foreach (['teacher-assignments.show', 'class-staff.show', 'student-subjects.show'] as $route) {
-        $statuses[$route] = $this->actingAs($head)->get(route($route, $world['sections']['igcse']['class']))->getStatusCode();
-    }
-
-    expect($statuses)->toBe(['teacher-assignments.show' => 200, 'class-staff.show' => 200, 'student-subjects.show' => 200]);
-});
-
 it('keeps class-level pages (teaching load, class staff, student subjects) to the leader’s own sections', function (array $spec) {
     $world = scopeWorld();
     $actor = scopeActor($spec);
@@ -190,8 +179,7 @@ it('keeps class-level pages (teaching load, class staff, student subjects) to th
         }
     }
     expect($errors)->toBe([]);
-})->with('scope actors')
-    ->skip('Finding F9: the class-level pages authorize on the permission alone, so any holder reads any class by id (also with no sections).');
+})->with('scope actors');
 
 it('reaches every secondary section for both deputies, whatever sections they are assigned (Q7)', function (array $spec) {
     $world = scopeWorld();

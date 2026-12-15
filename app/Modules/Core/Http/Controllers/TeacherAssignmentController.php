@@ -44,7 +44,7 @@ class TeacherAssignmentController extends Controller
 
     public function index(Request $request, SchoolClass $schoolClass): Response
     {
-        $this->authorize('viewAny', TeacherAssignment::class);
+        $this->authorize('viewClass', [TeacherAssignment::class, $schoolClass]);
 
         $yearId = $request->get('academic_year_id');
         $query = TeacherAssignment::with(['user', 'subject', 'academicYear'])
