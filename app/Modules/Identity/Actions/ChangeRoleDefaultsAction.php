@@ -92,6 +92,11 @@ class ChangeRoleDefaultsAction
             throw new \InvalidArgumentException('These permissions cannot be a default below admin.');
         }
 
+        if (! $actor->hasRole('super_admin') && $roleName !== 'admin'
+            && array_intersect($added, config('permissions_catalog.two_factor_when_granted')) !== []) {
+            throw new \InvalidArgumentException('Only super_admin may give staff-management permissions to a role other than admin.');
+        }
+
         if ($roleName === 'parent' && $added !== []) {
             throw new \InvalidArgumentException('The parent role holds no permissions.');
         }
