@@ -1,0 +1,71 @@
+permission,super_admin,admin,head_of_primary,head_of_secondary,deputy_lower_secondary,deputy_upper_secondary,homeroom_teacher,assistant_teacher,subject_teacher,exam_reviewer,print_coordinator,admission_officer,accountant,parent,pinned,sensitive,admin_floor,two_factor_on_grant,source,proposed_roles
+students.view,allow,allow,allow,allow,allow,allow,allow,allow,allow,deny,deny,allow,allow,deny,,,,,DESIGN5+USER,
+students.add,allow,allow,allow,allow,allow,allow,allow,allow,deny,deny,deny,allow,deny,deny,,,,,DESIGN5+USER,
+students.edit,allow,allow,allow,allow,allow,allow,allow,allow,deny,deny,deny,allow,deny,deny,,,,,DESIGN5+USER,
+students.delete,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5+V1+USER,
+students.photo,allow,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,allow,deny,deny,,,,,DESIGN5,
+students.subjects.manage,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,"V1(HS,deputies)+DESIGN5",head_of_primary
+students.subject_assign,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,V1(deputies),"head_of_primary head_of_secondary"
+results.save,allow,allow,allow,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,,,,,DESIGN5+V1,
+result_entry_sub_windows,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5,
+reports.generate,allow,allow,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,,,,,DESIGN5,
+reports.twm_toggle,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,V1+DESIGN5,
+rules.manage,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5+V1,
+users.manage,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5+V1,
+users.edit_others,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,yes,,,DESIGN5,
+settings.manage,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5,
+branding.manage,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5,
+management.assign_users,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5,
+homeroom.assign,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5,
+homeroom.manage,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5,
+teaching_load.manage,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,,USER,
+classes.view,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,deny,,,,,DESIGN5(leaders),"homeroom_teacher assistant_teacher subject_teacher exam_reviewer print_coordinator admission_officer accountant"
+classes.manage,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5+V1,
+year_groups.view,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,deny,,,,,none,"head_of_primary head_of_secondary deputy_lower_secondary deputy_upper_secondary homeroom_teacher assistant_teacher subject_teacher exam_reviewer print_coordinator admission_officer accountant"
+year_groups.manage,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,none,"head_of_primary head_of_secondary deputy_lower_secondary deputy_upper_secondary"
+subjects.manage,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5+V1,
+subjects.assign,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5,
+admission.view,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,allow,deny,deny,,,,,DESIGN5+USER,
+admission.manage,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,allow,deny,deny,,,,,DESIGN5+USER,
+admission.review,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5,
+attendance.daily.view,allow,allow,allow,allow,allow,allow,allow,allow,deny,deny,deny,allow,deny,deny,,,,,DESIGN5+USER,
+attendance.daily.manage,allow,allow,allow,allow,deny,deny,allow,allow,deny,deny,deny,deny,deny,deny,,,,,DESIGN5+USER,
+manage_student_sis_data,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5+USER,
+trash.view,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5,
+trash.restore,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5,
+trash.purge,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,yes,,,,USER,
+planning.view,allow,allow,allow,allow,allow,allow,allow,deny,allow,deny,deny,deny,deny,deny,,,,,DESIGN5,
+planning.manage,allow,allow,allow,allow,deny,deny,allow,deny,allow,deny,deny,deny,deny,deny,,,,,DESIGN5,
+planning.manage_all,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,V1+DESIGN5,
+planning.approve,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,V1+DESIGN5,
+accounts.manage,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,allow,deny,,yes,,,DESIGN5+USER+V1,
+parents.manage,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,allow,deny,,yes,,,DESIGN5+USER+V1,
+sms.send,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,allow,deny,,yes,,,DESIGN5(heads)+USER,"deputy_lower_secondary deputy_upper_secondary"
+sms.center,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,yes,yes,,USER,
+sms.audit.all,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,yes,yes,,USER,
+sms.manage,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,yes,,,,USER,
+files.download,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,yes,yes,,USER+V1,
+deputy.all_classes,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,yes,,USER+V1,
+examinations.submit,allow,allow,deny,deny,deny,deny,allow,allow,allow,deny,deny,deny,deny,deny,,,,,DESIGN5,
+examinations.review,allow,allow,deny,deny,deny,deny,deny,deny,deny,allow,deny,deny,deny,deny,,yes,,,USER,
+examinations.print,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,allow,deny,deny,deny,,yes,,,USER,
+examinations.edit_copies,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,allow,deny,deny,deny,,yes,,,USER,
+sections.view,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,deny,,,,,none,"head_of_primary head_of_secondary deputy_lower_secondary deputy_upper_secondary homeroom_teacher assistant_teacher subject_teacher exam_reviewer print_coordinator admission_officer accountant"
+sections.manage,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,yes,,,DESIGN5,
+academic_years.view,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,deny,,,,,none,"head_of_primary head_of_secondary deputy_lower_secondary deputy_upper_secondary homeroom_teacher assistant_teacher subject_teacher exam_reviewer print_coordinator admission_officer accountant"
+academic_years.manage,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,,"DESIGN5(exhaustive lists)",
+terms.view,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,deny,,,,,none,"head_of_primary head_of_secondary deputy_lower_secondary deputy_upper_secondary homeroom_teacher assistant_teacher subject_teacher exam_reviewer print_coordinator admission_officer accountant"
+terms.manage,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,,"DESIGN5(exhaustive lists)",
+level_terms.view,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,deny,,,,,none,"head_of_primary head_of_secondary deputy_lower_secondary deputy_upper_secondary homeroom_teacher assistant_teacher subject_teacher exam_reviewer print_coordinator admission_officer accountant"
+level_terms.manage,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,none,"head_of_primary head_of_secondary deputy_lower_secondary deputy_upper_secondary"
+stream_transfer.manage,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,yes,,,DESIGN5,
+rollover.manage,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,yes,,,DESIGN5,
+staff.view,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,,USER,
+staff.manage,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,yes,USER,
+roles.manage,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,yes,,,yes,USER,
+permissions.user.manage,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,yes,,,yes,USER,
+staff.roles.assign_limited,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,yes,USER,
+guardians.view,allow,allow,allow,allow,allow,allow,allow,allow,deny,deny,deny,allow,allow,deny,,,,,none,"head_of_primary head_of_secondary deputy_lower_secondary deputy_upper_secondary homeroom_teacher assistant_teacher admission_officer accountant"
+guardians.manage,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,allow,deny,deny,,,,,"none(AC deny: USER Q1)","head_of_primary head_of_secondary deputy_lower_secondary deputy_upper_secondary admission_officer"
+students.leave.request,allow,allow,deny,deny,deny,deny,allow,allow,deny,deny,deny,deny,deny,deny,,,,,none,"homeroom_teacher assistant_teacher"
+students.leave.approve,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,,none,
