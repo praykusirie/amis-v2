@@ -1,0 +1,162 @@
+<?php
+
+/*
+| Route -> ability map for the deny-by-default sweep (task 2.3). Written by hand from the controllers and Form Requests.
+| Every named route must appear here (RouteSweepTest fails otherwise), so a new route forces a human to declare who may use it.
+|
+| kind:
+|   ability  who may use it is derived from the permission fixture: 'any' = holds at least one, 'all' = holds every one,
+|            'roles' = an explicit role list (policy rules that are about ownership, not a permission).
+|   self     any signed-in, active, verified user (own profile, own session). Never role-gated.
+|   public   reachable without signing in.
+|   exempt   exercised by its own test, not by the sweep (reason given).
+| body: minimal valid payload. '@thing.prop' reads the sweep world, '#version.staff' / '#version.role' read the optimistic version,
+|       '#uniq' is a fresh unique string, '#future' is a date next week. confirm: true = the request is made with a fresh password confirmation.
+*/
+
+$ability = fn (string $kind, array|string $abilities, array $extra = []) => [
+    'kind' => 'ability', $kind => (array) $abilities,
+] + $extra;
+$any = fn (array|string $a, array $extra = []) => $ability('any', $a, $extra);
+$all = fn (array|string $a, array $extra = []) => $ability('all', $a, $extra);
+$self = ['kind' => 'self'];
+$public = ['kind' => 'public'];
+
+return [
+    // ── Unnamed routes behind auth that the sweep cannot name (matched by URI) ──
+    'unnamed_authenticated_uris' => ['settings'],
+
+    // Findings F4-F6, reported to the owner and not fixed here. For a refused role the route answers $denied instead of 403.
+    // The sweep pins that exact answer, so fixing the route turns it red and forces this entry out; a skipped test holds the intended 403.
+    'known_divergences' => [
+        'class-staff.store' => ['denied' => 302, 'finding' => 'F4: AssignClassStaffController::store turns the authorization failure into a redirect with an error message, not a 403.'],
+    ],
+
+    'routes' => [
+        // public / guest
+        'home' => $public, 'login' => $public, 'password.request' => $public, 'password.email' => $public,
+        'password.reset' => $public, 'password.store' => $public, 'two-factor.login' => $public,
+        'verification.verify' => ['kind' => 'exempt', 'reason' => 'signed URL; covered by Auth/EmailVerificationTest'],
+
+        // self-service (any signed-in user)
+        'dashboard' => $self, 'logout' => $self, 'verification.notice' => $self, 'verification.send' => $self,
+        'password.confirm' => $self, 'password.confirm.store' => $self,
+        'appearance' => $self, 'password.edit' => $self, 'password.update' => $self,
+        'profile.edit' => $self, 'profile.update' => $self, 'profile.photo.update' => $self, 'profile.photo.destroy' => $self,
+        'two-factor.index' => $self, 'two-factor.enable' => $self, 'two-factor.disable' => ['kind' => 'self', 'refused_roles' => ['super_admin', 'admin'], 'reason' => 'design �8: 2FA is mandatory for admin and super_admin'], 'two-factor.confirm' => $self,
+        'two-factor.qr-code' => $self, 'two-factor.recovery-codes' => $self, 'two-factor.recovery-codes.regenerate' => $self,
+        'imports.template.students' => $self, // header-only CSV, no student data
+
+        // academic years and terms
+        'academic-years.index' => $any('academic_years.view'),
+        'academic-years.show' => $any('academic_years.view'),
+        'academic-years.store' => $any('academic_years.manage', ['body' => ['year_label' => '#uniq', 'start_date' => '2090-08-01', 'end_date' => '2091-07-31']]),
+        'academic-years.update' => $any('academic_years.manage', ['body' => ['year_label' => '#uniq', 'start_date' => '2090-08-01', 'end_date' => '2091-07-31']]),
+        'academic-years.set-current' => $any('academic_years.manage'),
+        'terms.store' => $any('terms.manage', ['body' => ['name' => 'Term 9', 'sort_order' => 9, 'start_date' => '2090-09-01', 'end_date' => '2090-12-01']]),
+        'terms.update' => $any('terms.manage', ['body' => ['name' => 'Term 8', 'sort_order' => 8, 'start_date' => '2090-09-01', 'end_date' => '2090-12-01']]),
+        'level-terms.open' => $any('level_terms.manage'),
+        'level-terms.close' => $any('level_terms.manage'),
+        'level-terms.switch-current' => $any('level_terms.manage'),
+        'level-terms.release-results' => $any('level_terms.manage'),
+        'level-terms.unrelease-results' => $any('level_terms.manage'),
+        'level-terms.open-edit-window' => $any('level_terms.manage'),
+        'level-terms.close-edit-window' => $any('level_terms.manage'),
+
+        // sections, year groups, classes, subjects
+        'sections.index' => $any('sections.view'),
+        'sections.edit' => $any('sections.manage'),
+        'sections.store' => $any('sections.manage', ['body' => ['code' => 'sweep_new', 'name' => 'Sweep new']]),
+        'sections.update' => $any('sections.manage', ['body' => ['name' => 'Renamed']]),
+        'sections.destroy' => $any('sections.manage'),
+        'year-groups.index' => $any('year_groups.view'),
+        'year-groups.create' => $any('year_groups.manage'),
+        'year-groups.edit' => $any('year_groups.manage'),
+        'year-groups.store' => $any('year_groups.manage', ['body' => ['section_id' => '@section.id', 'name' => '#uniq']]),
+        'year-groups.update' => $any('year_groups.manage', ['body' => ['name' => '#uniq']]),
+        'year-groups.destroy' => $any('year_groups.manage'),
+        'classes.index' => $any('classes.view'),
+        'classes.create' => $any('classes.manage'),
+        'classes.edit' => $any('classes.manage'),
+        'classes.store' => $any('classes.manage', ['body' => ['year_group_id' => '@yearGroup.id', 'stream' => 'Z']]),
+        'classes.update' => $any('classes.manage', ['body' => ['stream' => 'Y']]),
+        'classes.destroy' => $any('classes.manage'),
+        'subjects.index' => $any('subjects.manage'),
+        'subjects.create' => $any('subjects.manage'),
+        'subjects.edit' => $any('subjects.manage'),
+        'subjects.store' => $any('subjects.manage', ['body' => ['section_id' => '@section.id', 'name' => '#uniq']]),
+        'subjects.update' => $any('subjects.manage', ['body' => ['name' => '#uniq']]),
+        'subjects.deactivate' => $any('subjects.manage'),
+
+        // class staff, teaching load, student subjects
+        'class-staff.index' => $any('homeroom.manage'),
+        'class-staff.show' => $any('homeroom.manage'),
+        'class-staff.store' => $any('homeroom.assign', ['body' => ['user_id' => '@teacher.id', 'role' => 'assistant']]),
+        'class-staff.destroy' => $any('homeroom.assign'),
+        'teacher-assignments.index' => $any('teaching_load.manage'),
+        'teacher-assignments.show' => $any('teaching_load.manage'),
+        'teacher-assignments.store' => $any('teaching_load.manage', ['body' => ['user_id' => '@homeroom.id', 'subject_id' => '@subject.id', 'academic_year_id' => '@academicYear.id']]),
+        'teacher-assignments.destroy' => $any('teaching_load.manage'),
+        'student-subjects.index' => $any('students.subjects.manage'),
+        'student-subjects.show' => $any('students.subjects.manage'),
+        'student-subjects.store' => $any('students.subject_assign', ['body' => ['student_id' => '@student.id', 'subject_id' => '@subject.id', 'academic_year_id' => '@academicYear.id']]),
+        'student-subjects.destroy' => $any('students.subject_assign'),
+
+        // students, leave, guardians
+        'students.index' => $any('students.view'),
+        'students.show' => $any('students.view'),
+        'students.photo' => $any('students.view'),
+        'students.create' => $any('students.add'),
+        'students.store' => $any('students.add', ['body' => ['admission_number' => '#uniq', 'first_name' => 'A', 'last_name' => 'B', 'date_of_birth' => '2015-01-01', 'gender' => 'M', 'nationality' => 'Kenyan', 'class_id' => '@schoolClass.id']]),
+        'students.edit' => $any('students.edit'),
+        'students.update' => $any('students.edit', ['body' => ['admission_number' => '#uniq', 'first_name' => 'A', 'last_name' => 'B', 'date_of_birth' => '2015-01-01', 'gender' => 'M', 'nationality' => 'Kenyan']]),
+        'students.move' => $any('students.edit', ['body' => ['class_id' => '@schoolClass.id']]),
+        'students.photo.update' => $any('students.photo'),
+        'students.photo.destroy' => $any('students.photo'),
+        'students.leave-requests.index' => $any('students.leave.approve'),
+        'students.leave-requests.store' => $any('students.leave.request', ['body' => ['leave_date' => '#future', 'reason' => 'Family event']]),
+        'leave-requests.approve' => $any('students.leave.approve', ['body' => ['review_note' => 'ok']]),
+        'leave-requests.reject' => $any('students.leave.approve', ['body' => ['review_note' => 'no']]),
+        'students.guardians.search' => $all(['students.view', 'guardians.view']),
+        'students.guardians.link' => $any('guardians.manage', ['body' => ['guardian_id' => '@guardian.id', 'relation' => 'Aunt']]),
+        'students.guardians.unlink' => $any('guardians.manage'),
+        'guardians.store' => $any('guardians.manage', ['body' => ['full_name' => 'Pat Doe', 'preferred_channel' => 'sms', 'student_id' => '@student.id', 'relation' => 'Aunt']]),
+        'guardians.edit' => $any('guardians.manage'),
+        'guardians.update' => $any('guardians.manage', ['body' => ['full_name' => 'Pat Doe', 'preferred_channel' => 'sms']]),
+
+        // imports: view/cancel are owner-or-admin on someone else's import; commit is uploader-only
+        'imports.students.create' => $all(['students.add', 'guardians.manage']),
+        'imports.students.store' => $all(['students.add', 'guardians.manage']),
+        'imports.staff.create' => $any('staff.manage'),
+        'imports.staff.store' => $any('staff.manage'),
+        'imports.teaching-load.create' => $any('teaching_load.manage'),
+        'imports.teaching-load.store' => $any('teaching_load.manage'),
+        'imports.show' => ['kind' => 'ability', 'roles' => ['super_admin', 'admin']],
+        'imports.status' => ['kind' => 'ability', 'roles' => ['super_admin', 'admin']],
+        'imports.result' => ['kind' => 'ability', 'roles' => ['super_admin', 'admin']],
+        'imports.export-errors' => ['kind' => 'ability', 'roles' => ['super_admin', 'admin']],
+        'imports.cancel' => ['kind' => 'ability', 'roles' => ['super_admin', 'admin']],
+        'imports.commit' => ['kind' => 'ability', 'roles' => []],
+
+        // staff and access
+        'staff.index' => $any(['staff.view', 'staff.roles.assign_limited']),
+        'staff.show' => $any(['staff.view', 'staff.roles.assign_limited']),
+        'staff.photo' => $any('staff.view'),
+        'staff.create' => $any('staff.manage'),
+        'staff.store' => $any('staff.manage', ['body' => ['email' => '#uniq@example.test', 'role' => 'subject_teacher', 'section_ids' => ['@section.id']]]),
+        'staff.edit' => $any('staff.manage'),
+        'staff.update' => $any('staff.manage', ['body' => ['name' => 'Renamed Teacher']]),
+        'staff.deactivate' => $any('staff.manage'),
+        'staff.reactivate' => $any('staff.manage'),
+        'staff.resend-set-password' => $any('staff.manage'),
+        'staff.photo.update' => $any('staff.manage'),
+        'staff.photo.destroy' => $any('staff.manage'),
+        'identity.user-roles.assign' => $any('staff.roles.assign_limited', ['body' => ['role' => 'subject_teacher', 'reason' => 'Sweep check reason', 'version' => '#version.staff']]),
+        'identity.user-roles.remove' => $any('staff.roles.assign_limited', ['body' => ['reason' => 'Sweep check reason', 'version' => '#version.staff']]),
+        'identity.user-permissions.grant' => $any('permissions.user.manage', ['body' => ['permission' => 'planning.view', 'version' => '#version.staff']]),
+        'identity.user-permissions.revoke' => $any('permissions.user.manage', ['confirm' => true, 'body' => ['permission' => 'planning.view', 'reason' => 'Sweep check reason', 'version' => '#version.staff']]),
+        'identity.user-permissions.reset' => $any('permissions.user.manage', ['confirm' => true, 'body' => ['reason' => 'Sweep check reason', 'version' => '#version.staff']]),
+        'identity.role-permissions.index' => $any('roles.manage'),
+        'identity.role-permissions.update' => $any('roles.manage', ['confirm' => true, 'body' => ['permissions' => ['planning.view'], 'reason' => 'Sweep check reason', 'version' => '#version.role']]),
+    ],
+];
