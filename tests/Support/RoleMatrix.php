@@ -37,6 +37,16 @@ final class RoleMatrix
             && ! in_array($role, ['parent', 'exam_reviewer'], true) && ! ($actor === 'admin' && $role === 'super_admin');
     }
 
+    /** A user holding only $role (admins get confirmed two-factor, as the middleware demands). */
+    public static function plain(string $role, bool $twoFactor = false): User
+    {
+        $factory = $twoFactor || in_array($role, ['super_admin', 'admin'], true) ? User::factory()->withConfirmedTwoFactor() : User::factory();
+        $user = $factory->create();
+        $user->assignRole($role);
+
+        return $user;
+    }
+
     /** @return int[] */
     public static function sectionIds(array $codes): array
     {
