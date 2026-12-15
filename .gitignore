@@ -41,3 +41,7 @@ docs/superpowers/
 
 # Per-task progress notes (plan-conformance checkpoints)
 .claude/notes/
+
+# Hook state (stop-check, pre-push-check)
+.claude/.stop-state.json
+.claude/.prepush-pass.json
