@@ -404,10 +404,11 @@ class RolesAndPermissionsSeeder extends Seeder
         }
 
         // ── 3. New permission → add to already-existing default roles ────────────
+        //    Roles created in this run are skipped: step 4 syncs their full defaults.
         foreach ($newPermissions as $name => $permission) {
             foreach (self::DEFAULTS[$name] as $roleName) {
                 $role = Role::where('name', $roleName)->first();
-                if ($role && ! $role->hasPermissionTo($name)) {
+                if ($role && ! isset($newRoles[$roleName]) && ! $role->hasPermissionTo($name)) {
                     $role->givePermissionTo($permission);
                 }
             }
