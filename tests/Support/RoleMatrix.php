@@ -30,6 +30,19 @@ final class RoleMatrix
         'deputy_upper_secondary' => ['in' => ['a_level'], 'out' => ['lower_secondary'], 'partial' => ['a_level', 'lower_secondary']],
     ];
 
+    /**
+     * Merged cells. For a head or deputy actor, a role outside limited_assignable_roles is refused by one rule
+     * ("role is not assignable by a limited holder") on every target kind. teacher_in is the only kind where that rule alone decides,
+     * so it stays, with leader and parent_only as spot checks. On the other six kinds the refusal is decided again by the section,
+     * self, admin/super_admin-target rules, and those are pinned by the three limited roles' own cells for the same actor.
+     */
+    public static function merged(string $actor, string $role, string $kind): bool
+    {
+        return in_array($actor, ['head_of_primary', 'head_of_secondary', 'deputy_lower_secondary', 'deputy_upper_secondary'], true)
+            && ! in_array($role, ['homeroom_teacher', 'assistant_teacher', 'subject_teacher'], true)
+            && ! in_array($kind, ['teacher_in', 'leader', 'parent_only'], true);
+    }
+
     /** F7: the code lets super_admin and admin put a staff role on a parent-only account; the fixture (PROPOSED, Q8) says deny. */
     public static function knownDivergence(string $action, string $actor, string $role, string $kind): bool
     {

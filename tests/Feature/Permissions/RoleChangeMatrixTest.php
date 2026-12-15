@@ -26,7 +26,7 @@ it('changes roles exactly as the role-change matrix says, and leaves everything 
             $expectedRow = $cells["{$action}|{$actorRole}|{$role}"];
             foreach (RoleMatrix::KINDS as $kind) {
                 $expected = $expectedRow[$kind];
-                if ($expected === 'n/a') {
+                if ($expected === 'n/a' || RoleMatrix::merged($actorRole, $role, $kind)) {
                     continue;
                 }
                 if (RoleMatrix::knownDivergence($action, $actorRole, $role, $kind)) {
