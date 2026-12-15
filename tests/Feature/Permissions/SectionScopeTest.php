@@ -121,11 +121,9 @@ it('keeps every read and write inside the sections the actor works in', function
     $errors = [];
 
     foreach (SCOPE_ALL as $code) {
-        foreach (array_slice(scopeOperations(), 0, $spec['assigned'] === [] ? 4 : 99) as [$name, $needs, $request]) {
+        foreach (scopeOperations() as [$name, $needs, $request]) {
             $expected = array_diff($needs, $held) === [] && scopeVisible($spec, $code, intended: false);
-            DB::beginTransaction();
-            $response = $request($this->actingAs($actor), $world['sections'][$code], $world);
-            DB::rollBack();
+            $response = RoleMatrix::atomic(fn () => $request($this->actingAs($actor), $world['sections'][$code], $world));
             $status = $response->getStatusCode();
             if ($expected ? $status === 403 : $status !== 403) {
                 $errors[] = "{$spec['role']} (".implode('+', $spec['assigned']).') '.($expected ? 'must reach' : 'must NOT reach')." {$name} in {$code} (got {$status})";
@@ -217,15 +215,18 @@ it('stops every leader from moving a student into, or creating one in, a class o
     $errors = [];
 
     DB::beginTransaction();
-    $this->actingAs($actor)->post(route('students.move', $world['sections'][$own]['student']), ['class_id' => $world['sections'][$foreign]['class']->id]);
-    if (Enrollment::where('student_id', $world['sections'][$own]['student']->id)->where('class_id', $world['sections'][$foreign]['class']->id)->exists()) {
-        $errors[] = "{$spec['role']} moved a {$own} student into a {$foreign} class";
+    try {
+        $this->actingAs($actor)->post(route('students.move', $world['sections'][$own]['student']), ['class_id' => $world['sections'][$foreign]['class']->id]);
+        if (Enrollment::where('student_id', $world['sections'][$own]['student']->id)->where('class_id', $world['sections'][$foreign]['class']->id)->exists()) {
+            $errors[] = "{$spec['role']} moved a {$own} student into a {$foreign} class";
+        }
+        $this->actingAs($actor)->post(route('students.store'), ['admission_number' => 'ZZ'.bin2hex(random_bytes(3)), 'first_name' => 'Cr', 'last_name' => 'Eated', 'date_of_birth' => '2015-01-01', 'gender' => 'M', 'nationality' => 'Kenyan', 'class_id' => $world['sections'][$foreign]['class']->id]);
+        if (Student::where('first_name', 'Cr')->exists()) {
+            $errors[] = "{$spec['role']} created a student in a {$foreign} class";
+        }
+    } finally {
+        DB::rollBack();
     }
-    $this->actingAs($actor)->post(route('students.store'), ['admission_number' => 'ZZ'.bin2hex(random_bytes(3)), 'first_name' => 'Cr', 'last_name' => 'Eated', 'date_of_birth' => '2015-01-01', 'gender' => 'M', 'nationality' => 'Kenyan', 'class_id' => $world['sections'][$foreign]['class']->id]);
-    if (Student::where('first_name', 'Cr')->exists()) {
-        $errors[] = "{$spec['role']} created a student in a {$foreign} class";
-    }
-    DB::rollBack();
 
     expect($errors)->toBe([]);
 })->with(array_map(fn ($s) => [$s], array_filter(scopeActors(), fn ($s) => $s['assigned'] !== [])))

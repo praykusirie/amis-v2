@@ -14,12 +14,15 @@ function photoProbe(string $method): array
     $actor = RoleMatrix::plain('accountant'); // holds neither staff.view nor staff.manage
     $staff = User::factory()->create();       // no staff profile
     DB::beginTransaction();
-    $r = test()->actingAs($actor)->{$method}(
-        $method === 'post' ? route('staff.photo.update', $staff) : ($method === 'delete' ? route('staff.photo.destroy', $staff) : route('staff.photo', $staff)),
-        $method === 'post' ? ['photo' => UploadedFile::fake()->create('p.png', 1, 'image/png')] : [],
-    );
-    $created = StaffProfile::where('user_id', $staff->id)->exists();
-    DB::rollBack();
+    try {
+        $r = test()->actingAs($actor)->{$method}(
+            $method === 'post' ? route('staff.photo.update', $staff) : ($method === 'delete' ? route('staff.photo.destroy', $staff) : route('staff.photo', $staff)),
+            $method === 'post' ? ['photo' => UploadedFile::fake()->create('p.png', 1, 'image/png')] : [],
+        );
+        $created = StaffProfile::where('user_id', $staff->id)->exists();
+    } finally {
+        DB::rollBack();
+    }
 
     return [$r->getStatusCode(), $created];
 }

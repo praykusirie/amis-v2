@@ -35,43 +35,46 @@ it('changes roles exactly as the role-change matrix says, and leaves everything 
                 $label = "{$actorRole} must ".($expected === 'allow' ? '' : 'NOT ')."{$action} {$role} ".($action === 'assign' ? 'to' : 'from')." {$kind}";
 
                 DB::beginTransaction();
-                $actingUser = User::findOrFail($actor->id);
-                $target = User::findOrFail($targets[$kind]);
-                if ($action === 'remove') {
-                    $target->assignRole($role);
-                }
-                if ($kind === 'self' && $action === 'remove' && $role === 'super_admin') {
-                    // The grid asks about the LAST active super_admin; the "another one exists" case has its own test.
-                    User::role('super_admin')->whereKeyNot($actor->id)->update(['is_active' => false]);
-                }
-                $target = User::findOrFail($target->id);
-                $before = $target->getRoleNames()->sort()->values()->all();
-
-                $allowed = true;
                 try {
-                    $action === 'assign'
-                        ? (new AssignRoleAction)->execute($actingUser, $target, $role, 'Matrix check reason')
-                        : (new RemoveRoleAction)->execute($actingUser, $target, $role, 'Matrix check reason');
-                } catch (AuthorizationException|InvalidArgumentException|ValidationException) {
-                    $allowed = false;
-                }
-
-                $after = User::findOrFail($target->id)->getRoleNames()->sort()->values()->all();
-                if ($allowed !== ($expected === 'allow')) {
-                    $errors[] = $label;
-                } elseif (! $allowed && $after !== $before) {
-                    $errors[] = "{$label}: refused, but the target's roles changed";
-                } elseif ($allowed) {
-                    $audit = AuditEvent::where('action', $action === 'assign' ? 'role.assigned' : 'role.removed')
-                        ->where('entity_id', (string) $target->id)->latest('id')->first();
-                    $field = $action === 'assign' ? 'role_added' : 'role_removed';
-                    if (! $audit || $audit->actor_id !== $actor->id || ($audit->after_json[$field] ?? null) !== $role
-                        || ($audit->after_json['reason'] ?? null) !== 'Matrix check reason'
-                        || array_diff($before, $audit->before_json['roles'] ?? []) !== []) {
-                        $errors[] = "{$label}: allowed, but the audit row is missing or wrong";
+                    $actingUser = User::findOrFail($actor->id);
+                    $target = User::findOrFail($targets[$kind]);
+                    if ($action === 'remove') {
+                        $target->assignRole($role);
                     }
+                    if ($kind === 'self' && $action === 'remove' && $role === 'super_admin') {
+                        // The grid asks about the LAST active super_admin; the "another one exists" case has its own test.
+                        User::role('super_admin')->whereKeyNot($actor->id)->update(['is_active' => false]);
+                    }
+                    $target = User::findOrFail($target->id);
+                    $before = $target->getRoleNames()->sort()->values()->all();
+
+                    $allowed = true;
+                    try {
+                        $action === 'assign'
+                            ? (new AssignRoleAction)->execute($actingUser, $target, $role, 'Matrix check reason')
+                            : (new RemoveRoleAction)->execute($actingUser, $target, $role, 'Matrix check reason');
+                    } catch (AuthorizationException|InvalidArgumentException|ValidationException) {
+                        $allowed = false;
+                    }
+
+                    $after = User::findOrFail($target->id)->getRoleNames()->sort()->values()->all();
+                    if ($allowed !== ($expected === 'allow')) {
+                        $errors[] = $label;
+                    } elseif (! $allowed && $after !== $before) {
+                        $errors[] = "{$label}: refused, but the target's roles changed";
+                    } elseif ($allowed) {
+                        $audit = AuditEvent::where('action', $action === 'assign' ? 'role.assigned' : 'role.removed')
+                            ->where('entity_id', (string) $target->id)->latest('id')->first();
+                        $field = $action === 'assign' ? 'role_added' : 'role_removed';
+                        if (! $audit || $audit->actor_id !== $actor->id || ($audit->after_json[$field] ?? null) !== $role
+                            || ($audit->after_json['reason'] ?? null) !== 'Matrix check reason'
+                            || array_diff($before, $audit->before_json['roles'] ?? []) !== []) {
+                            $errors[] = "{$label}: allowed, but the audit row is missing or wrong";
+                        }
+                    }
+                } finally {
+                    DB::rollBack();
                 }
-                DB::rollBack();
             }
         }
     }

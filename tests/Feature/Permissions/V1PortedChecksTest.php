@@ -11,7 +11,6 @@ use App\Modules\Core\Models\YearGroup;
 use App\Modules\Core\Support\ReportsGenerateAuthorizer;
 use App\Modules\Imports\Models\Import;
 use Database\Seeders\SectionSeeder;
-use Illuminate\Support\Facades\DB;
 use Tests\Support\MatrixFixture as Matrix;
 use Tests\Support\RoleMatrix;
 use Tests\Support\RouteSweep as Sweep;
@@ -58,10 +57,7 @@ it('shows a button only when the endpoint behind it accepts the action', functio
             continue; // the page itself is not shown to this role
         }
         $shown = (bool) $props($pageResponse, $flag);
-        DB::beginTransaction();
-        $response = $this->actingAs($user)->{$method}(route($write, $writeParams), $body($write));
-        $wasRefused = $refused($response);
-        DB::rollBack();
+        $wasRefused = RoleMatrix::atomic(fn () => $refused($this->actingAs($user)->{$method}(route($write, $writeParams), $body($write))));
         if ($shown === $wasRefused) {
             $errors[] = "{$role}: {$page} shows {$flag}=".json_encode($shown)." but {$write} ".($wasRefused ? 'refuses' : 'accepts');
         }
@@ -88,9 +84,7 @@ it('keeps super_admin accounts out of every other account’s lists, pages and w
         $errors[] = "{$role}: the staff list shows a super_admin";
     }
     foreach ([['get', 'staff.show'], ['get', 'staff.edit'], ['patch', 'staff.update'], ['patch', 'staff.deactivate'], ['get', 'staff.photo'], ['post', 'identity.user-permissions.grant']] as [$method, $route]) {
-        DB::beginTransaction();
-        $status = $this->actingAs($actor)->{$method}(route($route, $super), ['name' => 'X', 'permission' => 'planning.view', 'version' => 'v'])->getStatusCode();
-        DB::rollBack();
+        $status = RoleMatrix::atomic(fn () => $this->actingAs($actor)->{$method}(route($route, $super), ['name' => 'X', 'permission' => 'planning.view', 'version' => 'v'])->getStatusCode());
         if ($status !== 403 && ! ($route === 'staff.photo' && $status === 404)) {
             $errors[] = "{$role} reached {$route} on a super_admin (got {$status})";
         }

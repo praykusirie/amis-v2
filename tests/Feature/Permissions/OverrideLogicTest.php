@@ -7,9 +7,11 @@ use App\Modules\Identity\Actions\RemoveRoleAction;
 use App\Modules\Identity\Actions\ResetUserPermissionsAction;
 use App\Modules\Identity\Actions\RevokePermissionAction;
 use App\Modules\Identity\Services\EffectivePermissionService;
+use Database\Seeders\SectionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\Support\MatrixFixture as Matrix;
 use Tests\Support\RoleMatrix;
@@ -137,9 +139,10 @@ it('refuses a crafted grant of a pinned permission, from admin and from super_ad
 it('refuses a role-level toggle of a pinned permission, on super_admin and on parent, and without a reason', function () {
     $super = ovUser('super_admin');
     $confirm = ['auth.password_confirmed_at' => time()];
-    $role = Spatie\Permission\Models\Role::findByName('subject_teacher');
+    $role = Role::findByName('subject_teacher');
     $version = app(EffectivePermissionService::class)->roleVersion($role);
     $before = $role->permissions()->pluck('name')->sort()->values()->all();
+    $superBefore = Role::findByName('super_admin')->permissions()->count();
 
     $this->actingAs($super)->withSession($confirm)->patch(route('identity.role-permissions.update', 'subject_teacher'), [
         'permissions' => [...$before, 'trash.purge'], 'reason' => OV_REASON, 'version' => $version,
@@ -148,26 +151,34 @@ it('refuses a role-level toggle of a pinned permission, on super_admin and on pa
         'permissions' => $before, 'reason' => 'short', 'version' => $version,
     ]);
     $this->actingAs($super)->withSession($confirm)->patch(route('identity.role-permissions.update', 'parent'), [
-        'permissions' => ['students.view'], 'reason' => OV_REASON, 'version' => app(EffectivePermissionService::class)->roleVersion(Spatie\Permission\Models\Role::findByName('parent')),
+        'permissions' => ['students.view'], 'reason' => OV_REASON, 'version' => app(EffectivePermissionService::class)->roleVersion(Role::findByName('parent')),
     ]);
     $this->actingAs($super)->withSession($confirm)->patch(route('identity.role-permissions.update', 'super_admin'), [
-        'permissions' => ['students.view'], 'reason' => OV_REASON, 'version' => app(EffectivePermissionService::class)->roleVersion(Spatie\Permission\Models\Role::findByName('super_admin')),
+        'permissions' => ['students.view'], 'reason' => OV_REASON, 'version' => app(EffectivePermissionService::class)->roleVersion(Role::findByName('super_admin')),
     ]);
 
     expect($role->fresh()->permissions()->pluck('name')->sort()->values()->all())->toBe($before)
-        ->and(Spatie\Permission\Models\Role::findByName('parent')->permissions()->count())->toBe(0);
+        ->and(Role::findByName('parent')->permissions()->count())->toBe(0)
+        ->and(Role::findByName('super_admin')->permissions()->count())->toBe($superBefore);
+
+    $harmless = collect(config('permissions_catalog.sensitive'))->merge(config('permissions_catalog.pinned'))->merge($before)->pipe(fn ($skip) => Permission::pluck('name')->diff($skip)->first());
+    // Control: the same request shape with a harmless permission succeeds, so the refusals above were about the pinned key.
+    $this->actingAs($super)->withSession($confirm)->patch(route('identity.role-permissions.update', 'subject_teacher'), [
+        'permissions' => [...$before, $harmless], 'reason' => OV_REASON, 'version' => $version,
+    ])->assertSessionHasNoErrors();
+    expect($role->fresh()->permissions()->pluck('name')->all())->toContain($harmless);
 });
 
 it('refuses a role toggle from anyone but super_admin', function (string $role) {
     $actor = ovUser($role);
-    $before = Spatie\Permission\Models\Role::findByName('subject_teacher')->permissions()->count();
+    $before = Role::findByName('subject_teacher')->permissions()->count();
 
     $response = $this->actingAs($actor)->withSession(['auth.password_confirmed_at' => time()])->patch(route('identity.role-permissions.update', 'subject_teacher'), [
         'permissions' => [], 'reason' => OV_REASON, 'version' => 'x',
     ]);
 
     $response->assertForbidden();
-    expect(Spatie\Permission\Models\Role::findByName('subject_teacher')->permissions()->count())->toBe($before);
+    expect(Role::findByName('subject_teacher')->permissions()->count())->toBe($before);
 })->with(['admin', 'head_of_primary', 'subject_teacher']);
 
 it('needs a recent password confirmation to revoke, reset or grant a sensitive permission', function () {
@@ -283,7 +294,7 @@ it('keeps an admin off super_admin, off themselves and off pinned grants', funct
 });
 
 it('does nothing for a sectionless leader and for someone else’s section', function () {
-    (new Database\Seeders\SectionSeeder)->run();
+    (new SectionSeeder)->run();
     $teacher = ovUser('subject_teacher');
     $teacher->sections()->sync(RoleMatrix::sectionIds(['primary']));
     $sectionless = ovUser('head_of_primary');

@@ -5,6 +5,7 @@ namespace Tests\Support;
 use App\Models\User;
 use App\Modules\Core\Models\Section;
 use Database\Seeders\SectionSeeder;
+use Illuminate\Support\Facades\DB;
 
 /** Users and sections for the role-change matrix: one actor per leader role and one target per target kind. */
 final class RoleMatrix
@@ -33,14 +34,25 @@ final class RoleMatrix
     /**
      * Merged cells. For a head or deputy actor, a role outside limited_assignable_roles is refused by one rule
      * ("role is not assignable by a limited holder") on every target kind. teacher_in is the only kind where that rule alone decides,
-     * so it stays, with leader and parent_only as spot checks. On the other six kinds the refusal is decided again by the section,
+     * so it stays, with leader, parent_only and self (the escalation case) as spot checks. On the other six kinds the refusal is decided again by the section,
      * self, admin/super_admin-target rules, and those are pinned by the three limited roles' own cells for the same actor.
      */
     public static function merged(string $actor, string $role, string $kind): bool
     {
         return in_array($actor, ['head_of_primary', 'head_of_secondary', 'deputy_lower_secondary', 'deputy_upper_secondary'], true)
             && ! in_array($role, ['homeroom_teacher', 'assistant_teacher', 'subject_teacher'], true)
-            && ! in_array($kind, ['teacher_in', 'leader', 'parent_only'], true);
+            && ! in_array($kind, ['teacher_in', 'leader', 'parent_only', 'self'], true);
+    }
+
+    /** Runs $fn inside a savepoint that is always rolled back, even when $fn throws. */
+    public static function atomic(callable $fn): mixed
+    {
+        DB::beginTransaction();
+        try {
+            return $fn();
+        } finally {
+            DB::rollBack();
+        }
     }
 
     /** F7: the code lets super_admin and admin put a staff role on a parent-only account; the fixture (PROPOSED, Q8) says deny. */

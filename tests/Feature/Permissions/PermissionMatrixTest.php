@@ -38,7 +38,7 @@ it('still diverges from the fixture where a finding is recorded (remove the entr
     $user->assignRole($role);
     $expected = collect(Matrix::rows())->firstWhere('permission', $permission)[$role] === 'allow';
 
-    expect(Gate::forUser($user)->allows($permission))->not->toBe($expected, "{$key} now matches the fixture: delete it from KNOWN_DIVERGENCES. {$reason}");
+    $this->assertNotSame($expected, Gate::forUser($user)->allows($permission), "{$key} now matches the fixture: delete it from KNOWN_DIVERGENCES. {$reason}");
 })->with(fn () => collect(Matrix::KNOWN_DIVERGENCES)->map(fn ($reason, $key) => [$key, $reason])->all());
 
 it('has the cell the fixture expects', function (string $key, string $reason) {
@@ -49,7 +49,7 @@ it('has the cell the fixture expects', function (string $key, string $reason) {
 
     expect(Gate::forUser($user)->allows($permission))->toBe($expected, "{$key}: {$reason}");
 })->with(fn () => collect(Matrix::KNOWN_DIVERGENCES)->map(fn ($reason, $key) => [$key, $reason])->all())
-    ->skip('Real bug, reported as a finding; the owner decides (fixture is the intended value).');
+    ->skip('Finding F1: skipped, not passing. Seeder gives accountant guardians.manage; fixture (intended value) says deny. The owner decides.');
 
 // ── Completeness guard ───────────────────────────────────────────────────────
 
@@ -57,9 +57,9 @@ it('lists every stored permission in the fixture and nothing else', function () 
     $stored = Permission::pluck('name')->sort()->values()->all();
     $fixture = collect(Matrix::permissions())->sort()->values()->all();
 
-    expect(array_values(array_diff($stored, $fixture)))->toBe([], 'permission exists but is missing from the fixture: decide who holds it')
-        ->and(array_values(array_diff($fixture, $stored)))->toBe([], 'fixture lists a permission that does not exist')
-        ->and(count($fixture))->toBe(count(array_unique($fixture)), 'duplicate fixture row');
+    $this->assertSame([], array_values(array_diff($stored, $fixture)), 'permission exists but is missing from the fixture: decide who holds it');
+    $this->assertSame([], array_values(array_diff($fixture, $stored)), 'fixture lists a permission that does not exist');
+    $this->assertSame(count($fixture), count(array_unique($fixture)), 'duplicate fixture row');
 });
 
 it('has a fixture column for every stored role and nothing else', function () {

@@ -31,40 +31,43 @@ it('changes a role through the route as the matrix says, with a full audit row',
             $want = RoleMatrix::knownDivergence($action, $actorRole, $role, $kind) ? 'allow' : $expected[$kind];
             $label = "{$actorRole} ".($want === 'allow' ? 'may' : 'must NOT')." {$action} {$role} via HTTP on {$kind}";
             DB::beginTransaction();
-            $target = User::findOrFail($targets[$kind]);
-            if ($action === 'remove') {
-                $target->assignRole($role);
-            }
-            $target = User::findOrFail($target->id);
-            $before = $target->getRoleNames()->sort()->values()->all();
-            $auditsBefore = AuditEvent::count();
-            $version = app(EffectivePermissionService::class)->userVersion($target);
-            $body = ['reason' => 'Matrix check reason', 'version' => $version];
-
-            $call = $this->actingAs(User::findOrFail($actor->id))->withHeader('User-Agent', HTTP_AGENT)->withServerVariables(['REMOTE_ADDR' => HTTP_IP]);
-            $response = $action === 'assign'
-                ? $call->post(route('identity.user-roles.assign', $target), $body + ['role' => $role])
-                : $call->delete(route('identity.user-roles.remove', [$target, $role]), $body);
-
-            $after = User::findOrFail($target->id)->getRoleNames()->sort()->values()->all();
-            $audit = AuditEvent::count() > $auditsBefore ? AuditEvent::latest('id')->first() : null;
-            $refused = $response->getStatusCode() === 403 || ($response->isRedirect() && session()->has('errors'));
-
-            if ($want === 'allow') {
-                if ($refused || ! $response->isRedirect()) {
-                    $errors[] = "{$label}: refused (status {$response->getStatusCode()})";
-                } elseif (! $audit || $audit->actor_id !== $actor->id || $audit->entity_id !== (string) $target->id
-                    || $audit->ip_address !== HTTP_IP || $audit->user_agent !== HTTP_AGENT
-                    || ($audit->after_json['reason'] ?? null) !== 'Matrix check reason'
-                    || ! isset($audit->before_json['roles'], $audit->after_json['roles'])) {
-                    $errors[] = "{$label}: audit row incomplete";
+            try {
+                $target = User::findOrFail($targets[$kind]);
+                if ($action === 'remove') {
+                    $target->assignRole($role);
                 }
-            } elseif (! $refused) {
-                $errors[] = "{$label}: was not refused (status {$response->getStatusCode()})";
-            } elseif ($after !== $before || $audit !== null) {
-                $errors[] = "{$label}: refused, but something changed";
+                $target = User::findOrFail($target->id);
+                $before = $target->getRoleNames()->sort()->values()->all();
+                $auditsBefore = AuditEvent::count();
+                $version = app(EffectivePermissionService::class)->userVersion($target);
+                $body = ['reason' => 'Matrix check reason', 'version' => $version];
+
+                $call = $this->actingAs(User::findOrFail($actor->id))->withHeader('User-Agent', HTTP_AGENT)->withServerVariables(['REMOTE_ADDR' => HTTP_IP]);
+                $response = $action === 'assign'
+                    ? $call->post(route('identity.user-roles.assign', $target), $body + ['role' => $role])
+                    : $call->delete(route('identity.user-roles.remove', [$target, $role]), $body);
+
+                $after = User::findOrFail($target->id)->getRoleNames()->sort()->values()->all();
+                $audit = AuditEvent::count() > $auditsBefore ? AuditEvent::latest('id')->first() : null;
+                $refused = $response->getStatusCode() === 403 || ($response->isRedirect() && session()->has('errors'));
+
+                if ($want === 'allow') {
+                    if ($refused || ! $response->isRedirect()) {
+                        $errors[] = "{$label}: refused (status {$response->getStatusCode()})";
+                    } elseif (! $audit || $audit->actor_id !== $actor->id || $audit->entity_id !== (string) $target->id
+                        || $audit->ip_address !== HTTP_IP || $audit->user_agent !== HTTP_AGENT
+                        || ($audit->after_json['reason'] ?? null) !== 'Matrix check reason'
+                        || ! isset($audit->before_json['roles'], $audit->after_json['roles'])) {
+                        $errors[] = "{$label}: audit row incomplete";
+                    }
+                } elseif (! $refused) {
+                    $errors[] = "{$label}: was not refused (status {$response->getStatusCode()})";
+                } elseif ($after !== $before || $audit !== null) {
+                    $errors[] = "{$label}: refused, but something changed";
+                }
+            } finally {
+                DB::rollBack();
             }
-            DB::rollBack();
         }
     }
 
