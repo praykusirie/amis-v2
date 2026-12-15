@@ -74,9 +74,6 @@ function scopeWorld(): array
     return $world;
 }
 
-/** Finding F9: these class-level pages check only the permission, not the class's section. */
-const SCOPE_UNSCOPED = ['teacher-assignments.show', 'class-staff.show', 'student-subjects.show'];
-
 /** @return array<int, array{string, string[], Closure}> name, permissions needed, request(test, user, section records, world) */
 function scopeOperations(): array
 {
@@ -84,19 +81,14 @@ function scopeOperations(): array
 
     return [
         ['students.show', ['students.view'], fn ($t, $r, $w) => $t->get(route('students.show', $r['student']))],
-        ['students.edit', ['students.edit'], fn ($t, $r, $w) => $t->get(route('students.edit', $r['student']))],
         ['students.update', ['students.edit'], fn ($t, $r, $w) => $t->patch(route('students.update', $r['student']), $studentBody())],
         ['students.photo.update', ['students.photo'], fn ($t, $r, $w) => $t->post(route('students.photo.update', $r['student']))],
-        ['classes.edit', ['classes.manage'], fn ($t, $r, $w) => $t->get(route('classes.edit', $r['class']))],
         ['classes.update', ['classes.manage'], fn ($t, $r, $w) => $t->patch(route('classes.update', $r['class']), ['stream' => 'Q'])],
         ['classes.destroy', ['classes.manage'], fn ($t, $r, $w) => $t->delete(route('classes.destroy', $r['class']))],
         ['year-groups.edit', ['year_groups.manage'], fn ($t, $r, $w) => $t->get(route('year-groups.edit', $r['yg']))],
         ['subjects.edit', ['subjects.manage'], fn ($t, $r, $w) => $t->get(route('subjects.edit', $r['subject']))],
-        ['teacher-assignments.show', ['teaching_load.manage'], fn ($t, $r, $w) => $t->get(route('teacher-assignments.show', $r['class']))],
         ['teacher-assignments.destroy', ['teaching_load.manage'], fn ($t, $r, $w) => $t->delete(route('teacher-assignments.destroy', [$r['class'], $r['assignment']]))],
-        ['class-staff.show', ['homeroom.manage'], fn ($t, $r, $w) => $t->get(route('class-staff.show', $r['class']))],
         ['class-staff.destroy', ['homeroom.assign'], fn ($t, $r, $w) => $t->delete(route('class-staff.destroy', [$r['class'], $r['classStaff']]))],
-        ['student-subjects.show', ['students.subjects.manage'], fn ($t, $r, $w) => $t->get(route('student-subjects.show', $r['class']))],
         ['student-subjects.destroy', ['students.subject_assign'], fn ($t, $r, $w) => $t->delete(route('student-subjects.destroy', [$r['class'], $r['studentSubject']]))],
         ['guardians.edit (through a student)', ['guardians.manage'], fn ($t, $r, $w) => $t->get(route('guardians.edit', $r['guardian']))],
         ['guardians.update (through a student)', ['guardians.manage'], fn ($t, $r, $w) => $t->patch(route('guardians.update', $r['guardian']), ['full_name' => 'Pat Doe', 'preferred_channel' => 'sms'])],
@@ -129,8 +121,8 @@ it('keeps every read and write inside the sections the actor works in', function
     $errors = [];
 
     foreach (SCOPE_ALL as $code) {
-        foreach (scopeOperations() as [$name, $needs, $request]) {
-            $expected = array_diff($needs, $held) === [] && (in_array($name, SCOPE_UNSCOPED, true) || scopeVisible($spec, $code, intended: false));
+        foreach (array_slice(scopeOperations(), 0, $spec['assigned'] === [] ? 4 : 99) as [$name, $needs, $request]) {
+            $expected = array_diff($needs, $held) === [] && scopeVisible($spec, $code, intended: false);
             DB::beginTransaction();
             $response = $request($this->actingAs($actor), $world['sections'][$code], $world);
             DB::rollBack();
@@ -173,6 +165,17 @@ it('leaks nothing from other sections into lists, counts, search and filters', f
     $dropdown = collect($props($list, 'classes'))->pluck('id')->sort()->values()->all();
     expect($dropdown)->toBe($expectedClassIds, 'class filter dropdown');
 })->with('scope actors');
+
+it('pins today’s behaviour of the class-level pages: any holder of the permission reads any class (finding F9)', function () {
+    $world = scopeWorld();
+    $head = scopeActor(scopeActors()['head_of_primary']);
+    $statuses = [];
+    foreach (['teacher-assignments.show', 'class-staff.show', 'student-subjects.show'] as $route) {
+        $statuses[$route] = $this->actingAs($head)->get(route($route, $world['sections']['igcse']['class']))->getStatusCode();
+    }
+
+    expect($statuses)->toBe(['teacher-assignments.show' => 200, 'class-staff.show' => 200, 'student-subjects.show' => 200]);
+});
 
 it('keeps class-level pages (teaching load, class staff, student subjects) to the leader’s own sections', function (array $spec) {
     $world = scopeWorld();

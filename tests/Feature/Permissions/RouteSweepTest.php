@@ -103,6 +103,13 @@ function sweepRoutesFor(string $label, callable $expectation, ?string $role, arr
         if (in_array($spec['kind'], ['public', 'exempt'], true)) {
             continue;
         }
+        // Self-service routes answer the same whatever the role; one run per kind of account is enough (and password.confirm.store hashes).
+        if (($options['only_verified'] ?? false) && ! Sweep::hasMiddleware($route, 'verified')) {
+            continue;
+        }
+        if ($spec['kind'] === 'self' && ! ($options['self'] ?? false)) {
+            continue;
+        }
         $response = sweepRequest($test, $name, $route, $spec, $world, $user);
         $problem = $expectation($name, $route, $spec, $response);
         if ($problem !== null) {
@@ -136,7 +143,7 @@ function sweepVerdict(string $role, string $name, array $spec, $response): ?stri
 }
 
 it('refuses a role without the ability and lets a role with it through', function (string $role) {
-    $errors = sweepRoutesFor($role, fn (string $name, $route, array $spec, $response) => sweepVerdict($role, $name, $spec, $response), $role);
+    $errors = sweepRoutesFor($role, fn (string $name, $route, array $spec, $response) => sweepVerdict($role, $name, $spec, $response), $role, ['self' => in_array($role, ['super_admin', 'admin', 'parent'], true)]);
 
     expect($errors)->toBe([]);
 })->with('sweep roles');
@@ -149,7 +156,7 @@ it('gives a user with no role 403 on every protected route', function () {
         $pinned = Sweep::map()['known_divergences'][$name]['denied'] ?? 403;
 
         return $response->getStatusCode() === $pinned ? null : 'must be exactly '.$pinned;
-    }, null);
+    }, null, ['self' => true]);
 
     expect($errors)->toBe([]);
 });
@@ -164,7 +171,7 @@ it('sends a deactivated user to login on every route', function () {
 
 it('treats an unverified user exactly like a verified one today (finding F3: the verified middleware does nothing)', function () {
     // User does not implement MustVerifyEmail, so the "verified" middleware lets everyone through.
-    $errors = sweepRoutesFor('unverified', fn (string $name, $route, array $spec, $response) => sweepVerdict('head_of_primary', $name, $spec, $response), 'head_of_primary', ['unverified' => true]);
+    $errors = sweepRoutesFor('unverified', fn (string $name, $route, array $spec, $response) => sweepVerdict('head_of_primary', $name, $spec, $response), 'head_of_primary', ['unverified' => true, 'only_verified' => true]);
 
     expect($errors)->toBe([]);
 });

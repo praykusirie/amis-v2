@@ -7,6 +7,7 @@ use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Student;
 use App\Modules\Core\Models\Subject;
 use App\Modules\Core\Models\TeacherAssignment;
+use App\Modules\Core\Models\YearGroup;
 use App\Modules\Core\Support\ReportsGenerateAuthorizer;
 use App\Modules\Imports\Models\Import;
 use Database\Seeders\SectionSeeder;
@@ -102,7 +103,7 @@ it('keeps super_admin accounts out of every other account’s lists, pages and w
 
 it('lets a teacher read and write only the classes they teach or own', function () {
     $world = new World('primary');
-    $otherClass = SchoolClass::factory()->create(['year_group_id' => $world->yearGroup->id]);
+    $otherClass = SchoolClass::factory()->create(['year_group_id' => YearGroup::factory()->create(['section_id' => $world->section->id])->id]);
     $otherStudent = Student::factory()->create();
     Enrollment::factory()->create(['student_id' => $otherStudent->id, 'academic_year_id' => $world->academicYear->id, 'class_id' => $otherClass->id]);
 
