@@ -217,8 +217,7 @@ it('stops every leader from moving a student into, or creating one in, a class o
     }
 
     expect($errors)->toBe([]);
-})->with(array_map(fn ($s) => [$s], array_filter(scopeActors(), fn ($s) => $s['assigned'] !== [])))
-    ->skip('Finding F10: students.move / students.store do not check the destination class section.');
+})->with(array_map(fn ($s) => [$s], array_filter(scopeActors(), fn ($s) => $s['assigned'] !== [])));
 
 // ── Direct-ID access to other people's imports (IDOR) ────────────────────────
 
