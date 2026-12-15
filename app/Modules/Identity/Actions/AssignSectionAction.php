@@ -28,7 +28,7 @@ class AssignSectionAction
      *
      * @throws \InvalidArgumentException
      */
-    public function execute(?User $actor, User $target, array $sectionIds): void
+    public function execute(?User $actor, User $target, array $sectionIds, ?string $reason = null): void
     {
         $this->authorize($actor, $target);
 
@@ -36,7 +36,7 @@ class AssignSectionAction
 
         $this->validateSectionRestrictions($target, $sections);
 
-        DB::transaction(function () use ($actor, $target, $sectionIds, $sections) {
+        DB::transaction(function () use ($actor, $target, $sectionIds, $sections, $reason) {
             $before = $target->sections->pluck('id')->toArray();
             $target->sections()->sync($sectionIds);
 
@@ -46,7 +46,7 @@ class AssignSectionAction
                 User::class,
                 $target->id,
                 ['sections' => $before],
-                ['sections' => $sections->pluck('id')->toArray()],
+                array_filter(['sections' => $sections->pluck('id')->toArray(), 'reason' => $reason], fn ($value) => $value !== null),
             );
         });
     }

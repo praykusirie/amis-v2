@@ -3,6 +3,7 @@
 namespace App\Modules\Imports\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Services\AuditService;
 use App\Modules\Identity\Http\Controllers\ConfirmsPassword;
@@ -115,9 +116,22 @@ class ImportController extends Controller
         $file = $request->file('file');
         $storedPath = $file->store('imports', 'private');
 
-        // Same rule as the access screen: handing out admin needs a recent password.
-        if (! $this->passwordRecentlyConfirmed($request)
-            && StaffRoleColumns::fileAsksForAdmin(Storage::disk('private')->path($storedPath))) {
+        // Same rules as the access screen: handing out admin, or changing roles or sections of existing staff,
+        // needs a recent password, and a reason for the changes.
+        $asks = StaffRoleColumns::scan(
+            Storage::disk('private')->path($storedPath),
+            array_flip(array_map('strtolower', User::pluck('email')->all())),
+        );
+        $changesAccess = $request->boolean('update_roles') || $asks['sections'];
+        $reason = trim((string) $request->input('reason'));
+
+        if ($changesAccess && mb_strlen($reason) < 10) {
+            Storage::disk('private')->delete($storedPath);
+
+            return back()->withErrors(['reason' => 'Give a reason of at least 10 characters for role or section changes.']);
+        }
+
+        if (($changesAccess || $asks['admin']) && ! $this->passwordRecentlyConfirmed($request)) {
             Storage::disk('private')->delete($storedPath);
 
             return redirect()->guest(route('password.confirm'));
@@ -132,6 +146,7 @@ class ImportController extends Controller
             'options' => [
                 'send_now' => $request->boolean('send_now'),
                 'update_roles' => $request->boolean('update_roles'),
+                'reason' => $changesAccess ? $reason : null,
             ],
         ]);
 
@@ -182,9 +197,9 @@ class ImportController extends Controller
     {
         $this->authorize('create', [Import::class, $import->type]);
 
-        // The password check happens at upload, so a staff file is committed by its uploader only.
+        // The password check happens at upload, so a file is committed by its uploader only.
         // Not a policy rule: Gate::before would let a super_admin past it.
-        abort_if($import->type === 'staff' && $import->user_id !== $request->user()->id, 403);
+        abort_if($import->user_id !== $request->user()->id, 403);
 
         if (! in_array($import->status, ['ready'], true)) {
             return back()->withErrors(['import' => 'Import is not ready to commit.']);

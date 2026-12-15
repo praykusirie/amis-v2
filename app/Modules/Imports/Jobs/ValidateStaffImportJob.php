@@ -11,6 +11,7 @@ use App\Modules\Imports\Models\ImportRow;
 use App\Modules\Imports\Support\ClassResolver;
 use App\Modules\Imports\Support\FileParser;
 use App\Modules\Imports\Support\StaffHeaderMapper;
+use App\Modules\Imports\Support\StaffImportChecks;
 use App\Modules\Imports\Support\StaffRoleColumns;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -239,10 +240,19 @@ class ValidateStaffImportJob implements ShouldQueue
             if (isset($payload['existing_user_id'])) {
                 $target = User::findOrFail($payload['existing_user_id']);
 
-                if ($target->hasRole('super_admin') || Gate::forUser($actor)->denies('update', $target)) {
+                if ($target->id === $actor->id) {
+                    $messages[] = ['level' => 'error', 'text' => 'You may not change your own account through an import.'];
+                    $status = 'error';
+                } elseif ($target->hasRole('super_admin') || Gate::forUser($actor)->denies('update', $target)) {
                     $messages[] = ['level' => 'error', 'text' => 'You may not edit this account.'];
                     $status = 'error';
                 }
+            }
+
+            // The same rules as the staff edit form.
+            foreach (StaffImportChecks::fieldErrors($payload) as $problem) {
+                $messages[] = ['level' => 'error', 'text' => $problem];
+                $status = 'error';
             }
 
             $this->saveRow($import, $rowNum, $payload, $status, $messages, null);

@@ -30,23 +30,37 @@ class StaffRoleColumns
         return in_array(strtolower(trim((string) $value)), ['true', '1', 'yes', 'y'], true);
     }
 
-    /** Whether any row of the file asks for the admin role. An unreadable file asks for nothing: validation fails it. */
-    public static function fileAsksForAdmin(string $path): bool
+    /**
+     * What an uploaded file asks for: the admin role, or sections for accounts that already exist.
+     * An unreadable file asks for nothing: validation fails it.
+     *
+     * @param  array<string, mixed>  $existingEmails  lowercased emails as keys
+     * @return array{admin: bool, sections: bool}
+     */
+    public static function scan(string $path, array $existingEmails): array
     {
+        $asks = ['admin' => false, 'sections' => false];
+
         try {
             $parsed = FileParser::parse($path, pathinfo($path, PATHINFO_EXTENSION));
         } catch (\Throwable) {
-            return false;
+            return $asks;
         }
 
         $canonical = StaffHeaderMapper::map($parsed['headers'])['canonical'];
 
         foreach ($parsed['rows'] as $row) {
             if (self::isAdminFlag($row, $canonical) || in_array('admin', self::tokens($row, $canonical), true)) {
-                return true;
+                $asks['admin'] = true;
+            }
+
+            $email = strtolower(trim((string) StaffHeaderMapper::value($row, $canonical, 'email')));
+
+            if (StaffHeaderMapper::value($row, $canonical, 'sections') !== null && isset($existingEmails[$email])) {
+                $asks['sections'] = true;
             }
         }
 
-        return false;
+        return $asks;
     }
 }

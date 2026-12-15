@@ -257,7 +257,7 @@ class StaffImportAuthorizationTest extends TestCase
         $this->commit($import, $admin);
 
         $this->assertSame('error', $row->fresh()->status);
-        $this->assertStringContainsString('may not give', collect($row->fresh()->messages)->pluck('text')->implode(' '));
+        $this->assertStringContainsString('your own account', collect($row->fresh()->messages)->pluck('text')->implode(' '));
         $this->assertSame(['admin'], $admin->fresh()->getRoleNames()->all());
         $this->assertSame($admin->name, $admin->fresh()->name);
     }

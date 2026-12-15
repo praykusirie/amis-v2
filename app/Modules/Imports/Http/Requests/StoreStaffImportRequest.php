@@ -24,6 +24,7 @@ class StoreStaffImportRequest extends FormRequest
             ],
             'send_now' => ['nullable', 'boolean'],
             'update_roles' => ['nullable', 'boolean'],
+            'reason' => ['nullable', 'string', 'max:500'],
         ];
     }
 }
