@@ -59,6 +59,20 @@ final class MatrixFixture
         return array_column(array_filter(self::rows(), fn (array $r) => $r[$role] === 'allow'), 'permission');
     }
 
+    /** @return string[] what $role really holds today: the fixture plus the divergences recorded as findings */
+    public static function allowedForActual(string $role): array
+    {
+        $extra = [];
+        foreach (array_keys(self::KNOWN_DIVERGENCES) as $key) {
+            [$r, $permission] = explode('|', $key);
+            if ($r === $role) {
+                $extra[] = $permission;
+            }
+        }
+
+        return array_values(array_unique(array_merge(self::allowedFor($role), $extra)));
+    }
+
     /** @return string[] permissions whose $flag column is "yes" */
     public static function flagged(string $flag): array
     {
