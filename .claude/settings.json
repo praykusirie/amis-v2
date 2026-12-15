@@ -130,6 +130,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/pre-push-check.mjs",
+            "timeout": 330
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -150,7 +160,7 @@
           {
             "type": "command",
             "command": "node .claude/hooks/stop-check.mjs",
-            "timeout": 900
+            "timeout": 300
           }
         ]
       }

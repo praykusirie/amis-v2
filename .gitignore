@@ -38,3 +38,7 @@ yarn-error.log
 playwright-artifacts/
 # Superpowers plan files (scratch; committed plans end up in PRs)
 docs/superpowers/
+
+# Hook state (stop-check, pre-push-check)
+.claude/.stop-state.json
+.claude/.prepush-pass.json
