@@ -86,4 +86,25 @@ final class MatrixFixture
 
         return array_values(array_filter(self::roles(), fn (string $role) => $row[$role] === 'allow'));
     }
+
+    /**
+     * Role-change matrix (task 2.2 rules): "{action}|{actor}|{role}" => [kind => 'allow'|'deny'|'n/a'].
+     * A trailing * in the CSV marks a PROPOSED cell (rule not stated in the task prompt); the star is stripped here.
+     *
+     * @return array<string, array<string, string>>
+     */
+    public static function roleChanges(): array
+    {
+        $handle = fopen(__DIR__.'/../Fixtures/role-change-matrix.csv', 'r') ?: throw new RuntimeException('Missing role-change-matrix.csv');
+        $header = fgetcsv($handle, 0, ',', '"', '');
+        $cells = [];
+        while (($line = fgetcsv($handle, 0, ',', '"', '')) !== false) {
+            $row = array_combine($header, $line);
+            $key = $row['action'].'|'.$row['actor'].'|'.$row['role'];
+            $cells[$key] = array_map(fn (string $v) => rtrim($v, '*'), array_slice($row, 3));
+        }
+        fclose($handle);
+
+        return $cells;
+    }
 }
