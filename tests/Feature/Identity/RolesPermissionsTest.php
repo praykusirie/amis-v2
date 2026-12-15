@@ -14,6 +14,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\SectionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -1116,6 +1117,12 @@ class RolesPermissionsTest extends TestCase
 
     public function test_create_admin_command_works_without_seeded_roles(): void
     {
+        // The suite seeds roles once per run; this test needs the unseeded state, so remove them here (rolled back with the test).
+        DB::table('role_has_permissions')->delete();
+        DB::table('roles')->delete();
+        DB::table('permissions')->delete();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
         $this->assertDatabaseEmpty('roles');
 
         $this->artisan('app:create-admin', ['--name' => 'Jane Admin', '--email' => 'jane@example.com'])
