@@ -38,3 +38,6 @@ yarn-error.log
 playwright-artifacts/
 # Superpowers plan files (scratch; committed plans end up in PRs)
 docs/superpowers/
+
+# Per-task progress notes (plan-conformance checkpoints)
+.claude/notes/
