@@ -29,9 +29,6 @@ it('changes roles exactly as the role-change matrix says, and leaves everything 
                 if ($expected === 'n/a' || RoleMatrix::merged($actorRole, $role, $kind)) {
                     continue;
                 }
-                if (RoleMatrix::knownDivergence($action, $actorRole, $role, $kind)) {
-                    $expected = 'allow'; // Finding F7: pinned as it is today; the fixture value is held by the skipped test below.
-                }
                 $label = "{$actorRole} must ".($expected === 'allow' ? '' : 'NOT ')."{$action} {$role} ".($action === 'assign' ? 'to' : 'from')." {$kind}";
 
                 DB::beginTransaction();
@@ -90,4 +87,4 @@ it('refuses to give a parent-only account a staff role', function (string $actor
     expect(fn () => (new AssignRoleAction)->execute($actor, $parent, 'subject_teacher', 'Matrix check reason'))
         ->toThrow(Exception::class);
     expect($parent->fresh()->getRoleNames()->all())->toBe(['parent']);
-})->with(['super_admin', 'admin'])->skip('Finding F7: AssignRoleAction lets super_admin and admin assign any staff role to a parent-only account (fixture cell PROPOSED).');
+})->with(['super_admin', 'admin']);

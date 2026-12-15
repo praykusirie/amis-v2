@@ -28,7 +28,7 @@ it('changes a role through the route as the matrix says, with a full audit row',
             if ($expected[$kind] === 'n/a') {
                 continue;
             }
-            $want = RoleMatrix::knownDivergence($action, $actorRole, $role, $kind) ? 'allow' : $expected[$kind];
+            $want = $expected[$kind];
             $label = "{$actorRole} ".($want === 'allow' ? 'may' : 'must NOT')." {$action} {$role} via HTTP on {$kind}";
             DB::beginTransaction();
             try {
