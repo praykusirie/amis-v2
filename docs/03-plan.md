@@ -40,7 +40,7 @@ Exit: an admin can set up a full year for all sections; permission tests pass.
 
 ## Phase 2 – Roles and permissions (1 week)
 - [x] 2.2 Role-level permission toggles plus per-user grant and revoke UI (like v1 Users screen), for all 14 roles.
-- [ ] 2.3 Permission-matrix test (every role × ability).
+- [x] 2.3 Permission-matrix test (every role × ability).
 Exit: matrix test green; a deputy cannot see other sections.
 
 **Open item (task 1.6):** `reports.generate` via the `homeroom_teacher`/`assistant_teacher` role must be
