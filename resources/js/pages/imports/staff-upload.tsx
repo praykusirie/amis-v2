@@ -1,3 +1,4 @@
+import ReasonField from '@/components/identity/reason-field';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,10 +14,12 @@ export default function StaffImportUpload() {
         file: File | null;
         send_now: boolean;
         update_roles: boolean;
+        reason: string;
     }>({
         file: null,
         send_now: false,
         update_roles: false,
+        reason: '',
     });
 
     function submit(e: React.FormEvent) {
@@ -74,6 +77,14 @@ export default function StaffImportUpload() {
                                     Apply role changes to existing staff (default: off — only profile fields updated)
                                 </Label>
                             </div>
+
+                            <ReasonField
+                                id="reason"
+                                value={data.reason}
+                                onChange={(v) => setData('reason', v)}
+                                error={errors.reason}
+                                hint="Required (10+ characters) when you apply role changes, or when the file sets sections for existing staff. You will be asked for your password."
+                            />
 
                             <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
                                 <strong>Note:</strong> The <code>super_admin</code> role cannot be imported. Unknown roles and{' '}

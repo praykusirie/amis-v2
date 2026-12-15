@@ -3,6 +3,7 @@
 namespace App\Modules\Identity\Http\Requests;
 
 use App\Models\User;
+use App\Modules\Identity\Support\StaffFieldRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -38,7 +39,7 @@ class UpdateStaffRequest extends FormRequest
         $target = $this->route('staff');
 
         return [
-            'name' => ['required', 'string', 'max:255'],
+            ...StaffFieldRules::rules(),
             'email' => [
                 'required', 'string', 'email', 'max:255',
                 Rule::unique('users', 'email')->ignore($target->id),
@@ -49,13 +50,6 @@ class UpdateStaffRequest extends FormRequest
                     $target->staffProfile?->id
                 ),
             ],
-            'phone' => ['nullable', 'string', 'max:30'],
-            'job_title' => ['nullable', 'string', 'max:255'],
-            'department' => ['nullable', 'string', 'max:255'],
-            'employment_type' => ['nullable', Rule::in(['full_time', 'part_time', 'contract'])],
-            'date_joined' => ['nullable', 'date'],
-            'emergency_contact_name' => ['nullable', 'string', 'max:255'],
-            'emergency_contact_phone' => ['nullable', 'string', 'max:30'],
         ];
     }
 }

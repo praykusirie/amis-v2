@@ -402,4 +402,37 @@ class AccessEscalationTest extends TestCase
         $this->actingAs($this->staff('subject_teacher'))->get(route('dashboard'))->assertOk();
         $this->actingAs($this->staff('head_of_primary'))->get(route('dashboard'))->assertOk();
     }
+
+    public function test_staff_permissions_go_on_a_role_only_through_a_super_admin(): void
+    {
+        $teacherRole = Role::findByName('subject_teacher');
+        $version = fn () => app(EffectivePermissionService::class)->roleVersion(Role::findByName('subject_teacher'));
+        $toggle = fn (string $permission) => [
+            'permissions' => [...$teacherRole->fresh()->permissions->pluck('name')->all(), $permission],
+            'reason' => 'Reason long enough to pass',
+            'version' => $version(),
+        ];
+
+        // An admin has no roles.manage, so the toggle route is closed to them.
+        $this->confirmed($this->staff('admin'))
+            ->patch(route('identity.role-permissions.update', 'subject_teacher'), $toggle('staff.manage'))
+            ->assertForbidden();
+
+        // Even an admin a super_admin has trusted with roles.manage may not add these to another role.
+        $trusted = $this->staff('admin');
+        $trusted->givePermissionTo('roles.manage');
+        $this->confirmed($trusted);
+
+        foreach (['staff.manage', 'staff.roles.assign_limited'] as $permission) {
+            $this->patch(route('identity.role-permissions.update', 'subject_teacher'), $toggle($permission))
+                ->assertSessionHasErrors('permissions');
+            $this->assertFalse(Role::findByName('subject_teacher')->hasPermissionTo($permission));
+        }
+
+        // A super_admin can, with the password and a reason.
+        $this->confirmed($this->staff('super_admin'))
+            ->patch(route('identity.role-permissions.update', 'subject_teacher'), $toggle('staff.roles.assign_limited'))
+            ->assertSessionHasNoErrors();
+        $this->assertTrue(Role::findByName('subject_teacher')->hasPermissionTo('staff.roles.assign_limited'));
+    }
 }

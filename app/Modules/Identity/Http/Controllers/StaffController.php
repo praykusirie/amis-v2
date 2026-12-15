@@ -27,6 +27,7 @@ use Spatie\Permission\Models\Role;
 class StaffController extends Controller
 {
     use AuthorizesRequests;
+    use ConfirmsPassword;
 
     public function index(Request $request): Response
     {
@@ -99,6 +100,10 @@ class StaffController extends Controller
         $this->authorize('create', User::class);
 
         $validated = $request->validated();
+
+        if (in_array($validated['role'], ['admin', 'super_admin'], true) && ! $this->passwordRecentlyConfirmed($request)) {
+            return redirect()->guest(route('password.confirm'));
+        }
 
         try {
             $user = (new CreateStaffAction)->execute(

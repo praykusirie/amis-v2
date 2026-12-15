@@ -3,8 +3,10 @@
 namespace App\Modules\Imports\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Services\AuditService;
+use App\Modules\Identity\Http\Controllers\ConfirmsPassword;
 use App\Modules\Imports\Http\Requests\StoreImportRequest;
 use App\Modules\Imports\Http\Requests\StoreStaffImportRequest;
 use App\Modules\Imports\Http\Requests\StoreTeachingLoadImportRequest;
@@ -15,17 +17,20 @@ use App\Modules\Imports\Jobs\ValidateStaffImportJob;
 use App\Modules\Imports\Jobs\ValidateStudentImportJob;
 use App\Modules\Imports\Jobs\ValidateTeachingLoadImportJob;
 use App\Modules\Imports\Models\Import;
+use App\Modules\Imports\Support\StaffRoleColumns;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
 class ImportController extends Controller
 {
     use AuthorizesRequests;
+    use ConfirmsPassword;
 
     public function create(): InertiaResponse
     {
@@ -111,6 +116,27 @@ class ImportController extends Controller
         $file = $request->file('file');
         $storedPath = $file->store('imports', 'private');
 
+        // Same rules as the access screen: handing out admin, or changing roles or sections of existing staff,
+        // needs a recent password, and a reason for the changes.
+        $asks = StaffRoleColumns::scan(
+            Storage::disk('private')->path($storedPath),
+            array_flip(array_map('strtolower', User::pluck('email')->all())),
+        );
+        $changesAccess = $request->boolean('update_roles') || $asks['sections'];
+        $reason = trim((string) $request->input('reason'));
+
+        if ($changesAccess && mb_strlen($reason) < 10) {
+            Storage::disk('private')->delete($storedPath);
+
+            return back()->withErrors(['reason' => 'Give a reason of at least 10 characters for role or section changes.']);
+        }
+
+        if (($changesAccess || $asks['admin']) && ! $this->passwordRecentlyConfirmed($request)) {
+            Storage::disk('private')->delete($storedPath);
+
+            return redirect()->guest(route('password.confirm'));
+        }
+
         $import = Import::create([
             'type' => 'staff',
             'user_id' => $request->user()->id,
@@ -120,6 +146,7 @@ class ImportController extends Controller
             'options' => [
                 'send_now' => $request->boolean('send_now'),
                 'update_roles' => $request->boolean('update_roles'),
+                'reason' => $changesAccess ? $reason : null,
             ],
         ]);
 
@@ -169,6 +196,10 @@ class ImportController extends Controller
     public function commit(Request $request, Import $import): RedirectResponse
     {
         $this->authorize('create', [Import::class, $import->type]);
+
+        // The password check happens at upload, so a file is committed by its uploader only.
+        // Not a policy rule: Gate::before would let a super_admin past it.
+        abort_if($import->user_id !== $request->user()->id, 403);
 
         if (! in_array($import->status, ['ready'], true)) {
             return back()->withErrors(['import' => 'Import is not ready to commit.']);
@@ -229,7 +260,7 @@ class ImportController extends Controller
     {
         $this->authorize('view', $import);
 
-        $rows = $import->rows()->whereNotIn('status', ['committed'])->get();
+        $rows = $import->rows()->whereNotIn('status', ['committed', 'updated'])->get();
 
         $output = fopen('php://temp', 'r+');
 

@@ -12,6 +12,10 @@ use App\Modules\Identity\Actions\AssignSectionAction;
 use App\Modules\Identity\Actions\CreateStaffAction;
 use App\Modules\Identity\Models\StaffProfile;
 use App\Modules\Imports\Models\Import;
+use App\Modules\Imports\Models\ImportRow;
+use App\Modules\Imports\Support\ImportRefusal;
+use App\Modules\Imports\Support\StaffImportChecks;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -42,6 +46,7 @@ class CommitStaffImportJob implements ShouldQueue
         $options = is_array($import->options) ? $import->options : [];
         $sendEmail = (bool) ($options['send_now'] ?? false);
         $updateRoles = (bool) ($options['update_roles'] ?? false);
+        $reason = $options['reason'] ?? null;
 
         $totals = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0];
 
@@ -55,11 +60,11 @@ class CommitStaffImportJob implements ShouldQueue
             }
 
             try {
-                DB::transaction(function () use ($row, $actor, $sendEmail, $updateRoles, &$totals) {
+                DB::transaction(function () use ($row, $actor, $sendEmail, $updateRoles, $reason, &$totals) {
                     $payload = $row->payload ?? [];
 
                     if ($row->status === 'update') {
-                        $result = $this->commitUpdate($actor, $payload, $updateRoles);
+                        $result = $this->commitUpdate($actor, $payload, $updateRoles, $reason);
                         $totals['updated']++;
                         // 'updated' terminal status keeps created/updated counts accurate on re-query
                         $row->update(['status' => 'updated', 'result' => $result]);
@@ -69,18 +74,23 @@ class CommitStaffImportJob implements ShouldQueue
                         $row->update(['status' => 'committed', 'result' => $result]);
                     }
                 });
+            } catch (ImportRefusal $e) {
+                // Our own refusal: the message is written for the person importing.
+                $this->logRefusal($row, $e);
+                $this->markFailed($row, $e->getMessage());
+                $totals['failed']++;
+            } catch (AuthorizationException|\InvalidArgumentException $e) {
+                // A rule deeper down said no. Its wording is not for the user; the detail goes to the log.
+                $this->logRefusal($row, $e);
+                $this->markFailed($row, 'The staff rules refused this change.');
+                $totals['failed']++;
             } catch (\Throwable $e) {
                 Log::error('Staff import commit failed', [
                     'import_id' => $this->importId,
                     'row_id' => $row->id,
                     'error' => $e->getMessage(),
                 ]);
-                $row->update([
-                    'status' => 'error',
-                    'messages' => array_merge(is_array($row->messages) ? $row->messages : [], [
-                        ['level' => 'error', 'text' => 'Commit failed, see the log'],
-                    ]),
-                ]);
+                $this->markFailed($row, 'Commit failed, see the log');
                 $totals['failed']++;
             }
         }
@@ -107,10 +117,43 @@ class CommitStaffImportJob implements ShouldQueue
         ));
     }
 
+    /** @param  array<string, mixed>  $payload */
+    private function assertFieldsValid(array $payload): void
+    {
+        $problems = StaffImportChecks::fieldErrors($payload);
+
+        if ($problems !== []) {
+            throw new ImportRefusal(implode(' ', $problems));
+        }
+    }
+
+    private function logRefusal(ImportRow $row, \Throwable $e): void
+    {
+        Log::warning('Staff import row refused', [
+            'import_id' => $this->importId,
+            'row_id' => $row->id,
+            'actor_id' => $this->actorId,
+            'exception' => $e::class,
+            'detail' => $e->getMessage(),
+        ]);
+    }
+
+    private function markFailed(ImportRow $row, string $reason): void
+    {
+        $row->update([
+            'status' => 'error',
+            'messages' => array_merge(is_array($row->messages) ? $row->messages : [], [
+                ['level' => 'error', 'text' => $reason],
+            ]),
+        ]);
+    }
+
     /** @param  array<string, mixed>  $payload
      * @return array<string, mixed> */
     private function commitNew(User $actor, array $payload, bool $sendEmail): array
     {
+        $this->assertFieldsValid($payload);
+
         $roles = $payload['roles'] ?? [];
         $primaryRole = $roles[0] ?? 'subject_teacher';
         $extraRoles = array_slice($roles, 1);
@@ -180,19 +223,35 @@ class CommitStaffImportJob implements ShouldQueue
 
     /** @param  array<string, mixed>  $payload
      * @return array<string, mixed> */
-    private function commitUpdate(User $actor, array $payload, bool $updateRoles): array
+    private function commitUpdate(User $actor, array $payload, bool $updateRoles, ?string $reason): array
     {
         // shortcut: homeroom/assistant class assignments are not updated for existing staff;
         // they are managed separately via the class-staff UI. When this becomes a requirement,
         // add a commitUpdateClassAssignments() step here.
         $userId = $payload['existing_user_id'];
-        $user = User::findOrFail($userId);
+        $user = User::lockForUpdate()->findOrFail($userId);
+
+        // Checked again here: roles can change after the preview. super_admin accounts are never imported over.
+        if ($user->id === $actor->id) {
+            throw new ImportRefusal('You may not change your own account through an import.');
+        }
+
+        if ($user->hasRole('super_admin') || Gate::forUser($actor)->denies('update', $user)) {
+            throw new ImportRefusal('You may not edit this account.');
+        }
+
+        $this->assertFieldsValid($payload);
+
+        $before = ['name' => $user->name];
+        $after = [];
 
         // Update name if provided
         if (! empty($payload['full_name'])) {
             $user->name = $payload['full_name'];
             $user->save();
         }
+
+        $after['name'] = $user->name;
 
         // Update profile fields
         $profileData = array_filter([
@@ -204,6 +263,11 @@ class CommitStaffImportJob implements ShouldQueue
 
         if (! empty($profileData)) {
             $profile = StaffProfile::where('user_id', $userId)->first();
+            foreach (array_keys($profileData) as $field) {
+                $before[$field] = $profile?->getAttribute($field);
+            }
+            $after += $profileData;
+
             if ($profile) {
                 $profile->update($profileData);
             } else {
@@ -211,23 +275,29 @@ class CommitStaffImportJob implements ShouldQueue
             }
         }
 
-        AuditService::log($actor, 'staff.updated_via_import', User::class, $userId, null, [
-            'fields' => array_keys($profileData),
-        ]);
+        if ($reason !== null) {
+            $after['reason'] = $reason;
+        }
+
+        AuditService::log($actor, 'staff.updated_via_import', User::class, $userId, $before, $after);
 
         // Apply role changes if update_roles=true
         $newRoles = $payload['roles'] ?? [];
         if ($updateRoles && ! empty($newRoles)) {
             foreach ($newRoles as $role) {
                 if (! $user->hasRole($role)) {
-                    (new AssignRoleAction)->execute($actor, $user, $role);
+                    if (Gate::forUser($actor)->denies('changeRole', [$user, $role])) {
+                        throw new ImportRefusal("You may not give this account the role '{$role}'.");
+                    }
+
+                    (new AssignRoleAction)->execute($actor, $user, $role, $reason);
                 }
             }
         }
 
         // Section sync if provided and update_roles=true
         if ($updateRoles && ! empty($payload['section_ids'])) {
-            (new AssignSectionAction)->execute($actor, $user, $payload['section_ids']);
+            (new AssignSectionAction)->execute($actor, $user, $payload['section_ids'], $reason);
         }
 
         return ['user_id' => $userId, 'updated_fields' => array_keys($profileData)];
