@@ -44,6 +44,7 @@ Exit: an admin can set up a full year for all sections; permission tests pass.
 - [x] UI-1 shared UI components (toasts, DataTable, ConfirmDialog), staff, subjects and import screens, student subjects card.
 - [x] UI-1b list and overview pages on the shared components (11 pages: academic years, classes, sections, year groups, students, leave requests, class staff, optional subjects, teacher assignments).
 - [x] UI-1c forms and remaining old pages on shared form components (core, people, settings, import uploads, auth colours, dashboard, error page).
+- [x] UI-1d student profile (four URL tabs) and academic-year detail pages on shared components.
 - [x] Leave request scoping: section-scoped list and approve/reject, heads and deputies may approve, own-request block, students.leave.approve sensitive.
 Exit: matrix test green; a deputy cannot see other sections.
 
