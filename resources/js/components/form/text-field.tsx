@@ -14,10 +14,11 @@ interface Props {
     maxLength?: number;
     placeholder?: string;
     autoComplete?: string;
+    inputMode?: 'numeric' | 'tel' | 'email' | 'text';
 }
 
 /** FormField around a text Input, 44 px tall on phones. */
-export function TextField({ id, label, value, onChange, error, required, helper, type, maxLength, placeholder, autoComplete }: Props) {
+export function TextField({ id, label, value, onChange, error, required, helper, type, maxLength, placeholder, autoComplete, inputMode }: Props) {
     return (
         <FormField id={id} label={label} required={required} helper={helper} error={error}>
             <Input
@@ -28,6 +29,7 @@ export function TextField({ id, label, value, onChange, error, required, helper,
                 maxLength={maxLength}
                 placeholder={placeholder}
                 autoComplete={autoComplete}
+                inputMode={inputMode}
                 className="max-md:h-11"
             />
         </FormField>

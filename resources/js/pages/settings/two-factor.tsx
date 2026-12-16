@@ -82,6 +82,7 @@ export default function TwoFactor({ enabled, confirmed, hasSecret }: TwoFactorPr
                                     onChange={(v) => confirmForm.setData('code', v)}
                                     error={confirmForm.errors.code}
                                     autoComplete="one-time-code"
+                                    inputMode="numeric"
                                     placeholder="000000"
                                 />
                                 <Button type="submit" disabled={confirmForm.processing} className="max-md:h-11">

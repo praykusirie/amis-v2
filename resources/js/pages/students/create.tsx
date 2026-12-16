@@ -145,6 +145,7 @@ export default function StudentCreate({ classes, currentYear }: Props) {
                 <SelectField
                     id="class_id"
                     label="Class"
+                    required
                     placeholder="Select a class"
                     value={data.class_id}
                     onChange={(v) => setData('class_id', v)}

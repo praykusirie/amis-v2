@@ -69,9 +69,10 @@ export default function StudentEdit({ student, classes }: Props) {
                     error={moveForm.errors.class_id}
                 />
             </FormSection>
-            <Button type="submit" variant="outline" disabled={moveForm.processing} className="max-md:h-11">
+            <Button type="submit" variant="outline" disabled={moveForm.processing || form.isDirty} className="max-md:h-11">
                 {moveForm.processing ? <InlineSpinner label="Moving…" /> : 'Move student'}
             </Button>
+            {form.isDirty && <p className="text-muted-foreground text-sm">Save or discard your changes above before moving the student.</p>}
         </form>
     );
 

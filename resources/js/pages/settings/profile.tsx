@@ -5,6 +5,7 @@ import { FormEventHandler, useRef, useState } from 'react';
 
 import { FormField } from '@/components/form/form-field';
 import { TextField } from '@/components/form/text-field';
+import { useFocusFirstError } from '@/components/form/use-focus-first-error';
 import { useUnsavedChanges } from '@/components/form/use-unsaved-changes';
 import HeadingSmall from '@/components/heading-small';
 import { InlineSpinner } from '@/components/inline-spinner';
@@ -44,6 +45,7 @@ export default function Profile({ isStaff, staffProfile, status }: Props) {
     });
 
     const { dialog } = useUnsavedChanges(isDirty, processing);
+    useFocusFirstError(errors);
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();

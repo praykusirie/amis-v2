@@ -106,6 +106,7 @@ export default function GuardianEdit({ guardian }: Props) {
                 <SelectField
                     id="preferred_channel"
                     label="Preferred contact channel"
+                    required
                     placeholder="Select a channel"
                     value={data.preferred_channel}
                     onChange={(v) => setData('preferred_channel', v)}

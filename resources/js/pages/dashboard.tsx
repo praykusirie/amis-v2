@@ -3,7 +3,7 @@ import { StatCard } from '@/components/stat-card';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head } from '@inertiajs/react';
-import { BookOpen, ClipboardCheck, Users } from 'lucide-react';
+import { BookOpen, Briefcase, Users } from 'lucide-react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -20,8 +20,8 @@ export default function Dashboard() {
                 <PageHeader title="Dashboard" description="Your school at a glance." />
                 <div className="grid gap-4 md:grid-cols-3">
                     <StatCard label="Students" value="—" hint="Not available yet." icon={Users} />
-                    <StatCard label="Classes today" value="—" hint="Not available yet." icon={BookOpen} />
-                    <StatCard label="Attendance to record" value="—" hint="Not available yet." icon={ClipboardCheck} />
+                    <StatCard label="Classes" value="—" hint="Not available yet." icon={BookOpen} />
+                    <StatCard label="Staff" value="—" hint="Not available yet." icon={Briefcase} />
                 </div>
             </div>
         </AppLayout>

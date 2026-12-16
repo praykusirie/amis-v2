@@ -81,6 +81,7 @@ export default function StaffCreate({ roles }: Props) {
                 <SelectField
                     id="role"
                     label="Role"
+                    required
                     placeholder="Select a role"
                     value={data.role}
                     onChange={(v) => setData('role', v)}

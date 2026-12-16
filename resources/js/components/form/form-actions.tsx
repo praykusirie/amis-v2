@@ -2,6 +2,10 @@ import { InlineSpinner } from '@/components/inline-spinner';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
+import { createContext, useContext } from 'react';
+
+/** FormPage supplies a guarded "go back"; outside a FormPage Cancel just goes back. */
+export const GoBackContext = createContext<() => void>(() => history.back());
 
 interface Props {
     processing: boolean;
@@ -18,6 +22,8 @@ interface Props {
 }
 
 export function FormActions({ processing, submitLabel, processingLabel, cancelHref, sticky, disabledReason }: Props) {
+    const goBack = useContext(GoBackContext);
+
     return (
         <div
             className={cn(
@@ -33,7 +39,7 @@ export function FormActions({ processing, submitLabel, processingLabel, cancelHr
                     <Link href={cancelHref}>Cancel</Link>
                 </Button>
             ) : (
-                <Button type="button" variant="outline" className="max-md:h-11" onClick={() => history.back()}>
+                <Button type="button" variant="outline" className="max-md:h-11" onClick={goBack}>
                     Cancel
                 </Button>
             )}

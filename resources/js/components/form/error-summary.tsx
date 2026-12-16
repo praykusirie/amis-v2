@@ -22,17 +22,20 @@ export function ErrorSummary({ errors, labels }: Props) {
                 <ul className="list-disc space-y-1 pl-4">
                     {keys.map((k) => (
                         <li key={k}>
-                            <a
-                                href={`#${k}`}
-                                className="underline"
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    document.getElementById(k)?.focus();
-                                }}
-                            >
-                                {labels[k] ?? 'Form'}
-                            </a>
-                            : {errors[k]}
+                            {labels[k] ? (
+                                <a
+                                    href={`#${k}`}
+                                    className="underline"
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        document.getElementById(k)?.focus();
+                                    }}
+                                >
+                                    {labels[k]}
+                                </a>
+                            ) : null}
+                            {labels[k] ? ': ' : ''}
+                            {errors[k]}
                         </li>
                     ))}
                 </ul>

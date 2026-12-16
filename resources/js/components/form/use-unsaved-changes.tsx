@@ -2,10 +2,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
-interface Leaving {
-    url: string;
-    replace: boolean;
-}
+type Leaving = { url: string; replace: boolean } | { back: true };
 
 /**
  * Opt-in guard for a dirty form. Leaving by link (a GET visit) opens an AlertDialog; saving (non-GET) passes.
@@ -39,6 +36,15 @@ export function useUnsavedChanges(dirty: boolean, busy = false) {
         };
     }, [active]);
 
+    /** For a Cancel that goes back in history: browser Back does not fire Inertia's `before`, so route it through the guard. */
+    function goBack() {
+        if (active) {
+            setLeaving({ back: true });
+        } else {
+            history.back();
+        }
+    }
+
     const dialog = (
         <ConfirmDialog
             open={!!leaving}
@@ -52,11 +58,16 @@ export function useUnsavedChanges(dirty: boolean, busy = false) {
                 if (!leaving) {
                     return;
                 }
+                if ('back' in leaving) {
+                    history.back();
+
+                    return;
+                }
                 allowLeave.current = true;
                 router.visit(leaving.url, { replace: leaving.replace, onFinish: () => (allowLeave.current = false) });
             }}
         />
     );
 
-    return { dialog };
+    return { dialog, goBack };
 }

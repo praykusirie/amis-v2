@@ -1,10 +1,12 @@
 import { ErrorSummary } from '@/components/form/error-summary';
+import { GoBackContext } from '@/components/form/form-actions';
+import { useFocusFirstError } from '@/components/form/use-focus-first-error';
 import { useUnsavedChanges } from '@/components/form/use-unsaved-changes';
 import { PageHeader } from '@/components/page-header';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head } from '@inertiajs/react';
-import { useEffect, type FormEvent, type ReactNode } from 'react';
+import { type FormEvent, type ReactNode } from 'react';
 
 interface Props {
     title: string;
@@ -24,24 +26,19 @@ interface Props {
 
 /** PageHeader, form container, error summary, focus on the first invalid field, and the opt-in unsaved-changes guard. */
 export function FormPage({ title, description, breadcrumbs, errors, summaryLabels, dirty = false, processing, onSubmit, after, children }: Props) {
-    const { dialog } = useUnsavedChanges(dirty, processing);
+    const { dialog, goBack } = useUnsavedChanges(dirty, processing);
 
-    // A failed submit gives Inertia a fresh errors object each time, so this runs on every failure.
-    useEffect(() => {
-        const first = Object.keys(errors).find((k) => errors[k] && document.getElementById(k));
-        if (first) {
-            document.getElementById(first)?.focus();
-        }
-    }, [errors]);
+    useFocusFirstError(errors);
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={title} />
             <div className="px-4 py-6 sm:px-6">
                 <PageHeader title={title} description={description} />
-                <form onSubmit={onSubmit} className="max-w-2xl space-y-6">
+                {/* noValidate: the server checks every field, so an empty submit shows the inline errors and the summary instead of a browser tooltip. */}
+                <form onSubmit={onSubmit} noValidate className="max-w-2xl space-y-6">
                     {summaryLabels && <ErrorSummary errors={errors} labels={summaryLabels} />}
-                    {children}
+                    <GoBackContext.Provider value={goBack}>{children}</GoBackContext.Provider>
                 </form>
                 {after}
             </div>
