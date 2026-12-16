@@ -7,7 +7,9 @@ use App\Modules\Core\Factories\StudentSubjectFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/** @property Carbon|null $assigned_at */
 class StudentSubject extends Model
 {
     /** @use HasFactory<StudentSubjectFactory> */
