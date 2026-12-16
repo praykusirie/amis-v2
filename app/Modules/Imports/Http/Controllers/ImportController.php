@@ -68,7 +68,7 @@ class ImportController extends Controller
 
         ValidateStudentImportJob::dispatch($import->id, $request->user()->id);
 
-        return redirect()->route('imports.show', $import)->with('success', 'File uploaded. Validation is running.');
+        return redirect()->route('imports.show', $import)->with('message', 'File uploaded. Validation is running.');
     }
 
     public function show(Request $request, Import $import): InertiaResponse
@@ -156,7 +156,7 @@ class ImportController extends Controller
 
         ValidateStaffImportJob::dispatch($import->id, $request->user()->id);
 
-        return redirect()->route('imports.show', $import)->with('success', 'File uploaded. Validation is running.');
+        return redirect()->route('imports.show', $import)->with('message', 'File uploaded. Validation is running.');
     }
 
     // ── Teaching-load import ──────────────────────────────────────────────────
@@ -188,7 +188,7 @@ class ImportController extends Controller
 
         ValidateTeachingLoadImportJob::dispatch($import->id, $request->user()->id);
 
-        return redirect()->route('imports.show', $import)->with('success', 'File uploaded. Validation is running.');
+        return redirect()->route('imports.show', $import)->with('message', 'File uploaded. Validation is running.');
     }
 
     // ── Shared commit (dispatches the right job by type) ─────────────────────
@@ -216,7 +216,7 @@ class ImportController extends Controller
             default => CommitStudentImportJob::dispatch($import->id, $request->user()->id),
         };
 
-        return redirect()->route('imports.result', $import)->with('success', 'Commit started. Refresh to see results.');
+        return redirect()->route('imports.result', $import)->with('message', 'Commit started. You can leave this page; the result stays available.');
     }
 
     public function result(Request $request, Import $import): InertiaResponse
@@ -226,6 +226,7 @@ class ImportController extends Controller
         return Inertia::render('imports/result', [
             'import' => [
                 'id' => $import->id,
+                'type' => $import->type,
                 'status' => $import->status,
                 'totals' => $import->totals,
                 'original_filename' => $import->original_filename,
@@ -253,7 +254,7 @@ class ImportController extends Controller
             default => redirect()->route('imports.students.create'),
         };
 
-        return $cancelRedirect->with('success', 'Import cancelled.');
+        return $cancelRedirect->with('message', 'Import cancelled.');
     }
 
     public function exportErrors(Request $request, Import $import): Response

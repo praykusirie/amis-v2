@@ -1,4 +1,6 @@
 import { SidebarProvider } from '@/components/ui/sidebar';
+import { Toaster } from '@/components/ui/sonner';
+import { useFlashToast } from '@/hooks/use-flash-toast';
 import { useState } from 'react';
 
 interface AppShellProps {
@@ -7,6 +9,7 @@ interface AppShellProps {
 }
 
 export function AppShell({ children, variant = 'header' }: AppShellProps) {
+    const flashError = useFlashToast();
     const [isOpen, setIsOpen] = useState(() => (typeof window !== 'undefined' ? localStorage.getItem('sidebar') !== 'false' : true));
 
     const handleSidebarChange = (open: boolean) => {
@@ -17,13 +20,29 @@ export function AppShell({ children, variant = 'header' }: AppShellProps) {
         }
     };
 
+    // Sonner's live region is polite; errors are also announced assertively here.
+    const toasts = (
+        <>
+            <Toaster visibleToasts={3} closeButton />
+            <div role="alert" className="sr-only">
+                {flashError}
+            </div>
+        </>
+    );
+
     if (variant === 'header') {
-        return <div className="flex min-h-screen w-full flex-col">{children}</div>;
+        return (
+            <div className="flex min-h-screen w-full flex-col">
+                {children}
+                {toasts}
+            </div>
+        );
     }
 
     return (
         <SidebarProvider defaultOpen={isOpen} open={isOpen} onOpenChange={handleSidebarChange}>
             {children}
+            {toasts}
         </SidebarProvider>
     );
 }

@@ -1,11 +1,14 @@
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
+import { inertiaAction } from '@/lib/inertia-action';
 import { type AcademicYear, type BreadcrumbItem, type SchoolClass, type Student, type StudentSubject, type Subject } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/react';
+import { useState } from 'react';
 
 interface SubjectOption {
     id: number;
@@ -51,10 +54,10 @@ export default function StudentSubjectsIndex({ schoolClass, students, optionalSu
         post(`/classes/${schoolClass.id}/student-subjects`, { onSuccess: () => reset() });
     }
 
+    const [pending, setPending] = useState<StudentSubject | null>(null);
+
     function handleRemove(ss: StudentSubject) {
-        if (confirm('Remove this subject enrolment?')) {
-            router.delete(`/classes/${schoolClass.id}/student-subjects/${ss.id}`);
-        }
+        setPending(ss);
     }
 
     function handleYearFilter(value: string) {
@@ -185,6 +188,17 @@ export default function StudentSubjectsIndex({ schoolClass, students, optionalSu
                     </form>
                 )}
             </div>
+
+            <ConfirmDialog
+                open={!!pending}
+                onOpenChange={(o) => !o && setPending(null)}
+                title={`Remove ${pending?.subject?.name ?? 'this subject'} for ${pending?.student?.first_name ?? 'this student'}?`}
+                description="The student will no longer take this subject this year. You can add it again later."
+                confirmLabel="Remove subject"
+                cancelLabel="Keep subject"
+                destructive
+                onConfirm={() => inertiaAction('delete', `/classes/${schoolClass.id}/student-subjects/${pending!.id}`)}
+            />
         </AppLayout>
     );
 }

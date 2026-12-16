@@ -1,0 +1,129 @@
+---
+name: amis-ui-standards
+description: Use on every AMIS v2 task that adds or changes a page, form, table, dialog, toast, loader, import screen, permissions screen or dashboard. Sets the UI rules, system patterns and manual-check list.
+---
+
+# AMIS v2 UI standards
+
+Users are teachers, heads, receptionists, accountants and parents at all levels of computer skill, many on phones (375 px). The look follows the primary Apps Script app (brand red, warm page background, clean tables), done properly with shadcn/ui. Calm and data-first, not a consumer-app trend: neutral surfaces, white cards, one brand-red accent, subtle borders, no gradients or glass.
+
+## 0. Workflow (registry first)
+1. Before building a page, list what already exists: `resources/js/components/ui`, `resources/js/components`, and the shadcn registry (shadcn MCP if available, else `npx shadcn@latest search` / `add`). Reuse or install; never hand-write a dialog, table, combobox, command menu or form primitive from memory.
+2. Approved standard UI dependencies (approved by the user 2026-12-16): `sonner` (toasts) and `@tanstack/react-table` (DataTable). Any other npm package: ask first and confirm it exists on npmjs.com and is maintained.
+3. Tailwind v4, lucide-react only for icons (16 px in buttons, 20 px in navigation, 24 px in empty states). Do not mix icon libraries.
+
+## 1. Do not (the gate: any of these is a defect)
+- No `window.confirm`, `alert` or `prompt`. Use `AlertDialog` / `Dialog`.
+- No redirect after a write without a visible success message. Every flashed `status` or `message` reaches the screen as a toast.
+- No blank screen while data loads. Skeleton, spinner or progress.
+- No page without loading, empty and error states.
+- No hex colours, inline styles or raw Tailwind palette colours. Theme tokens only.
+- No colour as the only signal. Pair it with an icon or text.
+- No icon-only button without `aria-label` and a tooltip. Icon-only only for familiar actions (edit, more, close).
+- No validation errors in a toast or modal. Next to the field.
+- No hand-copied shadcn component or competing component.
+- No nested dialogs. No more than one primary button per view.
+- No jargon or raw role keys (`head_of_primary` shows "Head of Primary").
+- No touch target under 44 px. Nothing essential behind hover.
+- No silently disabled button: say why (tooltip or helper text).
+- No `outline: none` without a replacement. The focus ring is a token.
+- No raw errors, stack traces or SQL shown to users.
+
+## 2. Design tokens
+- Semantic tokens only: `background`, `foreground`, `card`, `popover`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `success`, `warning`, `info`, `border`, `input`, `ring`, `chart-1..5`, each with its `-foreground` where it applies. Defined as OKLCH CSS variables in `:root` and exposed through `@theme inline` (as the shadcn Tailwind v4 scaffold does). Add new tokens there, never in a component.
+- Contrast: 4.5:1 body text, 3:1 large text and UI components (WCAG 2.2 AA). Check every token pair, and dark mode if it is supported.
+- Brand red is an accent: primary actions, active navigation, emphasis. Not a large surface, not body text. `destructive` is its own token, visibly distinct from `primary`, so "brand" and "error" never look alike.
+- One scale each: spacing 4/8/12/16/24/32, radius (theme `--radius`), type 12/14/16/20/24, elevation = subtle border plus small shadow.
+
+## 3. Page anatomy
+`PageHeader` (title, one-line description, primary action on the right), then toolbar (search, filters, bulk actions), then content, then pagination. Breadcrumbs stay. Spacing comes from the shared layout. Tabs and table state live in the URL so refresh and back/forward work.
+
+## 4. Role home screens
+Each role lands on a home that answers "what do I do next". Every card has one metric, one sentence of context and one next action. Not decorative.
+- Teacher: classes today, attendance to record, marks to enter, exam uploads due.
+- Head of Primary / Secondary and deputies: exam reviews pending, excuse requests, report-comment approvals, unrecorded classes.
+- Reception: today's attendance snapshot, unrecorded classes.
+- Accountant: fee holds, report blocks, invoices needing action.
+- Print coordinator: print queue by `needed_by`, batches ready.
+- Admin: exceptions, imports, permission changes, audit activity.
+- Parent: children, reports, attendance, fees.
+(Built as each module lands; a module's task builds its role's cards.)
+
+## 5. Tables (shared DataTable on `@tanstack/react-table`)
+- One shared `DataTable`: sticky header, small uppercase muted header text, row hover tint, rounded border. Server-side pagination, sorting and filtering through Inertia; never load all rows.
+- URL-synced state: page, sort, filters. Column visibility persisted per user; selection and action columns are not hideable. Density toggle (comfortable / compact).
+- Toolbar: debounced search (no Search button), filter selects, "Clear filters" when active, result count.
+- Sortable headers show an icon and set `aria-sort`. Tables have an accessible name or caption. Numbers right-aligned. Dates and times in Africa/Dar_es_Salaam.
+- Below `md`: render a card/list view for primary tables (teachers use phones). Horizontal scroll with a fixed first column is only for true data grids (marks entry).
+- On refetch (filter, sort, page) keep previous rows visible with a subtle busy indicator. Skeleton rows matching the real columns for the initial load only.
+- People cells: initials avatar, name, email or role underneath (muted). Status: `Badge` pill with icon and text.
+- Row actions: one visible text/icon+text button; two related actions in a `ButtonGroup` (with `role="group"` and an `aria-label`); three or more in a "more" `DropdownMenu`. Destructive last, after a separator, destructive colour, opens an `AlertDialog`. Never four disconnected icon buttons.
+- Bulk bar: count, allowed actions, clear selection; destructive bulk actions show the count and consequence.
+- Empty state: `Empty` with icon, why it is empty, next action. Filtered empty offers "Clear filters". Empty is not an error: no destructive colour.
+
+## 6. Forms
+- `Field` layout: label above, helper text, input, error below. Required fields marked. Long forms in titled sections.
+- Errors inline under the field with icon, in plain language ("Enter a phone number with 10 digits"). Long forms also get an error summary at the top linking to each field. Focus the first invalid field. Keep what the user typed after any error, including a server error.
+- Validate on blur and on submit, not per keystroke.
+- Submit button: spinner inside, disabled while `processing`, label changes ("Saving…"). Long forms have a sticky save bar.
+- Unsaved changes: `AlertDialog` before leaving or closing a dirty dialog/sheet, never the browser prompt.
+
+## 7. Dialog, sheet or page
+- `Dialog`: confirm, or an edit with up to 3 fields. `Sheet`: detail or an edit with more fields (list stays visible). Full page: create flows and anything with sections.
+- `DialogTitle` required, plus description. Radix traps focus and restores it to the trigger; do not reimplement.
+- Mobile: a long `Sheet` is full height; scrollable body with a sticky footer so the primary action never scrolls out of reach.
+- `AlertDialog` for destructive actions: names the item and consequence, buttons say the outcome ("Deactivate" / "Keep active"), focus on the safe button, destructive variant on the destructive one.
+
+## 8. Feedback and notifications
+- Toast (`sonner`, 3 to 5 s, one line) for a completed action: "Subject created." Polite for success, assertive for errors. Maximum 3 visible, dedupe, pause on hover/focus, at most one action (Undo when reversible).
+- Errors that need action stay on screen as an inline `Alert`. Validation errors never in a toast.
+- Confirm only hard-to-reverse actions; prefer Undo for reversible ones. Do not train click-through on trivial actions. Type-to-confirm only for rare irreversible bulk actions.
+- Notification centre (built when the first async module needs it, Phase 4 PDFs or Phase 11 messaging; design it then, do not build it in the UI foundation task): persistent items for finished imports, PDF batches, failed dispatches, approvals waiting; unread badge; deep link to the record or job. "Job started" and "job finished" are separate events; never rely on the user staying on the page.
+
+## 9. Loading
+- Under 1 s: nothing extra. 1 to 10 s: skeleton for page/table regions, spinner for a card or button. Skeletons show the real layout, are `aria-hidden`, and the region has `aria-busy="true"` plus a short `role="status"` message ("Loading students").
+- Over 10 s or a queued job (imports, PDFs, SMS): status panel with real counts ("Validated 120 of 300 rows"), last updated, what happens next, "you may leave and come back", retry/cancel where sensible. Poll the status.
+- Skeleton for initial load only; keep previous data on refetch. Never a full-page spinner for a table filter. Inertia progress bar for page transitions; deferred props always have a skeleton fallback. No layout shift when content replaces skeletons. Respect `prefers-reduced-motion`.
+- Optimistic update with rollback for low-risk toggles (activate, permission switch). Never for fees, marks or irreversible actions.
+
+## 10. Global errors
+- Pages for 403, 404, 419, 500: plain language, "Go back" or "Try again", and a support reference. Offline/network banner on transport failure. Error copy says the problem and the fix.
+
+## 11. Archive, not delete
+- Staff, students and anything with history are deactivated or archived, never hard-deleted. The UI says "Deactivate" or "Archive", and "Delete" only where truly permanent. Archived records can be restored.
+- Destructive actions also live in a Danger zone on the detail page. If another admin changed the record meanwhile, show "This record changed since you opened it" and let the user review.
+
+## 12. Profiles
+Header card: avatar (initials fallback), name, role pills, status pill, key contacts. URL-based tabs, staff: Overview, Access (effective permissions with source badges), Activity (audit timeline: who, what, when), Danger zone (deactivate, reset password, revoke sessions). Student and parent profiles get their own variant (enrolment, attendance, fees, reports, contacts), not staff tabs. Edit through a `Sheet` or edit page, Save and Cancel together. Fields the viewer may not see are hidden, not greyed out.
+
+## 13. Import screens
+Stepper: Upload, Map, Check, Review, Import, Result.
+- Upload: keyboard-operable file input is the primary path, drag-and-drop an enhancement. Show accepted type and size, link to the template.
+- Map (only for free-form CSV/XLSX): source column to target field with a sample preview. Skip when the template is fixed.
+- Check: progress panel with real counts while the queued job runs.
+- Review: summary cards (new, updated, skipped, errors); duplicate policy (skip, update, error) chosen before commit; error table (row, column, plain reason) with "Download error report". State per import type whether it is all-or-nothing or "import valid rows and report failures".
+- Import: the button states the count ("Import 120 students") and is disabled while blocking errors exist. Re-submitting the same file must not duplicate records (idempotent). A finished batch can be rolled back as a whole (required for students, staff and marks; the audit service logs it).
+- Result: counts, links to the imported records and the error report, what to do next. The user may leave; the status page can be reopened.
+
+## 14. Roles and permissions screens (14 roles, 70+ permissions, more later)
+- Master-detail: role list left (search, count badge, selected role in the URL; a select on mobile), permissions right grouped by module in collapsible groups with sticky group headers, "select all in group" with an indeterminate state, a "changed only" filter, and a search over label, description and key. One switch row per permission with a human label and one-line description.
+- Locked states are explained inline, not only in a tooltip ("Pinned: only super admin can grant this", "Inherited from role"). Sensitive permissions carry a badge and need confirmation.
+- Unsaved-changes bar: "3 changes", Save, Discard and a diff list. Reason field appears only once a change needs it. Sticky on mobile. No auto-save.
+- Effective-access preview before saving: "This person will be able to: …".
+- "Copy permissions from <role>" as a dialog, not 70 manual toggles.
+- Per-person view: source badge on each permission (Role default, Extra grant, Revoked) as text plus icon.
+- No matrix on mobile. A wide-screen "compare roles" matrix is allowed as a secondary view only.
+
+## 15. Accessibility and copy
+Visible focus ring token, full keyboard use, label on every input, contrast AA, skip link kept, `prefers-reduced-motion` respected. Sentence case, verbs on buttons ("Add staff member"), short plain sentences. Power-user speed-ups (command palette with shadcn `Command`, saved views, shortcuts) are optional and never the only route.
+
+## 16. Definition of done for UI work
+1. Loading, empty, error and success states all exist and were exercised.
+2. 375 px: no horizontal page scroll except data grids, targets 44 px, mobile fallback for primary tables.
+3. Keyboard-only pass: tab order, dialog focus trap, Escape closes, focus returns to trigger.
+4. 200% browser zoom pass.
+5. axe: automated where the test stack allows it, otherwise a documented axe DevTools pass by the human.
+6. Screen-reader check that loading and toasts are announced; reduced-motion check.
+7. Table and tab state survive refresh and back/forward.
+8. A manual-check list for the human (click path and expected result), because the agent cannot take screenshots.
+9. `npm run lint:check`, `npm run types` and `npm run build` pass.

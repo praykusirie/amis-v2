@@ -14,6 +14,7 @@ use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Student;
+use App\Modules\Core\Models\StudentSubject;
 use App\Modules\Core\Models\YearGroup;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -136,8 +137,55 @@ class StudentController extends Controller
             'canEdit' => $user->can('update', $student),
             'canSubmitLeave' => $user->can('submitLeaveRequest', $student),
             'canManageGuardians' => $user->can('guardians.manage'),
+            'subjectsCard' => $this->subjectsCard($student, $user),
             'guardianMatch' => fn () => session('guardian_match'),
         ]);
+    }
+
+    /**
+     * Read-only "which subjects does this student take" card for the current year.
+     * Stage decides: only IGCSE and A-Level students elect subjects; everyone else takes the class's subjects.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function subjectsCard(Student $student, User $user): ?array
+    {
+        $year = AcademicYear::where('is_current', true)->first();
+        $class = $year
+            ? $student->enrollments->first(fn ($e) => $e->status === 'active' && $e->academic_year_id === $year->id)?->schoolClass
+            : null;
+
+        if (! $class) {
+            return null;
+        }
+
+        $elective = in_array($class->yearGroup?->section?->code, ['igcse', 'a_level'], true);
+        $subjects = [];
+
+        if ($elective) {
+            $subjects = StudentSubject::with(['subject:id,name', 'schoolClass.yearGroup', 'assignedBy:id,name'])
+                ->where('student_id', $student->id)
+                ->where('academic_year_id', $year->id)
+                ->get()
+                ->sortBy(fn ($row) => $row->subject?->name)
+                ->map(fn ($row) => [
+                    'id' => $row->id,
+                    'subject' => $row->subject?->name,
+                    'class' => $row->schoolClass?->display_name,
+                    'assigned_by' => $row->assignedBy?->name,
+                    'assigned_at' => $row->assigned_at?->toDateString(),
+                ])->values()->all();
+        }
+
+        return [
+            'mode' => $elective ? 'elected' : 'all',
+            'class' => $class->display_name,
+            'subjects' => $subjects,
+            // Same rules as the class page itself, so the link never leads to a 403.
+            'assign_url' => $elective && $user->can('create', StudentSubject::class) && $user->can('viewClass', [StudentSubject::class, $class])
+                ? route('student-subjects.show', $class)
+                : null,
+        ];
     }
 
     public function edit(Student $student): Response

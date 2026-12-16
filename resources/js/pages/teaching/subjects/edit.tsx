@@ -1,4 +1,6 @@
+import { InlineSpinner } from '@/components/inline-spinner';
 import InputError from '@/components/input-error';
+import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -34,7 +36,7 @@ export default function SubjectEdit({ subject }: Props) {
             <Head title={`Edit ${subject.name}`} />
 
             <div className="px-4 py-6 sm:px-6">
-                <h1 className="mb-6 text-xl font-semibold">Edit Subject</h1>
+                <PageHeader title="Edit subject" description="Change how this subject is described." />
 
                 <form onSubmit={submit} className="max-w-md space-y-4">
                     <div className="space-y-1">
@@ -44,8 +46,21 @@ export default function SubjectEdit({ subject }: Props) {
                     </div>
 
                     <div className="space-y-1">
-                        <Label htmlFor="name">Name</Label>
-                        <Input id="name" value={data.name} onChange={(e) => setData('name', e.target.value)} maxLength={100} />
+                        <Label htmlFor="name">
+                            Name{' '}
+                            <span aria-hidden className="text-destructive">
+                                *
+                            </span>
+                            <span className="sr-only">(required)</span>
+                        </Label>
+                        <Input
+                            id="name"
+                            required
+                            aria-invalid={!!errors.name}
+                            value={data.name}
+                            onChange={(e) => setData('name', e.target.value)}
+                            maxLength={100}
+                        />
                         <InputError message={errors.name} />
                     </div>
 
@@ -79,10 +94,10 @@ export default function SubjectEdit({ subject }: Props) {
                     </div>
 
                     <div className="flex gap-2 pt-2">
-                        <Button type="submit" disabled={processing}>
-                            Save
+                        <Button type="submit" disabled={processing} className="max-md:h-11">
+                            {processing ? <InlineSpinner label="Saving�" /> : 'Save changes'}
                         </Button>
-                        <Button variant="outline" asChild>
+                        <Button variant="outline" asChild className="max-md:h-11">
                             <Link href="/subjects">Cancel</Link>
                         </Button>
                     </div>

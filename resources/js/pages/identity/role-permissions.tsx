@@ -1,3 +1,4 @@
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import ReasonField from '@/components/identity/reason-field';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -7,7 +8,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type PermissionCatalog, type RoleColumn } from '@/types';
 import { Head, router, usePage } from '@inertiajs/react';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+
+type Leaving = { kind: 'role'; name: string } | { kind: 'visit'; url: string; replace: boolean } | null;
 
 interface Props {
     roles: RoleColumn[];
@@ -26,6 +29,9 @@ export default function RolePermissions({ roles, catalog, pinnedPermissions, adm
     const [draft, setDraft] = useState<string[]>(role?.permissions ?? []);
     const [reason, setReason] = useState('');
     const [search, setSearch] = useState('');
+    const [leaving, setLeaving] = useState<Leaving>(null);
+    // Set while we re-issue a navigation the user has just confirmed, so the guard lets it through.
+    const allowLeave = useRef(false);
 
     // Reload the draft only when the role or its saved version changes, so a failed save keeps it.
     const draftKey = `${role?.name}:${role?.version}`;
@@ -47,7 +53,16 @@ export default function RolePermissions({ roles, catalog, pinnedPermissions, adm
 
         const beforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
         window.addEventListener('beforeunload', beforeUnload);
-        const stop = router.on('before', (e) => e.detail.visit.method !== 'get' || confirm('Discard unsaved permission changes?'));
+        // Saving (non-GET) passes; leaving the page (GET) is held until the user confirms in the dialog.
+        const stop = router.on('before', (e) => {
+            const { method, url, replace } = e.detail.visit;
+            if (method !== 'get' || allowLeave.current) {
+                return;
+            }
+            setLeaving({ kind: 'visit', url: url.href, replace });
+
+            return false;
+        });
 
         return () => {
             window.removeEventListener('beforeunload', beforeUnload);
@@ -56,9 +71,21 @@ export default function RolePermissions({ roles, catalog, pinnedPermissions, adm
     }, [dirty]);
 
     function pick(name: string) {
-        if (!dirty || confirm('Discard unsaved permission changes?')) {
+        if (dirty) {
+            setLeaving({ kind: 'role', name });
+        } else {
             setSelected(name);
             setReason('');
+        }
+    }
+
+    function discardAndContinue() {
+        if (leaving?.kind === 'role') {
+            setSelected(leaving.name);
+            setReason('');
+        } else if (leaving?.kind === 'visit') {
+            allowLeave.current = true;
+            router.visit(leaving.url, { replace: leaving.replace, onFinish: () => (allowLeave.current = false) });
         }
     }
 
@@ -190,6 +217,17 @@ export default function RolePermissions({ roles, catalog, pinnedPermissions, adm
                     </section>
                 )}
             </div>
+
+            <ConfirmDialog
+                open={!!leaving}
+                onOpenChange={(o) => !o && setLeaving(null)}
+                title="Discard unsaved permission changes?"
+                description={`You have ${added.length + removed.length} unsaved change${added.length + removed.length === 1 ? '' : 's'} to ${readable(selected)}. Leaving now will lose them.`}
+                confirmLabel="Discard changes"
+                cancelLabel="Keep editing"
+                destructive
+                onConfirm={discardAndContinue}
+            />
         </AppLayout>
     );
 }

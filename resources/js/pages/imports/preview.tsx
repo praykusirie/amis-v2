@@ -1,12 +1,20 @@
-import { Badge } from '@/components/ui/badge';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { ErrorState } from '@/components/error-state';
+import { ImportStatusPanel } from '@/components/imports/import-status-panel';
+import { ImportStepper } from '@/components/imports/import-stepper';
+import { PageHeader } from '@/components/page-header';
+import { StatCard } from '@/components/stat-card';
+import { StatusPill, type StatusVariant } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useImportStatus } from '@/hooks/use-import-status';
 import AppSidebarLayout from '@/layouts/app/app-sidebar-layout';
+import { inertiaAction } from '@/lib/inertia-action';
 import { Head, router } from '@inertiajs/react';
 import { AlertTriangle, Download, XCircle } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 interface ImportRow {
     id: number;
@@ -30,16 +38,30 @@ interface Props {
     rows: ImportRow[];
 }
 
-const STATUS_COLORS: Record<string, string> = {
-    new: 'bg-green-100 text-green-800',
-    update: 'bg-blue-100 text-blue-800',
-    duplicate: 'bg-yellow-100 text-yellow-800',
-    skipped: 'bg-gray-100 text-gray-700',
-    error: 'bg-red-100 text-red-800',
-    committed: 'bg-green-200 text-green-900',
+const ROW_PILL: Record<string, { variant: StatusVariant; label: string }> = {
+    new: { variant: 'success', label: 'New' },
+    update: { variant: 'pending', label: 'Update' },
+    duplicate: { variant: 'warning', label: 'Duplicate' },
+    skipped: { variant: 'inactive', label: 'Skipped' },
+    error: { variant: 'error', label: 'Error' },
+    committed: { variant: 'success', label: 'Imported' },
 };
 
-const TERMINAL = ['ready', 'failed', 'cancelled', 'completed'];
+const TOTAL_LABELS: Record<string, string> = {
+    new: 'New',
+    update: 'Updated',
+    updated: 'Updated',
+    duplicate: 'Duplicates',
+    skipped: 'Skipped',
+    error: 'Errors',
+    errors: 'Errors',
+};
+
+const NOUN: Record<string, [string, string]> = {
+    staff: ['staff member', 'staff members'],
+    teaching_load: ['teaching assignment', 'teaching assignments'],
+    students: ['student', 'students'],
+};
 
 function str(v: unknown): string {
     return typeof v === 'string' ? v : '';
@@ -115,37 +137,23 @@ function commitLabel(type: string): string {
 }
 
 export default function ImportPreview({ import: imp, rows: initialRows }: Props) {
-    const [importStatus, setImportStatus] = useState(imp.status);
-    const [totals, setTotals] = useState(imp.totals);
+    const {
+        status: importStatus,
+        totals,
+        updated,
+        done,
+    } = useImportStatus(
+        route('imports.status', imp.id),
+        { status: imp.status, totals: imp.totals },
+        (s) => s.status === 'ready' && router.reload({ only: ['import', 'rows'] }),
+    );
     const [filter, setFilter] = useState<string>('all');
-    const [committing, setCommitting] = useState(false);
-
-    // Poll until terminal status
-    useEffect(() => {
-        if (TERMINAL.includes(importStatus)) return;
-
-        const id = setInterval(async () => {
-            try {
-                const res = await fetch(route('imports.status', imp.id));
-                const data = (await res.json()) as { status: string; totals: Record<string, number> };
-                setImportStatus(data.status);
-                setTotals(data.totals);
-                if (TERMINAL.includes(data.status)) {
-                    clearInterval(id);
-                    if (data.status === 'ready') {
-                        // Reload to get fresh rows
-                        router.reload({ only: ['import', 'rows'] });
-                    }
-                }
-            } catch {
-                // ignore transient errors
-            }
-        }, 2000);
-
-        return () => clearInterval(id);
-    }, [importStatus, imp.id]);
+    const [confirming, setConfirming] = useState(false);
 
     const committable = initialRows.filter((r) => r.status === 'new' || r.status === 'update').length;
+    const errorCount = initialRows.filter((r) => r.status === 'error').length;
+    const [one, many] = NOUN[imp.type] ?? NOUN.students;
+    const noun = committable === 1 ? one : many;
 
     const filtered =
         filter === 'all'
@@ -156,11 +164,16 @@ export default function ImportPreview({ import: imp, rows: initialRows }: Props)
                 ? initialRows.filter((r) => r.status === 'error')
                 : initialRows.filter((r) => r.status === 'duplicate');
 
-    function handleCommit() {
-        if (!confirm(`${commitLabel(imp.type)}? This cannot be undone.`)) return;
-        setCommitting(true);
-        router.post(route('imports.commit', imp.id));
-    }
+    const checking = !done;
+    const failed = importStatus === 'failed' || importStatus === 'cancelled';
+    const importLabel = `Import ${committable} ${noun}`;
+    const why = checking
+        ? 'The file is still being checked.'
+        : failed
+          ? 'This import did not finish checking.'
+          : committable === 0
+            ? 'There are no valid rows to import.'
+            : null;
 
     return (
         <AppSidebarLayout
@@ -169,105 +182,157 @@ export default function ImportPreview({ import: imp, rows: initialRows }: Props)
                 { title: 'Preview', href: route('imports.show', imp.id) },
             ]}
         >
-            <Head title="Import Preview" />
-            <div className="mx-auto max-w-6xl space-y-6 p-6">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="text-xl font-semibold">Preview: {imp.original_filename}</h1>
-                        <p className="text-muted-foreground text-sm">
-                            Status: <Badge className={STATUS_COLORS[importStatus] ?? ''}>{importStatus}</Badge>
-                            {!TERMINAL.includes(importStatus) && ' — validating…'}
-                        </p>
-                    </div>
-                    <div className="flex gap-2">
-                        <Button variant="outline" size="sm" asChild>
-                            <a href={route('imports.export-errors', imp.id)}>
-                                <Download className="mr-1 h-4 w-4" aria-hidden="true" />
-                                Error report
-                            </a>
-                        </Button>
-                        <Button onClick={handleCommit} disabled={committable === 0 || importStatus !== 'ready' || committing}>
-                            {committing ? 'Committing…' : `Confirm & commit (${committable} rows)`}
-                        </Button>
-                    </div>
-                </div>
+            <Head title="Review import" />
+            <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
+                <ImportStepper current={checking ? 'Check' : 'Review'} />
+                <PageHeader
+                    title="Review import"
+                    description={imp.original_filename}
+                    action={
+                        <div className="flex flex-wrap gap-2">
+                            <Button variant="outline" asChild className="max-md:h-11">
+                                <a href={route('imports.export-errors', imp.id)}>
+                                    <Download aria-hidden="true" />
+                                    Download error report
+                                </a>
+                            </Button>
+                            <Button
+                                onClick={() => setConfirming(true)}
+                                disabled={!!why || importStatus !== 'ready'}
+                                aria-describedby="import-why"
+                                className="max-md:h-11"
+                            >
+                                {importLabel}
+                            </Button>
+                        </div>
+                    }
+                />
+                {why && (
+                    <p id="import-why" className="text-muted-foreground -mt-4 text-sm">
+                        {why}
+                    </p>
+                )}
 
-                {/* Totals */}
-                {totals && (
-                    <div className="flex flex-wrap gap-4">
-                        {Object.entries(totals).map(([k, v]) => (
-                            <div key={k} className="rounded-md border px-4 py-2 text-center">
-                                <div className="text-2xl font-bold">{v}</div>
-                                <div className="text-muted-foreground text-xs capitalize">{k}</div>
-                            </div>
-                        ))}
+                {checking && (
+                    <ImportStatusPanel
+                        title="Checking your file"
+                        counts={totals}
+                        lastUpdated={updated}
+                        nextStep="When the check finishes you can review the rows and choose to import."
+                    />
+                )}
+
+                {failed && (
+                    <ErrorState
+                        title="This import could not be checked"
+                        message="Check that the file uses the template columns, then upload it again."
+                    />
+                )}
+
+                {!checking && !failed && totals && (
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                        {Object.entries(totals)
+                            .filter(([, v]) => typeof v === 'number')
+                            .map(([k, v]) => (
+                                <StatCard key={k} label={TOTAL_LABELS[k] ?? k.replace(/_/g, ' ')} value={v} />
+                            ))}
                     </div>
                 )}
 
-                {/* Filter */}
-                <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium">Show:</span>
-                    <Select value={filter} onValueChange={setFilter}>
-                        <SelectTrigger className="w-40">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">All rows</SelectItem>
-                            <SelectItem value="committable">Committable</SelectItem>
-                            <SelectItem value="errors">Errors</SelectItem>
-                            <SelectItem value="duplicates">Duplicates</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </div>
+                {!checking && !failed && (
+                    <p className="text-sm">
+                        {errorCount > 0
+                            ? `${errorCount} ${errorCount === 1 ? 'row has' : 'rows have'} errors and will be skipped. The other valid rows will still be imported.`
+                            : 'No errors found.'}
+                    </p>
+                )}
 
-                <Card>
-                    <CardContent className="p-0">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Row</TableHead>
-                                    <ColumnHeaders type={imp.type} />
-                                    <TableHead>Status</TableHead>
-                                    <TableHead>Messages</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {filtered.map((row) => (
-                                    <TableRow key={row.id}>
-                                        <TableCell className="font-mono">{row.row_number}</TableCell>
-                                        <RowCols type={imp.type} row={row} />
-                                        <TableCell>
-                                            <Badge className={STATUS_COLORS[row.status] ?? ''}>{row.status}</Badge>
-                                        </TableCell>
-                                        <TableCell className="max-w-xs">
-                                            {(row.messages ?? []).map((m, i) => (
-                                                <div
-                                                    key={i}
-                                                    className={`flex items-start gap-1 text-xs ${m.level === 'error' ? 'text-red-600' : 'text-yellow-700'}`}
-                                                >
-                                                    {m.level === 'error' ? (
-                                                        <XCircle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                                                    ) : (
-                                                        <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                                                    )}
-                                                    {m.text}
-                                                </div>
-                                            ))}
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                                {filtered.length === 0 && (
-                                    <TableRow>
-                                        <TableCell colSpan={5} className="text-muted-foreground text-center">
-                                            No rows to show.
-                                        </TableCell>
-                                    </TableRow>
-                                )}
-                            </TableBody>
-                        </Table>
-                    </CardContent>
-                </Card>
+                {!checking && !failed && (
+                    <>
+                        <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium">Show</span>
+                            <Select value={filter} onValueChange={setFilter}>
+                                <SelectTrigger className="w-44" aria-label="Which rows to show">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">All rows</SelectItem>
+                                    <SelectItem value="committable">Rows to import</SelectItem>
+                                    <SelectItem value="errors">Rows with errors</SelectItem>
+                                    <SelectItem value="duplicates">Duplicates</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+
+                        <Card>
+                            <CardContent className="p-0">
+                                <div className="max-h-[70vh] overflow-auto">
+                                    <Table>
+                                        <caption className="sr-only">Rows in this import</caption>
+                                        <TableHeader className="bg-card sticky top-0">
+                                            <TableRow>
+                                                <TableHead>Row</TableHead>
+                                                <ColumnHeaders type={imp.type} />
+                                                <TableHead>Status</TableHead>
+                                                <TableHead>What to fix</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {filtered.map((row) => {
+                                                const pill = ROW_PILL[row.status] ?? { variant: 'inactive' as const, label: row.status };
+                                                return (
+                                                    <TableRow key={row.id}>
+                                                        <TableCell className="font-mono">{row.row_number}</TableCell>
+                                                        <RowCols type={imp.type} row={row} />
+                                                        <TableCell>
+                                                            <StatusPill variant={pill.variant}>{pill.label}</StatusPill>
+                                                        </TableCell>
+                                                        <TableCell className="max-w-xs">
+                                                            {(row.messages ?? []).map((m, i) => (
+                                                                <div
+                                                                    key={i}
+                                                                    className={`flex items-start gap-1 text-xs ${m.level === 'error' ? 'text-destructive' : 'text-warning'}`}
+                                                                >
+                                                                    {m.level === 'error' ? (
+                                                                        <XCircle className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
+                                                                    ) : (
+                                                                        <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
+                                                                    )}
+                                                                    <span>
+                                                                        {m.level === 'error' ? 'Error: ' : 'Note: '}
+                                                                        {m.text}
+                                                                    </span>
+                                                                </div>
+                                                            ))}
+                                                        </TableCell>
+                                                    </TableRow>
+                                                );
+                                            })}
+                                            {filtered.length === 0 && (
+                                                <TableRow>
+                                                    <TableCell colSpan={9} className="text-muted-foreground text-center">
+                                                        No rows match this view.
+                                                    </TableCell>
+                                                </TableRow>
+                                            )}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </>
+                )}
             </div>
+
+            <ConfirmDialog
+                open={confirming}
+                onOpenChange={setConfirming}
+                title={`${importLabel}?`}
+                description={`${commitLabel(imp.type)}. ${errorCount > 0 ? `${errorCount} rows with errors will be skipped. ` : ''}This cannot be undone as a whole.`}
+                confirmLabel={importLabel}
+                cancelLabel="Keep reviewing"
+                onConfirm={() => inertiaAction('post', route('imports.commit', imp.id))}
+            />
         </AppSidebarLayout>
     );
 }

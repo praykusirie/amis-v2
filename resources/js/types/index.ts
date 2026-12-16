@@ -26,7 +26,7 @@ export interface SharedData {
     name: string;
     quote?: { message: string; author: string };
     auth: Auth;
-    flash: { message: string | null };
+    flash: { message: string | null; status: string | null; error: string | null };
     [key: string]: unknown;
 }
 

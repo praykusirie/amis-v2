@@ -1,9 +1,12 @@
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
+import { inertiaAction } from '@/lib/inertia-action';
 import { type BreadcrumbItem, type SchoolClass } from '@/types';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
+import { useState } from 'react';
 
 interface Props {
     classes: SchoolClass[];
@@ -13,10 +16,10 @@ interface Props {
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Classes', href: '/classes' }];
 
 export default function ClassesIndex({ classes, canManage }: Props) {
+    const [pending, setPending] = useState<SchoolClass | null>(null);
+
     function handleDelete(c: SchoolClass) {
-        if (confirm(`Delete class "${c.display_name}"? This cannot be undone.`)) {
-            router.delete(`/classes/${c.id}`);
-        }
+        setPending(c);
     }
 
     return (
@@ -75,6 +78,17 @@ export default function ClassesIndex({ classes, canManage }: Props) {
                     </div>
                 )}
             </div>
+
+            <ConfirmDialog
+                open={!!pending}
+                onOpenChange={(o) => !o && setPending(null)}
+                title={`Delete class ${pending?.display_name ?? ''}?`}
+                description="This cannot be undone."
+                confirmLabel="Delete class"
+                cancelLabel="Keep class"
+                destructive
+                onConfirm={() => inertiaAction('delete', `/classes/${pending!.id}`)}
+            />
         </AppLayout>
     );
 }

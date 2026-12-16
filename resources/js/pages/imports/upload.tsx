@@ -1,8 +1,9 @@
+import { FileDropZone } from '@/components/imports/file-drop-zone';
+import { ImportStepper } from '@/components/imports/import-stepper';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AppSidebarLayout from '@/layouts/app/app-sidebar-layout';
@@ -37,7 +38,8 @@ export default function ImportUpload({ classes }: Props) {
     return (
         <AppSidebarLayout breadcrumbs={[{ title: 'Import Students', href: route('imports.students.create') }]}>
             <Head title="Import Students" />
-            <div className="mx-auto max-w-2xl p-6">
+            <div className="mx-auto max-w-2xl p-4 sm:p-6">
+                <ImportStepper current="Upload" />
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
@@ -53,17 +55,13 @@ export default function ImportUpload({ classes }: Props) {
                     </CardHeader>
                     <CardContent>
                         <form onSubmit={submit} className="space-y-6">
-                            <div className="space-y-2">
-                                <Label htmlFor="file">File (.csv or .xlsx)</Label>
-                                <Input
-                                    id="file"
-                                    type="file"
-                                    accept=".csv,.xlsx"
-                                    onChange={(e) => setData('file', e.target.files?.[0] ?? null)}
-                                    required
-                                />
-                                <InputError message={errors.file} />
-                            </div>
+                            <FileDropZone
+                                file={data.file}
+                                onChange={(file) => setData('file', file)}
+                                error={errors.file}
+                                hint="CSV or XLSX, up to 5 MB and 2,000 rows"
+                                templateHref={route('imports.template.students')}
+                            />
 
                             <div className="space-y-2">
                                 <Label htmlFor="default_class_id">Default class (for files without a class column)</Label>
@@ -93,9 +91,19 @@ export default function ImportUpload({ classes }: Props) {
                                 </Label>
                             </div>
 
-                            <Button type="submit" disabled={processing || !data.file}>
+                            <Button
+                                type="submit"
+                                disabled={processing || !data.file}
+                                aria-describedby={!data.file ? 'file-why' : undefined}
+                                className="max-md:h-11"
+                            >
                                 {processing ? 'Uploading…' : 'Upload and validate'}
                             </Button>
+                            {!data.file && (
+                                <p id="file-why" className="text-muted-foreground text-sm">
+                                    Choose a file to continue.
+                                </p>
+                            )}
                         </form>
                     </CardContent>
                 </Card>

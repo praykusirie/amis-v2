@@ -1,3 +1,4 @@
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -5,8 +6,10 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
+import { inertiaAction } from '@/lib/inertia-action';
 import { type BreadcrumbItem, type ClassStaff, type SchoolClass, type User } from '@/types';
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
+import { useState } from 'react';
 
 interface TeacherOption {
     id: number;
@@ -42,10 +45,10 @@ export default function ClassStaffIndex({ schoolClass, staff, teachers, canAssig
         post(`/classes/${schoolClass.id}/staff`, { onSuccess: () => reset() });
     }
 
+    const [pending, setPending] = useState<ClassStaff | null>(null);
+
     function handleRemove(cs: ClassStaff) {
-        if (confirm(`Remove this staff assignment?`)) {
-            router.delete(`/classes/${schoolClass.id}/staff/${cs.id}`);
-        }
+        setPending(cs);
     }
 
     return (
@@ -136,6 +139,17 @@ export default function ClassStaffIndex({ schoolClass, staff, teachers, canAssig
                     </form>
                 )}
             </div>
+
+            <ConfirmDialog
+                open={!!pending}
+                onOpenChange={(o) => !o && setPending(null)}
+                title={`Remove ${pending?.user?.name ?? 'this person'} from this class?`}
+                description="They will no longer be listed as staff for this class. You can assign them again later."
+                confirmLabel="Remove"
+                cancelLabel="Keep assigned"
+                destructive
+                onConfirm={() => inertiaAction('delete', `/classes/${schoolClass.id}/staff/${pending!.id}`)}
+            />
         </AppLayout>
     );
 }
