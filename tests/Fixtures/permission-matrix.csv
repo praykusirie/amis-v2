@@ -68,4 +68,4 @@ staff.roles.assign_limited,allow,allow,allow,allow,allow,allow,deny,deny,deny,de
 guardians.view,allow,allow,allow,allow,allow,allow,allow,allow,deny,deny,deny,allow,allow,deny,,,,,none,"head_of_primary head_of_secondary deputy_lower_secondary deputy_upper_secondary homeroom_teacher assistant_teacher admission_officer accountant"
 guardians.manage,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,allow,deny,deny,,,,,"none(AC deny: USER Q1)","head_of_primary head_of_secondary deputy_lower_secondary deputy_upper_secondary admission_officer"
 students.leave.request,allow,allow,deny,deny,deny,deny,allow,allow,deny,deny,deny,deny,deny,deny,,,,,none,"homeroom_teacher assistant_teacher"
-students.leave.approve,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,,none,
+students.leave.approve,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,yes,,,none,

@@ -358,7 +358,12 @@ class RolesAndPermissionsSeeder extends Seeder
             'super_admin', 'admin',
             'homeroom_teacher', 'assistant_teacher',
         ],
-        'students.leave.approve' => ['super_admin', 'admin'],
+        // Heads and deputies approve only for students in their own sections (policy enforces it).
+        'students.leave.approve' => [
+            'super_admin', 'admin',
+            'head_of_primary', 'head_of_secondary',
+            'deputy_lower_secondary', 'deputy_upper_secondary',
+        ],
     ];
 
     /**
