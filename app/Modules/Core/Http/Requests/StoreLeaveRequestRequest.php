@@ -19,4 +19,10 @@ class StoreLeaveRequestRequest extends FormRequest
             'reason' => ['required', 'string', 'max:2000'],
         ];
     }
+
+    /** @return array<string, string> */
+    public function attributes(): array
+    {
+        return ['leave_date' => 'last day at school'];
+    }
 }

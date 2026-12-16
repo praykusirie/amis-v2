@@ -113,7 +113,7 @@ export default function StudentShow({ student, canEdit, canSubmitLeave, canManag
                                 Guardians
                             </TabsTrigger>
                             <TabsTrigger value="leave" className="min-h-11 px-4">
-                                Leave and exit
+                                Withdrawal
                             </TabsTrigger>
                         </TabsList>
                     </div>

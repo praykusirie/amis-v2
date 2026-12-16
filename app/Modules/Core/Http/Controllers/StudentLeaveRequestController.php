@@ -52,7 +52,7 @@ class StudentLeaveRequestController extends Controller
             return redirect()->back()->withErrors(['leave' => $e->getMessage()]);
         }
 
-        return to_route('students.show', $student)->with('message', 'Leave request submitted.');
+        return to_route('students.show', $student)->with('message', 'Withdrawal request submitted.');
     }
 
     public function approve(ReviewLeaveRequestRequest $request, StudentLeaveRequest $leaveRequest, ApproveLeaveRequestAction $action): RedirectResponse
@@ -63,7 +63,7 @@ class StudentLeaveRequestController extends Controller
             return redirect()->back()->withErrors(['leave' => $e->getMessage()]);
         }
 
-        return to_route('students.leave-requests.index')->with('message', 'Leave request approved.');
+        return to_route('students.leave-requests.index')->with('message', 'Withdrawal request approved.');
     }
 
     public function reject(ReviewLeaveRequestRequest $request, StudentLeaveRequest $leaveRequest, RejectLeaveRequestAction $action): RedirectResponse
@@ -80,6 +80,6 @@ class StudentLeaveRequestController extends Controller
             return redirect()->back()->withErrors(['leave' => $e->getMessage()]);
         }
 
-        return to_route('students.leave-requests.index')->with('message', 'Leave request rejected.');
+        return to_route('students.leave-requests.index')->with('message', 'Withdrawal request rejected.');
     }
 }

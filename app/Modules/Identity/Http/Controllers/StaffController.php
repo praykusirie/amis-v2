@@ -156,6 +156,10 @@ class StaffController extends Controller
         if (! $limited && ! $staff->hasRole('super_admin') && $actor->can('managePermissions', $staff)) {
             $props['canManageUserPermissions'] = true;
             $props['permissionCatalog'] = config('permissions_catalog.modules');
+            $props['permissionDescriptions'] = config('permissions_catalog.descriptions');
+            $props['pinnedPermissions'] = config('permissions_catalog.pinned');
+            $props['viewerIsSuperAdmin'] = $actor->hasRole('super_admin');
+            $props['viewerIsAdmin'] = $actor->hasAnyRole(['super_admin', 'admin']);
             $props['userPermissionSources'] = $permissions->describeForUser($staff);
             $props['sensitivePermissions'] = [...config('permissions_catalog.pinned'), ...config('permissions_catalog.sensitive')];
         }

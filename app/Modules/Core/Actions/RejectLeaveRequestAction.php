@@ -19,7 +19,7 @@ class RejectLeaveRequestAction
             $locked = StudentLeaveRequest::lockForUpdate()->findOrFail($leaveRequest->id);
 
             if ($locked->status !== 'pending') {
-                throw new InvalidArgumentException('Leave request is no longer pending.');
+                throw new InvalidArgumentException('This withdrawal request is no longer pending.');
             }
 
             $locked->update([

@@ -33,7 +33,7 @@ class SubmitLeaveRequestAction
                 ->exists();
 
             if ($pending) {
-                throw new InvalidArgumentException('A pending leave request already exists for this student.');
+                throw new InvalidArgumentException('A pending withdrawal request already exists for this student.');
             }
 
             $enrollment = $fresh->activeEnrollment;

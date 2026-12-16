@@ -1,34 +1,73 @@
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import ReasonField from '@/components/identity/reason-field';
-import InputError from '@/components/input-error';
+import { EmptyState } from '@/components/empty-state';
+import { ErrorState } from '@/components/error-state';
+import { ChangesBar } from '@/components/identity/changes-bar';
+import { CompareRolesTable } from '@/components/identity/compare-roles-table';
+import { CopyFromRoleDialog } from '@/components/identity/copy-from-role-dialog';
+import { LockNote, SensitiveNote } from '@/components/identity/lock-note';
+import { PermissionGroup } from '@/components/identity/permission-group';
+import { RoleList } from '@/components/identity/role-list';
+import { PageHeader } from '@/components/page-header';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useUrlTab } from '@/hooks/use-url-tab';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type PermissionCatalog, type RoleColumn } from '@/types';
+import { diffByModule, diffKeys, effectiveSummary, groupState, lockReason, matchesSearch, toggleGroup } from '@/lib/permissions';
+import { roleLabel } from '@/lib/roles';
+import { type Auth, type BreadcrumbItem, type PermissionCatalog, type PermissionDescriptions, type RoleColumn } from '@/types';
 import { Head, router, usePage } from '@inertiajs/react';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { ChevronsDownUp, ChevronsUpDown, Copy, Lock } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 type Leaving = { kind: 'role'; name: string } | { kind: 'visit'; url: string; replace: boolean } | null;
 
 interface Props {
     roles: RoleColumn[];
     catalog: PermissionCatalog;
+    descriptions: PermissionDescriptions;
+    sensitivePermissions: string[];
+    superAdminOnlyPermissions: string[];
+    viewerIsSuperAdmin: boolean;
+    viewerIsAdmin: boolean;
     pinnedPermissions: string[];
     adminFloorPermissions: string[];
 }
 
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Role Permissions', href: '/role-permissions' }];
-const readable = (name: string) => name.replace(/_/g, ' ');
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Role permissions', href: '/role-permissions' }];
+const VIEWS = ['edit', 'compare'] as const;
+const rowId = (key: string) => `perm-${key.replace(/[^a-z0-9]/gi, '-')}`;
 
-export default function RolePermissions({ roles, catalog, pinnedPermissions, adminFloorPermissions }: Props) {
-    const { errors } = usePage<{ errors: Record<string, string> }>().props;
-    const [selected, setSelected] = useState(roles.find((r) => r.editable)?.name ?? '');
+export default function RolePermissions({
+    roles,
+    catalog,
+    descriptions,
+    sensitivePermissions,
+    superAdminOnlyPermissions,
+    viewerIsSuperAdmin,
+    viewerIsAdmin,
+    pinnedPermissions,
+    adminFloorPermissions,
+}: Props) {
+    const { errors, auth } = usePage<{ errors: Record<string, string>; auth: Auth }>().props;
+    const names = roles.map((r) => r.name);
+    const [selected, setSelected] = useUrlTab(names, roles.find((r) => r.editable)?.name ?? names[0] ?? '', 'role');
+    const [view, setView] = useUrlTab(VIEWS, 'edit', 'view');
     const role = roles.find((r) => r.name === selected);
-    const [draft, setDraft] = useState<string[]>(role?.permissions ?? []);
+    const roleName = roleLabel(selected);
+    const totalPermissions = Object.values(catalog).reduce((n, perms) => n + Object.keys(perms).length, 0);
+
+    // Drafts are kept per role version, so Back/Forward between roles never throws a draft away.
+    const [drafts, setDrafts] = useState<Record<string, string[]>>({});
     const [reason, setReason] = useState('');
     const [search, setSearch] = useState('');
+    const [changedOnly, setChangedOnly] = useState(false);
+    const [closed, setClosed] = useState<Record<string, boolean>>({});
+    const [saving, setSaving] = useState(false);
+    const [copying, setCopying] = useState(false);
     const [leaving, setLeaving] = useState<Leaving>(null);
     // Set while we re-issue a navigation the user has just confirmed, so the guard lets it through.
     const allowLeave = useRef(false);
@@ -39,15 +78,28 @@ export default function RolePermissions({ roles, catalog, pinnedPermissions, adm
 
     if (draftKey !== loadedKey) {
         setLoadedKey(draftKey);
-        setDraft(role?.permissions ?? []);
+        setReason('');
+        setChangedOnly(false);
     }
 
-    const added = draft.filter((p) => !role?.permissions.includes(p));
-    const removed = (role?.permissions ?? []).filter((p) => !draft.includes(p));
-    const dirty = added.length + removed.length > 0;
+    const saved = role?.permissions ?? [];
+    const draft = drafts[draftKey] ?? saved;
+    const setDraft = (next: string[]) => setDrafts((d) => ({ ...d, [draftKey]: next }));
+    const { added, removed } = diffKeys(saved, draft);
+    const changeCount = added.length + removed.length;
+    const dirty = changeCount > 0;
+    // Every role with an unsaved draft, so leaving the page is guarded even when the open role is clean.
+    const pendingChanges = roles.reduce((n, r) => {
+        const d = drafts[`${r.name}:${r.version}`];
+        const diff = d ? diffKeys(r.permissions, d) : null;
+
+        return n + (diff ? diff.added.length + diff.removed.length : 0);
+    }, 0);
+    const anyDirty = pendingChanges > 0;
+    const changed = new Set([...added, ...removed]);
 
     useEffect(() => {
-        if (!dirty) {
+        if (!anyDirty) {
             return;
         }
 
@@ -68,161 +120,288 @@ export default function RolePermissions({ roles, catalog, pinnedPermissions, adm
             window.removeEventListener('beforeunload', beforeUnload);
             stop();
         };
-    }, [dirty]);
+    }, [anyDirty]);
 
     function pick(name: string) {
+        if (name === selected) return;
         if (dirty) {
             setLeaving({ kind: 'role', name });
         } else {
             setSelected(name);
-            setReason('');
         }
     }
 
     function discardAndContinue() {
         if (leaving?.kind === 'role') {
+            setDraft(saved);
             setSelected(leaving.name);
-            setReason('');
         } else if (leaving?.kind === 'visit') {
             allowLeave.current = true;
             router.visit(leaving.url, { replace: leaving.replace, onFinish: () => (allowLeave.current = false) });
         }
     }
 
-    function locked(permission: string): boolean {
-        const held = role?.permissions.includes(permission) ?? false;
-
-        return (
-            !role?.editable ||
-            pinnedPermissions.includes(permission) ||
-            (!held && (role.name === 'parent' || (role.name !== 'admin' && adminFloorPermissions.includes(permission))))
-        );
-    }
+    const ctx = {
+        pinned: pinnedPermissions,
+        adminFloor: adminFloorPermissions,
+        abilities: auth.abilities,
+        viewerIsSuperAdmin,
+        viewerIsAdmin,
+        sensitive: sensitivePermissions,
+        superAdminOnly: superAdminOnlyPermissions,
+    };
+    const lockOf = (key: string) =>
+        role ? lockReason(key, ctx, { kind: 'role', name: role.name, editable: role.editable, held: saved.includes(key) }) : null;
 
     function save() {
         router.patch(
             `/role-permissions/${selected}`,
             { permissions: draft, reason, version: role?.version ?? '' },
-            { preserveScroll: true, preserveState: true, onSuccess: () => setReason('') },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onStart: () => setSaving(true),
+                onFinish: () => setSaving(false),
+                onSuccess: () => setReason(''),
+            },
         );
     }
 
-    const term = search.trim().toLowerCase();
-    // Small screens show only the role being edited.
-    const columnClass = (name: string) => (name === selected ? 'bg-muted/50 p-2' : 'hidden p-2 lg:table-cell');
+    const term = search.trim();
+    const isOpen = (module: string) => closed[module] !== true;
+    const setAllOpen = (open: boolean) => setClosed(open ? {} : Object.fromEntries(Object.keys(catalog).map((m) => [m, true])));
+    const groups = Object.entries(catalog).map(([module, perms]) => {
+        const keys = Object.keys(perms);
+        const rows = keys.filter((k) => matchesSearch(term, k, perms[k], descriptions[k]) && (!changedOnly || changed.has(k)));
+
+        return { module, perms, keys, rows, selectable: rows.filter((k) => !lockOf(k)) };
+    });
+    const visible = groups.filter((g) => g.rows.length > 0);
+    const clearFilters = () => {
+        setSearch('');
+        setChangedOnly(false);
+    };
+
+    if (roles.length === 0 || !role) {
+        return (
+            <AppLayout breadcrumbs={breadcrumbs}>
+                <Head title="Role permissions" />
+                <div className="px-4 py-6 sm:px-6">
+                    <ErrorState
+                        title="No roles found"
+                        message="Role data is missing. Reload the page; if this stays, contact support."
+                        onRetry={() => router.reload()}
+                    />
+                </div>
+            </AppLayout>
+        );
+    }
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Role Permissions" />
+            <Head title="Role permissions" />
 
-            <div className="space-y-4 px-4 py-6 sm:px-6">
-                <h1 className="text-xl font-semibold">Role Permissions</h1>
+            <div className="px-4 py-6 sm:px-6">
+                <PageHeader
+                    title="Role permissions"
+                    description="Choose a role, then switch permissions on or off. Nothing is saved until you press Save changes."
+                />
 
-                <div className="flex flex-col gap-2 sm:flex-row">
-                    <Select value={selected} onValueChange={pick}>
-                        <SelectTrigger className="min-h-11 w-64" aria-label="Role to edit">
-                            <SelectValue placeholder="Role to edit" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {roles
-                                .filter((r) => r.editable)
-                                .map((r) => (
-                                    <SelectItem key={r.name} value={r.name}>
-                                        {readable(r.name)}
-                                    </SelectItem>
-                                ))}
-                        </SelectContent>
-                    </Select>
-                    <Input
-                        aria-label="Search permissions"
-                        placeholder="Search permissions…"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        className="min-h-11 sm:w-64"
-                    />
-                </div>
+                <Tabs value={view} onValueChange={(v) => setView(v as (typeof VIEWS)[number])}>
+                    <TabsList className="h-auto max-lg:hidden">
+                        <TabsTrigger value="edit" className="min-h-11 px-4">
+                            Edit role
+                        </TabsTrigger>
+                        <TabsTrigger value="compare" className="min-h-11 px-4">
+                            Compare roles
+                        </TabsTrigger>
+                    </TabsList>
 
-                <div className="overflow-x-auto rounded-md border">
-                    <table className="w-full text-sm">
-                        <thead>
-                            <tr className="border-b text-left">
-                                <th className="bg-background sticky left-0 p-2">Permission</th>
-                                {roles.map((r) => (
-                                    <th key={r.name} className={columnClass(r.name)}>
-                                        {readable(r.name)}
-                                    </th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {Object.entries(catalog).map(([module, permissions]) => {
-                                const rows = Object.entries(permissions).filter(([key, label]) => `${key} ${label}`.toLowerCase().includes(term));
-
-                                return rows.length === 0 ? null : (
-                                    <Fragment key={module}>
-                                        <tr className="border-b">
-                                            <th colSpan={roles.length + 1} className="text-muted-foreground p-2 text-left text-xs uppercase">
-                                                {module}
-                                            </th>
-                                        </tr>
-                                        {rows.map(([key, label]) => (
-                                            <tr key={key} className="border-b">
-                                                <th scope="row" className="bg-background sticky left-0 p-2 text-left font-normal">
-                                                    {label}
-                                                </th>
-                                                {roles.map((r) => (
-                                                    <td key={r.name} className={columnClass(r.name)}>
-                                                        <Checkbox
-                                                            aria-label={`${label} for ${readable(r.name)}`}
-                                                            checked={
-                                                                r.name === 'super_admin' ||
-                                                                (r.name === selected ? draft : r.permissions).includes(key)
-                                                            }
-                                                            disabled={r.name !== selected || locked(key)}
-                                                            onCheckedChange={(on) => setDraft(on ? [...draft, key] : draft.filter((p) => p !== key))}
-                                                        />
-                                                    </td>
-                                                ))}
-                                            </tr>
-                                        ))}
-                                    </Fragment>
-                                );
-                            })}
-                        </tbody>
-                    </table>
-                </div>
-
-                <InputError message={errors.permissions ?? errors.version} />
-
-                {dirty && (
-                    <section className="space-y-3 rounded-md border p-4">
-                        <h2 className="text-sm font-medium">Changes to {readable(selected)}</h2>
-                        {added.length > 0 && <p className="text-sm">Adding: {added.join(', ')}</p>}
-                        {removed.length > 0 && <p className="text-destructive text-sm">Removing: {removed.join(', ')}</p>}
-                        <ReasonField
-                            id="toggle-reason"
-                            value={reason}
-                            onChange={setReason}
-                            error={errors.reason}
-                            hint="Required, at least 10 characters."
-                        />
-                        <div className="flex gap-2">
-                            <Button className="min-h-11" onClick={save}>
-                                Save changes
-                            </Button>
-                            <Button variant="outline" className="min-h-11" onClick={() => setDraft(role?.permissions ?? [])}>
-                                Discard
+                    {view === 'compare' && (
+                        <div className="space-y-2 lg:hidden">
+                            <p className="text-muted-foreground text-sm">Comparing roles needs a wider screen.</p>
+                            <Button variant="outline" className="min-h-11" onClick={() => setView('edit')}>
+                                Back to editing
                             </Button>
                         </div>
-                    </section>
-                )}
+                    )}
+
+                    <TabsContent value="compare" className="mt-4 max-lg:hidden">
+                        <CompareRolesTable roles={roles} catalog={catalog} />
+                    </TabsContent>
+
+                    <TabsContent value="edit" className="lg:mt-4">
+                        <div className="grid gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
+                            <RoleList roles={roles} selected={selected} total={totalPermissions} onSelect={pick} />
+
+                            <div className="min-w-0 space-y-4">
+                                <div>
+                                    <h2 className="text-lg font-semibold">{roleName}</h2>
+                                    <p className="text-muted-foreground text-sm">
+                                        {saved.length} of {totalPermissions} permissions
+                                        {dirty && ` saved, ${draft.length} in your draft`}
+                                    </p>
+                                </div>
+
+                                {!role.editable && (
+                                    <p className="bg-muted flex items-start gap-2 rounded-md p-3 text-sm">
+                                        <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
+                                        Super admin always has everything and cannot be edited.
+                                    </p>
+                                )}
+
+                                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                                    <Input
+                                        aria-label="Search permissions"
+                                        placeholder="Search by name, description or key…"
+                                        value={search}
+                                        onChange={(e) => {
+                                            setSearch(e.target.value);
+                                            setClosed({});
+                                        }}
+                                        className="min-h-11 sm:w-72"
+                                    />
+                                    <div className="flex min-h-11 items-center gap-2">
+                                        <Switch id="changed-only" checked={changedOnly} onCheckedChange={setChangedOnly} />
+                                        <Label htmlFor="changed-only">Changed only</Label>
+                                    </div>
+                                    <div className="flex flex-wrap gap-2 sm:ml-auto">
+                                        <Button variant="outline" className="min-h-11" onClick={() => setAllOpen(true)}>
+                                            <ChevronsUpDown aria-hidden /> Expand all
+                                        </Button>
+                                        <Button variant="outline" className="min-h-11" onClick={() => setAllOpen(false)}>
+                                            <ChevronsDownUp aria-hidden /> Collapse all
+                                        </Button>
+                                        {role.editable && (
+                                            <Button variant="outline" className="min-h-11" onClick={() => setCopying(true)}>
+                                                <Copy aria-hidden /> Copy from…
+                                            </Button>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <p className="sr-only" role="status" aria-live="polite">
+                                    {changeCount === 0 ? 'No unsaved changes' : `${changeCount} unsaved ${changeCount === 1 ? 'change' : 'changes'}`}
+                                </p>
+
+                                {visible.length === 0 ? (
+                                    <EmptyState
+                                        title={term ? 'No permissions found' : 'No changes yet'}
+                                        description={term ? `Nothing matches “${term}”.` : 'Switch a permission on or off and it will show here.'}
+                                        onClearFilters={clearFilters}
+                                        clearLabel={term ? 'Clear search' : 'Show all permissions'}
+                                    />
+                                ) : (
+                                    <div className="space-y-3">
+                                        {visible.map(({ module, perms, keys, rows, selectable }) => {
+                                            const held = keys.filter((k) => role.name === 'super_admin' || draft.includes(k)).length;
+
+                                            return (
+                                                <PermissionGroup
+                                                    key={module}
+                                                    id={`group-${module.replace(/[^a-z0-9]/gi, '-')}`}
+                                                    title={module}
+                                                    count={`${held} of ${keys.length}`}
+                                                    open={isOpen(module)}
+                                                    onOpenChange={(o) => setClosed((c) => ({ ...c, [module]: !o }))}
+                                                    selectAll={{
+                                                        state: groupState(selectable, draft),
+                                                        disabled: selectable.length === 0,
+                                                        onChange: (on) => setDraft(toggleGroup(draft, selectable, on)),
+                                                    }}
+                                                >
+                                                    {rows.map((key) => {
+                                                        const lock = lockOf(key);
+                                                        const sensitive = sensitivePermissions.includes(key);
+                                                        const id = rowId(key);
+
+                                                        return (
+                                                            <li key={key} className="flex items-start gap-3 p-3">
+                                                                <div className="min-w-0 flex-1 space-y-1">
+                                                                    <div className="flex flex-wrap items-center gap-2">
+                                                                        <Label htmlFor={id} className="text-sm leading-snug">
+                                                                            {perms[key]}
+                                                                        </Label>
+                                                                        {sensitive && <Badge variant="outline">Sensitive</Badge>}
+                                                                        {changed.has(key) && <Badge variant="secondary">Changed</Badge>}
+                                                                    </div>
+                                                                    {descriptions[key] && (
+                                                                        <p id={`${id}-desc`} className="text-muted-foreground text-sm">
+                                                                            {descriptions[key]}
+                                                                        </p>
+                                                                    )}
+                                                                    {lock ? (
+                                                                        <LockNote kind={lock} id={`${id}-lock`} />
+                                                                    ) : (
+                                                                        sensitive && <SensitiveNote id={`${id}-lock`} />
+                                                                    )}
+                                                                </div>
+                                                                <span className="flex min-h-11 items-center">
+                                                                    <Switch
+                                                                        id={id}
+                                                                        aria-describedby={
+                                                                            [
+                                                                                descriptions[key] ? `${id}-desc` : '',
+                                                                                lock || sensitive ? `${id}-lock` : '',
+                                                                            ]
+                                                                                .filter(Boolean)
+                                                                                .join(' ') || undefined
+                                                                        }
+                                                                        checked={role.name === 'super_admin' || draft.includes(key)}
+                                                                        disabled={!!lock}
+                                                                        onCheckedChange={(on) =>
+                                                                            setDraft(on ? [...draft, key] : draft.filter((p) => p !== key))
+                                                                        }
+                                                                    />
+                                                                </span>
+                                                            </li>
+                                                        );
+                                                    })}
+                                                </PermissionGroup>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {dirty && (
+                            <div className="sticky bottom-0 z-10 mt-6">
+                                <ChangesBar
+                                    roleName={roleName}
+                                    count={changeCount}
+                                    diff={diffByModule(catalog, saved, draft)}
+                                    summary={effectiveSummary(catalog, saved, draft)}
+                                    reason={reason}
+                                    onReason={setReason}
+                                    reasonError={errors.reason}
+                                    error={errors.permissions ?? errors.version}
+                                    saving={saving}
+                                    onSave={save}
+                                    onDiscard={() => setDraft(saved)}
+                                />
+                            </div>
+                        )}
+                    </TabsContent>
+                </Tabs>
             </div>
+
+            <CopyFromRoleDialog
+                open={copying}
+                onOpenChange={setCopying}
+                targetName={roleName}
+                sources={roles.filter((r) => r.name !== selected)}
+                catalog={catalog}
+                draft={draft}
+                isLocked={(key) => !!lockOf(key)}
+                onApply={setDraft}
+            />
 
             <ConfirmDialog
                 open={!!leaving}
                 onOpenChange={(o) => !o && setLeaving(null)}
                 title="Discard unsaved permission changes?"
-                description={`You have ${added.length + removed.length} unsaved change${added.length + removed.length === 1 ? '' : 's'} to ${readable(selected)}. Leaving now will lose them.`}
+                description={`You have ${pendingChanges} unsaved ${pendingChanges === 1 ? 'change' : 'changes'}${leaving?.kind === 'role' ? ` to ${roleName}` : ''}. Leaving now will lose ${pendingChanges === 1 ? 'it' : 'them'}.`}
                 confirmLabel="Discard changes"
                 cancelLabel="Keep editing"
                 destructive

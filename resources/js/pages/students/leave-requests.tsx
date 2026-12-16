@@ -29,7 +29,7 @@ type Decision = 'approve' | 'reject';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Students', href: '/students' },
-    { title: 'Leave Requests', href: '/students/leave-requests' },
+    { title: 'Withdrawal requests', href: '/students/leave-requests' },
 ];
 
 const STATUS_LABEL: Record<LeaveRequestStatus, string> = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
@@ -66,9 +66,9 @@ function ReviewDialog({ request, onClose }: { request: StudentLeaveRequest | nul
             <DialogContent>
                 <form onSubmit={submit} className="space-y-4">
                     <DialogHeader>
-                        <DialogTitle>Review leave request for {name}</DialogTitle>
+                        <DialogTitle>Review withdrawal request for {name}</DialogTitle>
                         <DialogDescription>
-                            Leaving on {date}. Reason given: {request?.reason}
+                            Last day at school: {date}. Reason given: {request?.reason}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -97,7 +97,7 @@ function ReviewDialog({ request, onClose }: { request: StudentLeaveRequest | nul
                         <>
                             <p className="text-sm" role="status">
                                 {decision === 'approve'
-                                    ? `Approving marks ${name} as left on ${date} and closes their enrolment${className ? ` in ${className}` : ''}. They will no longer appear in class lists.`
+                                    ? `Approving withdraws ${name}: their class place${className ? ` in ${className}` : ''} is closed and they are marked as left on ${date}. They will no longer appear in class lists.`
                                     : `${name} stays enrolled. The reason you give is kept with the request.`}
                             </p>
 
@@ -132,7 +132,7 @@ function ReviewDialog({ request, onClose }: { request: StudentLeaveRequest | nul
                         </Button>
                         {decision && (
                             <Button type="submit" disabled={form.processing} className="max-md:h-11">
-                                {form.processing ? 'Saving…' : decision === 'approve' ? 'Approve leave' : 'Reject request'}
+                                {form.processing ? 'Saving…' : decision === 'approve' ? 'Approve withdrawal' : 'Reject withdrawal'}
                             </Button>
                         )}
                     </DialogFooter>
@@ -164,7 +164,7 @@ export default function LeaveRequestsIndex({ requests, filters }: Props) {
                 </Link>
             ),
         },
-        { id: 'date', header: 'Leave date', cell: (r) => formatDate(r.leave_date) },
+        { id: 'date', header: 'Last day', cell: (r) => formatDate(r.leave_date) },
         { id: 'reason', header: 'Reason', cell: (r) => <span className="line-clamp-2 max-w-xs">{r.reason}</span> },
         { id: 'by', header: 'Requested by', cell: (r) => r.requester?.name ?? '—' },
         { id: 'status', header: 'Status', cell: status },
@@ -173,10 +173,10 @@ export default function LeaveRequestsIndex({ requests, filters }: Props) {
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Leave requests" />
+            <Head title="Withdrawal requests" />
 
             <div className="px-4 py-6 sm:px-6">
-                <PageHeader title="Leave requests" description="Requests to take a student off the roll. Pending ones are shown first." />
+                <PageHeader title="Withdrawal requests" description="Requests to take a student off the roll. Pending ones are shown first." />
 
                 <FilterBar hasActiveFilters={isFiltered} onClear={clear} count={requests.total} noun="request">
                     <Select value={filters.status} onValueChange={(v) => visit({ status: v === 'pending' ? undefined : v })}>
@@ -193,7 +193,7 @@ export default function LeaveRequestsIndex({ requests, filters }: Props) {
                 </FilterBar>
 
                 <DataTable
-                    caption="Leave requests"
+                    caption="Withdrawal requests"
                     columns={columns}
                     rows={requests.data}
                     getRowKey={(r) => r.id}
@@ -211,7 +211,7 @@ export default function LeaveRequestsIndex({ requests, filters }: Props) {
                                 <PersonCell name={studentName(r)} secondary={r.school_class?.display_name} />
                             </Link>
                             <p className="text-sm">
-                                Leaving {formatDate(r.leave_date)}. <span className="text-muted-foreground">{r.reason}</span>
+                                Last day {formatDate(r.leave_date)}. <span className="text-muted-foreground">{r.reason}</span>
                             </p>
                             <p className="text-muted-foreground text-sm">Requested by {r.requester?.name ?? '—'}</p>
                             {status(r)}
@@ -226,8 +226,8 @@ export default function LeaveRequestsIndex({ requests, filters }: Props) {
                                   onClearFilters: clear,
                               }
                             : {
-                                  title: 'No pending leave requests',
-                                  description: 'Requests appear here when a teacher asks for a student to leave the school.',
+                                  title: 'No pending withdrawal requests',
+                                  description: 'Requests appear here when a teacher asks for a student to be withdrawn from the school.',
                               }
                     }
                 />
