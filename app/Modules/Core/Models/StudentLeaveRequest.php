@@ -47,6 +47,13 @@ class StudentLeaveRequest extends Model
             return;
         }
 
+        // Never reviewers (see the policy), so they get no list either.
+        if ($user->hasRole(['admission_officer', 'accountant'])) {
+            $query->whereIn('id', []);
+
+            return;
+        }
+
         $sectionIds = $user->scopedSections()->pluck('sections.id');
 
         $query->where(fn (Builder $q) => $q

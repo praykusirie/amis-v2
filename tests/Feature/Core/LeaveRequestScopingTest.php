@@ -232,5 +232,6 @@ test('admission officer and accountant cannot review even with a per-user grant'
 
     $this->actingAs($user)->post(route('leave-requests.approve', $r), ['review_note' => 'x'])->assertForbidden();
     $this->actingAs($user)->post(route('leave-requests.reject', $r), ['review_note' => 'x'])->assertForbidden();
+    expect(lrIndex($user))->toBe([]);
     lrAssertUntouched($r);
 })->with(['admission_officer', 'accountant']);
