@@ -18,6 +18,7 @@ class MoveStudentAction
         Gate::forUser($actor)->authorize('update', $student);
 
         $newClass = SchoolClass::findOrFail($newClassId);
+        Gate::forUser($actor)->authorize('placeInClass', [Student::class, $newClass]);
 
         return DB::transaction(function () use ($student, $newClass, $actor): Enrollment {
             // Lock student first to prevent concurrent leave-approval from closing enrollment mid-move.

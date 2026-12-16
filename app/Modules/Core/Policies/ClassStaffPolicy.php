@@ -13,6 +13,12 @@ class ClassStaffPolicy
         return $user->can('homeroom.manage');
     }
 
+    public function viewClass(User $user, SchoolClass $class): bool
+    {
+        return $user->can('homeroom.manage')
+            && $this->canAccessClassSection($user, $class->id);
+    }
+
     public function create(User $user): bool
     {
         return $user->can('homeroom.assign');
@@ -30,7 +36,7 @@ class ClassStaffPolicy
             return true;
         }
 
-        $userSectionIds = $user->sections()->pluck('sections.id');
+        $userSectionIds = $user->scopedSections()->pluck('sections.id');
 
         if ($userSectionIds->isEmpty()) {
             return false;

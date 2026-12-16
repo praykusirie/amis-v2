@@ -169,20 +169,17 @@ it('sends a deactivated user to login on every route', function () {
     expect($errors)->toBe([]);
 });
 
-it('treats an unverified user exactly like a verified one today (finding F3: the verified middleware does nothing)', function () {
-    // User does not implement MustVerifyEmail, so the "verified" middleware lets everyone through.
-    $errors = sweepRoutesFor('unverified', fn (string $name, $route, array $spec, $response) => sweepVerdict('head_of_primary', $name, $spec, $response), 'head_of_primary', ['unverified' => true, 'only_verified' => true]);
+it('treats an unverified user exactly like a verified one on every route (email verification is not enforced)', function () {
+    $errors = sweepRoutesFor('unverified', fn (string $name, $route, array $spec, $response) => sweepVerdict('head_of_primary', $name, $spec, $response), 'head_of_primary', ['unverified' => true]);
 
     expect($errors)->toBe([]);
 });
 
-it('redirects an unverified user to verify-email on every verified route', function () {
-    $errors = sweepRoutesFor('unverified', function (string $name, $route, array $spec, $response) {
-        return ! Sweep::hasMiddleware($route, 'verified') || $response->isRedirect(route('verification.notice')) ? null : 'must redirect to verify-email';
-    }, 'head_of_primary', ['unverified' => true]);
+it('has no route behind the verified middleware (F3: User is not MustVerifyEmail, so it did nothing; revisit at Phase 7)', function () {
+    $withVerified = collect(Route::getRoutes()->getRoutes())->filter(fn ($route) => Sweep::hasMiddleware($route, 'verified'))->map(fn ($route) => $route->uri())->values()->all();
 
-    expect($errors)->toBe([]);
-})->skip('Finding F3: App\Models\User does not implement MustVerifyEmail, so "verified" is a no-op. Owner decides.');
+    expect($withVerified)->toBe([]);
+});
 
 it('answers a refused class-staff assignment with 403', function () {
     $world = new World('primary');
@@ -190,7 +187,7 @@ it('answers a refused class-staff assignment with 403', function () {
     $response = $this->actingAs($user)->post(route('class-staff.store', $world->schoolClass), ['user_id' => $world->teacher->id, 'role' => 'assistant']);
 
     $response->assertForbidden();
-})->skip('Finding F4: ClassStaffController::store turns the refusal into a 302 redirect with an error message.');
+});
 
 it('sends a guest to login on every protected route', function () {
     $errors = sweepRoutesFor('guest', function (string $name, $route, array $spec, $response) {

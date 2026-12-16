@@ -25,7 +25,7 @@ use Tests\Support\RoleMatrix;
 //   head_of_primary = early_years + primary only; head_of_secondary = lower_secondary + igcse + a_level only;
 //   both deputies = all three secondary sections, no primary, whatever sections they are assigned [USER Q7];
 //   a leader with no sections sees nothing (fail closed).
-// The code scopes deputies by the sections they are assigned, which is narrower than Q7: those cells are finding F8.
+// A deputy with at least one assigned section reaches all three secondary sections (F8); with none, nothing (fail closed).
 
 const SCOPE_ALL = ['early_years', 'primary', 'lower_secondary', 'igcse', 'a_level'];
 const SCOPE_SECONDARY = ['lower_secondary', 'igcse', 'a_level'];
@@ -106,10 +106,10 @@ function scopeActor(array $spec): User
     return $user;
 }
 
-/** Sections the CODE lets the actor reach: exactly the assigned ones. The intended (Q7) ones differ only for deputies. */
-function scopeVisible(array $spec, string $code, bool $intended): bool
+/** Sections the actor may reach: the intended (Q7) ones; a deputy reaches all three secondary sections (F8). */
+function scopeVisible(array $spec, string $code, bool $intended = true): bool
 {
-    return in_array($code, $intended ? $spec['intended'] : $spec['assigned'], true);
+    return in_array($code, $spec['intended'], true);
 }
 
 dataset('scope actors', fn () => collect(scopeActors())->map(fn ($spec) => [$spec])->all());
@@ -164,17 +164,6 @@ it('leaks nothing from other sections into lists, counts, search and filters', f
     expect($dropdown)->toBe($expectedClassIds, 'class filter dropdown');
 })->with('scope actors');
 
-it('pins today�s behaviour of the class-level pages: any holder of the permission reads any class (finding F9)', function () {
-    $world = scopeWorld();
-    $head = scopeActor(scopeActors()['head_of_primary']);
-    $statuses = [];
-    foreach (['teacher-assignments.show', 'class-staff.show', 'student-subjects.show'] as $route) {
-        $statuses[$route] = $this->actingAs($head)->get(route($route, $world['sections']['igcse']['class']))->getStatusCode();
-    }
-
-    expect($statuses)->toBe(['teacher-assignments.show' => 200, 'class-staff.show' => 200, 'student-subjects.show' => 200]);
-});
-
 it('keeps class-level pages (teaching load, class staff, student subjects) to the leader�s own sections', function (array $spec) {
     $world = scopeWorld();
     $actor = scopeActor($spec);
@@ -190,8 +179,7 @@ it('keeps class-level pages (teaching load, class staff, student subjects) to th
         }
     }
     expect($errors)->toBe([]);
-})->with('scope actors')
-    ->skip('Finding F9: the class-level pages authorize on the permission alone, so any holder reads any class by id (also with no sections).');
+})->with('scope actors');
 
 it('reaches every secondary section for both deputies, whatever sections they are assigned (Q7)', function (array $spec) {
     $world = scopeWorld();
@@ -204,8 +192,7 @@ it('reaches every secondary section for both deputies, whatever sections they ar
         }
     }
     expect($errors)->toBe([]);
-})->with(array_map(fn ($s) => [$s], array_filter(scopeActors(), fn ($s, $k) => str_starts_with($k, 'deputy') && $s['assigned'] !== [], ARRAY_FILTER_USE_BOTH)))
-    ->skip('Finding F8: the code scopes deputies by the sections they are assigned, narrower than "both deputies see all three secondary sections" (owner decides).');
+})->with(array_map(fn ($s) => [$s], array_filter(scopeActors(), fn ($s, $k) => str_starts_with($k, 'deputy') && $s['assigned'] !== [], ARRAY_FILTER_USE_BOTH)));
 
 it('stops every leader from moving a student into, or creating one in, a class outside their sections', function (array $spec) {
     $world = scopeWorld();
@@ -229,8 +216,7 @@ it('stops every leader from moving a student into, or creating one in, a class o
     }
 
     expect($errors)->toBe([]);
-})->with(array_map(fn ($s) => [$s], array_filter(scopeActors(), fn ($s) => $s['assigned'] !== [])))
-    ->skip('Finding F10: students.move / students.store do not check the destination class section.');
+})->with(array_map(fn ($s) => [$s], array_filter(scopeActors(), fn ($s) => $s['assigned'] !== [])));
 
 // ── Direct-ID access to other people's imports (IDOR) ────────────────────────
 
@@ -292,3 +278,17 @@ it('fails the whole preview for an uploader with no sections', function (string 
 
     expect($import->fresh()->status)->toBe('failed');
 })->with(['head_of_primary', 'head_of_secondary', 'deputy_lower_secondary', 'deputy_upper_secondary']);
+
+it('lets a deputy who holds deputy.all_classes reach primary too, and nobody else gain it by role alone', function (string $role) {
+    $world = scopeWorld();
+    $deputy = RoleMatrix::plain($role);
+    $deputy->sections()->sync(RoleMatrix::sectionIds(['lower_secondary']));
+    $primary = $world['sections']['primary'];
+
+    $this->actingAs($deputy)->get(route('students.show', $primary['student']))->assertForbidden();
+
+    $deputy->givePermissionTo('deputy.all_classes');
+    $this->actingAs($deputy)->get(route('students.show', $primary['student']))->assertOk();
+    $this->actingAs($deputy)->get(route('guardians.edit', $primary['guardian']))->assertOk();
+    $this->actingAs($deputy)->get(route('students.photo', $primary['student']))->assertStatus(404); // authorized, no photo stored
+})->with(['deputy_lower_secondary', 'deputy_upper_secondary']);

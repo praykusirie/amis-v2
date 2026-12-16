@@ -89,6 +89,11 @@ class AssignRoleAction
             throw new \InvalidArgumentException('Only super_admin may modify a super_admin account.');
         }
 
+        // Parent-only accounts never get staff permissions (design section 5).
+        if ($roleName !== 'parent' && $target->getRoleNames()->all() === ['parent']) {
+            throw new \InvalidArgumentException('A parent-only account cannot be given a staff role.');
+        }
+
         $headOrDeputyRoles = [
             'head_of_primary',
             'head_of_secondary',

@@ -55,13 +55,6 @@ final class RoleMatrix
         }
     }
 
-    /** F7: the code lets super_admin and admin put a staff role on a parent-only account; the fixture (PROPOSED, Q8) says deny. */
-    public static function knownDivergence(string $action, string $actor, string $role, string $kind): bool
-    {
-        return $kind === 'parent_only' && $action === 'assign' && in_array($actor, ['super_admin', 'admin'], true)
-            && ! in_array($role, ['parent', 'exam_reviewer'], true) && ! ($actor === 'admin' && $role === 'super_admin');
-    }
-
     /** A user holding only $role (admins get confirmed two-factor, as the middleware demands). */
     public static function plain(string $role, bool $twoFactor = false): User
     {

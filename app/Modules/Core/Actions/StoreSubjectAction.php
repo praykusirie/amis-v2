@@ -52,7 +52,7 @@ class StoreSubjectAction
             return;
         }
 
-        $userSectionIds = $actor->sections()->pluck('sections.id');
+        $userSectionIds = $actor->scopedSections()->pluck('sections.id');
 
         if ($userSectionIds->isEmpty() || ! $userSectionIds->contains($section->id)) {
             throw new \InvalidArgumentException('You do not have access to this section.');

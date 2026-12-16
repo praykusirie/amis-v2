@@ -90,7 +90,7 @@ class AssignStudentSubjectAction
 
         $class->loadMissing('yearGroup');
         $classSectionId = $class->yearGroup?->section_id;
-        $userSectionIds = $actor->sections()->pluck('sections.id');
+        $userSectionIds = $actor->scopedSections()->pluck('sections.id');
 
         if ($classSectionId === null || $userSectionIds->isEmpty() || ! $userSectionIds->contains($classSectionId)) {
             throw new \InvalidArgumentException('You do not have access to this class section.');

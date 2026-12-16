@@ -21,6 +21,7 @@ class StoreStudentAction
         Gate::forUser($actor)->authorize('create', Student::class);
 
         $class = SchoolClass::with('yearGroup')->findOrFail((int) $data['class_id']);
+        Gate::forUser($actor)->authorize('placeInClass', [Student::class, $class]);
         $year = AcademicYear::where('is_current', true)->firstOrFail();
 
         return DB::transaction(function () use ($data, $actor, $class, $year): Student {

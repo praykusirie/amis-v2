@@ -26,11 +26,8 @@ return [
     // ── Unnamed routes behind auth that the sweep cannot name (matched by URI) ──
     'unnamed_authenticated_uris' => ['settings'],
 
-    // Findings F4-F6, reported to the owner and not fixed here. For a refused role the route answers $denied instead of 403.
-    // The sweep pins that exact answer, so fixing the route turns it red and forces this entry out; a skipped test holds the intended 403.
-    'known_divergences' => [
-        'class-staff.store' => ['denied' => 302, 'finding' => 'F4: AssignClassStaffController::store turns the authorization failure into a redirect with an error message, not a 403.'],
-    ],
+    // Routes that answer something other than 403 to a refused role: route => ['denied' => status, 'finding' => text]. None since F4 was fixed.
+    'known_divergences' => [],
 
     'routes' => [
         // public / guest

@@ -10,7 +10,6 @@ use App\Modules\Core\Http\Requests\AssignClassStaffRequest;
 use App\Modules\Core\Models\ClassStaff;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\YearGroup;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,7 +29,7 @@ class ClassStaffController extends Controller
         $query = SchoolClass::with(['yearGroup.section', 'classStaff.user'])->orderBy('year_group_id');
 
         if (! $user->hasRole(['super_admin', 'admin'])) {
-            $sectionIds = $user->sections()->pluck('sections.id');
+            $sectionIds = $user->scopedSections()->pluck('sections.id');
             $yearGroupIds = YearGroup::whereIn('section_id', $sectionIds)->pluck('id');
             $query->whereIn('year_group_id', $yearGroupIds);
         }
@@ -43,7 +42,7 @@ class ClassStaffController extends Controller
 
     public function index(SchoolClass $schoolClass): Response
     {
-        $this->authorize('viewAny', ClassStaff::class);
+        $this->authorize('viewClass', [ClassStaff::class, $schoolClass]);
 
         $staff = ClassStaff::with('user')
             ->where('class_id', $schoolClass->id)
@@ -71,7 +70,7 @@ class ClassStaffController extends Controller
 
         try {
             $action->execute($request->user(), $schoolClass, $teacher, $request->validated()['role']);
-        } catch (\InvalidArgumentException|AuthorizationException $e) {
+        } catch (\InvalidArgumentException $e) {
             return redirect()->back()->withErrors(['staff' => $e->getMessage()]);
         }
 

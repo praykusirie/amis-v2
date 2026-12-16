@@ -350,7 +350,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'super_admin', 'admin',
             'head_of_primary', 'head_of_secondary',
             'deputy_lower_secondary', 'deputy_upper_secondary',
-            'admission_officer', 'accountant',
+            'admission_officer',
         ],
 
         // ── Student leave workflow ────────────────────────────────────────────

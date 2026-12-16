@@ -23,10 +23,20 @@ class StaffPhotoController extends Controller
 
     private const MAX_SIZE_KB = 2048; // 2 MB
 
+    /** The staff member's profile, or an unsaved one so the Policy can run before anything is created. */
+    private function profileFor(User $staff): StaffProfile
+    {
+        return $staff->staffProfile ?? (new StaffProfile)->forceFill(['user_id' => $staff->id])->setRelation('user', $staff);
+    }
+
     public function show(User $staff): Response
     {
-        $profile = $staff->staffProfile ?? abort(404);
+        $profile = $this->profileFor($staff);
         $this->authorize('view', $profile);
+
+        if (! $profile->exists) {
+            abort(404);
+        }
 
         $path = $profile->photo_path;
 
@@ -44,12 +54,7 @@ class StaffPhotoController extends Controller
 
     public function update(Request $request, User $staff): RedirectResponse
     {
-        $profile = $staff->staffProfile;
-
-        if (! $profile) {
-            $profile = StaffProfile::create(['user_id' => $staff->id]);
-        }
-
+        $profile = $this->profileFor($staff);
         $this->authorize('updatePhoto', $profile);
 
         $request->validate([
@@ -79,7 +84,8 @@ class StaffPhotoController extends Controller
         $newPath = 'staff-photos/'.Str::random(40).'.'.$ext;
         Storage::disk('private')->put($newPath, file_get_contents($file->getRealPath()));
 
-        $profile->update(['photo_path' => $newPath]);
+        $profile->photo_path = $newPath;
+        $profile->save();
 
         // Delete old photo after successful save.
         if ($oldPath && Storage::disk('private')->exists($oldPath)) {
@@ -100,13 +106,12 @@ class StaffPhotoController extends Controller
 
     public function destroy(Request $request, User $staff): RedirectResponse
     {
-        $profile = $staff->staffProfile;
+        $profile = $this->profileFor($staff);
+        $this->authorize('updatePhoto', $profile);
 
-        if (! $profile || ! $profile->photo_path) {
+        if (! $profile->photo_path) {
             return back();
         }
-
-        $this->authorize('updatePhoto', $profile);
 
         $path = $profile->photo_path;
         $profile->update(['photo_path' => null]);

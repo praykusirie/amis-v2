@@ -31,7 +31,7 @@ class TeacherAssignmentController extends Controller
         $query = SchoolClass::with('yearGroup.section')->orderBy('year_group_id');
 
         if (! $user->hasRole(['super_admin', 'admin'])) {
-            $sectionIds = $user->sections()->pluck('sections.id');
+            $sectionIds = $user->scopedSections()->pluck('sections.id');
             $yearGroupIds = YearGroup::whereIn('section_id', $sectionIds)->pluck('id');
             $query->whereIn('year_group_id', $yearGroupIds);
         }
@@ -44,7 +44,7 @@ class TeacherAssignmentController extends Controller
 
     public function index(Request $request, SchoolClass $schoolClass): Response
     {
-        $this->authorize('viewAny', TeacherAssignment::class);
+        $this->authorize('viewClass', [TeacherAssignment::class, $schoolClass]);
 
         $yearId = $request->get('academic_year_id');
         $query = TeacherAssignment::with(['user', 'subject', 'academicYear'])
@@ -57,7 +57,7 @@ class TeacherAssignmentController extends Controller
         $user = $request->user();
         $subjectQuery = Subject::where('is_active', true)->orderBy('name');
         if (! $user->hasRole(['super_admin', 'admin'])) {
-            $sectionIds = $user->sections()->pluck('sections.id');
+            $sectionIds = $user->scopedSections()->pluck('sections.id');
             $subjectQuery->whereIn('section_id', $sectionIds);
         }
 

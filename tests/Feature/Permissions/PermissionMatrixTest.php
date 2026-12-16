@@ -32,25 +32,6 @@ it('gives a role exactly the permissions in the fixture', function (string $role
     expect($errors)->toBe([]);
 })->with('roles');
 
-it('still diverges from the fixture where a finding is recorded (remove the entry once fixed)', function (string $key, string $reason) {
-    [$role, $permission] = explode('|', $key);
-    $user = User::factory()->create();
-    $user->assignRole($role);
-    $expected = collect(Matrix::rows())->firstWhere('permission', $permission)[$role] === 'allow';
-
-    $this->assertNotSame($expected, Gate::forUser($user)->allows($permission), "{$key} now matches the fixture: delete it from KNOWN_DIVERGENCES. {$reason}");
-})->with(fn () => collect(Matrix::KNOWN_DIVERGENCES)->map(fn ($reason, $key) => [$key, $reason])->all());
-
-it('has the cell the fixture expects', function (string $key, string $reason) {
-    [$role, $permission] = explode('|', $key);
-    $user = User::factory()->create();
-    $user->assignRole($role);
-    $expected = collect(Matrix::rows())->firstWhere('permission', $permission)[$role] === 'allow';
-
-    expect(Gate::forUser($user)->allows($permission))->toBe($expected, "{$key}: {$reason}");
-})->with(fn () => collect(Matrix::KNOWN_DIVERGENCES)->map(fn ($reason, $key) => [$key, $reason])->all())
-    ->skip('Finding F1: skipped, not passing. Seeder gives accountant guardians.manage; fixture (intended value) says deny. The owner decides.');
-
 // ── Completeness guard ───────────────────────────────────────────────────────
 
 it('lists every stored permission in the fixture and nothing else', function () {
@@ -80,11 +61,9 @@ it('agrees with the catalog on pinned, admin-floor and two-factor keys', functio
     'two factor when granted' => ['two_factor_on_grant', 'two_factor_when_granted'],
 ]);
 
-it('agrees with the catalog on the sensitive keys, except the two recorded in F2', function () {
-    // F2: the catalog also marks staff.manage and staff.roles.assign_limited sensitive; the task 2.3 list does not name them.
-    $extras = ['staff.manage', 'staff.roles.assign_limited'];
+it('agrees with the catalog on the sensitive keys', function () {
     $catalog = collect(config('permissions_catalog.sensitive'))->sort()->values()->all();
-    $fixture = collect(Matrix::flagged('sensitive'))->merge($extras)->sort()->values()->all();
+    $fixture = collect(Matrix::flagged('sensitive'))->sort()->values()->all();
 
     expect($catalog)->toBe($fixture);
 });

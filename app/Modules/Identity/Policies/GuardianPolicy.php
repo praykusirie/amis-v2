@@ -59,7 +59,7 @@ class GuardianPolicy
                 ->exists();
         }
 
-        $sectionIds = $user->sections()->pluck('sections.id');
+        $sectionIds = $user->scopedSections()->pluck('sections.id');
 
         if ($sectionIds->isEmpty()) {
             return false;
@@ -122,7 +122,7 @@ class GuardianPolicy
         }
 
         // Heads / deputies: section scoping; no sections → no access
-        $sectionIds = $user->sections()->pluck('sections.id');
+        $sectionIds = $user->scopedSections()->pluck('sections.id');
 
         if ($sectionIds->isEmpty()) {
             return false;

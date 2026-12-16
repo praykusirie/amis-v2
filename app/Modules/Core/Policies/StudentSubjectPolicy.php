@@ -13,6 +13,12 @@ class StudentSubjectPolicy
         return $user->can('students.subjects.manage');
     }
 
+    public function viewClass(User $user, SchoolClass $class): bool
+    {
+        return $user->can('students.subjects.manage')
+            && $this->canAccessClassSection($user, $class->id);
+    }
+
     public function create(User $user): bool
     {
         return $user->can('students.subject_assign');
@@ -30,7 +36,7 @@ class StudentSubjectPolicy
             return true;
         }
 
-        $userSectionIds = $user->sections()->pluck('sections.id');
+        $userSectionIds = $user->scopedSections()->pluck('sections.id');
 
         if ($userSectionIds->isEmpty()) {
             return false;

@@ -3,6 +3,7 @@
 namespace App\Modules\Core\Policies;
 
 use App\Models\User;
+use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Student;
 
 class StudentPolicy
@@ -24,6 +25,17 @@ class StudentPolicy
     public function create(User $user): bool
     {
         return $user->can('students.add');
+    }
+
+    /** Destination check for move and create: the class must be in a section the actor works in. */
+    public function placeInClass(User $user, SchoolClass $class): bool
+    {
+        // Same school-wide roles as Student::scopeVisibleTo.
+        if ($user->hasRole(['super_admin', 'admin', 'admission_officer', 'accountant'])) {
+            return true;
+        }
+
+        return $user->scopedSections()->where('sections.id', $class->yearGroup->section_id)->exists();
     }
 
     public function update(User $user, Student $student): bool

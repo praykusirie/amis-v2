@@ -32,7 +32,7 @@ class StudentSubjectController extends Controller
         $query = SchoolClass::with('yearGroup.section')->orderBy('year_group_id');
 
         if (! $user->hasRole(['super_admin', 'admin'])) {
-            $sectionIds = $user->sections()->pluck('sections.id');
+            $sectionIds = $user->scopedSections()->pluck('sections.id');
             $yearGroupIds = YearGroup::whereIn('section_id', $sectionIds)->pluck('id');
             $query->whereIn('year_group_id', $yearGroupIds);
         }
@@ -45,7 +45,7 @@ class StudentSubjectController extends Controller
 
     public function index(Request $request, SchoolClass $schoolClass): Response
     {
-        $this->authorize('viewAny', StudentSubject::class);
+        $this->authorize('viewClass', [StudentSubject::class, $schoolClass]);
 
         $yearId = $request->get('academic_year_id');
         $currentYear = AcademicYear::where('is_current', true)->first();

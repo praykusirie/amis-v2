@@ -15,7 +15,6 @@ final class MatrixFixture
 
     /** Known divergences between the fixture and the application: "role|permission" => reason. Each one is a reported finding. */
     public const KNOWN_DIVERGENCES = [
-        'accountant|guardians.manage' => 'F1: seeder gives the accountant guardians.manage; the accountant is read-only on students [USER Q1].',
     ];
 
     /** @var array<int, array<string, string>>|null */
