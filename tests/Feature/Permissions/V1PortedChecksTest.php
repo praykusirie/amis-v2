@@ -134,7 +134,7 @@ it('lets a teacher read and write only the classes they teach or own', function 
     expect($errors)->toBe([])->and(Student::find($otherStudent->id)->first_name)->not->toBe('Changed');
 });
 
-// ── Downloads (v1 download_permission_check) and the import-download finding F6 ──
+// ── Downloads (v1 download_permission_check); F6 decided: import downloads need no files.download ──
 
 it('keeps file download above every leader', function () {
     foreach (Matrix::roles() as $role) {
@@ -151,14 +151,6 @@ it('pins today’s behaviour: an importer downloads their error report and the t
         ->and($this->actingAs($head)->get(route('imports.template.students'))->getStatusCode())->not->toBe(403)
         ->and(Matrix::allowedFor('head_of_primary'))->not->toContain('files.download');
 });
-
-it('requires files.download for every outbound data file', function () {
-    $head = RoleMatrix::plain('head_of_primary');
-    $import = Import::factory()->create(['user_id' => $head->id, 'type' => 'students', 'status' => 'ready']);
-
-    $this->actingAs($head)->get(route('imports.export-errors', $import))->assertForbidden();
-    $this->actingAs($head)->get(route('imports.template.students'))->assertForbidden();
-})->skip('Finding F6: v1 gated every outbound copy on files.download; v2 import downloads check only ownership (owner decides).');
 
 // ── deputy.all_classes (finding F11: inert) ──
 
