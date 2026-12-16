@@ -46,7 +46,7 @@ Exit: an admin can set up a full year for all sections; permission tests pass.
 - [x] UI-1c forms and remaining old pages on shared form components (core, people, settings, import uploads, auth colours, dashboard, error page).
 - [x] UI-1d student profile (four URL tabs) and academic-year detail pages on shared components.
 - [x] Withdrawal request scoping: section-scoped list and approve/reject, heads and deputies may approve, own-request block, students.leave.approve sensitive.
-- [ ] UI-2 permissions screens redesign (master-detail role page, per-person panel, permission descriptions) and "Withdrawal request" wording.
+- [x] UI-2 permissions screens redesign (master-detail role page, per-person panel, permission descriptions) and "Withdrawal request" wording.
 Exit: matrix test green; a deputy cannot see other sections.
 
 **Open item (task 1.6):** `reports.generate` via the `homeroom_teacher`/`assistant_teacher` role must be
