@@ -45,7 +45,18 @@ function mobileCard(r: StudentLeaveRequest) {
 }
 
 /** "Leave and exit" tab: history, plus the request form in a Dialog (2 fields). Approval happens in the review screen. */
-export function LeaveTab({ student, canSubmitLeave, onSaved }: { student: Student; canSubmitLeave: boolean; onSaved: () => void }) {
+export function LeaveTab({
+    student,
+    canSubmitLeave,
+    canReviewLeave,
+    onSaved,
+}: {
+    student: Student;
+    canSubmitLeave: boolean;
+    /** Only reviewers get the review note from the server; everyone else's column is hidden, not empty. */
+    canReviewLeave: boolean;
+    onSaved: () => void;
+}) {
     const [open, setOpen] = useState(false);
     const [discard, setDiscard] = useState(false);
     const form = useForm({ leave_date: '', reason: '' });
@@ -85,7 +96,7 @@ export function LeaveTab({ student, canSubmitLeave, onSaved }: { student: Studen
 
             <DataTable
                 caption="Leave requests"
-                columns={COLUMNS}
+                columns={canReviewLeave ? COLUMNS : COLUMNS.filter((c) => c.id !== 'note')}
                 rows={student.leave_requests ?? []}
                 getRowKey={(r) => r.id}
                 mobileCard={mobileCard}

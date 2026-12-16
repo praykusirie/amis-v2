@@ -109,3 +109,44 @@ test('query count stays flat with 1 versus 10 enrolments, guardians and leave re
     $more(9);
     expect($count())->toBe($one);
 });
+
+function tabsStudentWithNote(): Student
+{
+    $student = tabsStudent();
+    StudentLeaveRequest::factory()->create([
+        'student_id' => $student->id, 'class_id' => $student->enrollments->first()->class_id,
+        'status' => 'rejected', 'review_note' => 'Exam week, not approved',
+    ]);
+
+    return $student;
+}
+
+test('admin gets the leave review note and canReviewLeave', function () {
+    $student = tabsStudentWithNote();
+
+    $this->actingAs(tabsAdmin())->get(route('students.show', $student))->assertInertia(fn ($p) => $p
+        ->where('canReviewLeave', true)
+        ->where('student.leave_requests.0.review_note', 'Exam week, not approved'));
+});
+
+test('homeroom teacher and accountant never receive the review note', function () {
+    $student = tabsStudentWithNote();
+    Permission::firstOrCreate(['name' => 'students.view']);
+
+    $teacher = User::factory()->create();
+    $teacher->givePermissionTo('students.view');
+    ClassStaff::factory()->homeroom()->create(['user_id' => $teacher->id, 'class_id' => $student->enrollments->first()->class_id]);
+
+    $accountant = User::factory()->create();
+    $accountant->assignRole(Role::firstOrCreate(['name' => 'accountant']));
+    $accountant->givePermissionTo('students.view');
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    foreach ([$teacher, $accountant] as $viewer) {
+        $response = $this->actingAs($viewer)->get(route('students.show', $student))->assertOk();
+        $response->assertInertia(fn ($p) => $p
+            ->where('canReviewLeave', false)
+            ->has('student.leave_requests.0', fn ($l) => $l->missing('review_note')->has('status')->has('reviewer')->etc()));
+        expect($response->getContent())->not->toContain('Exam week, not approved');
+    }
+});

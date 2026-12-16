@@ -24,6 +24,7 @@ interface Props {
     canEdit: boolean;
     canSubmitLeave: boolean;
     canManageGuardians: boolean;
+    canReviewLeave: boolean;
     subjectsCard: SubjectsCard | null;
     guardianMatch?: GuardianMatch | null;
 }
@@ -47,7 +48,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
     );
 }
 
-export default function StudentShow({ student, canEdit, canSubmitLeave, canManageGuardians, subjectsCard, guardianMatch }: Props) {
+export default function StudentShow({ student, canEdit, canSubmitLeave, canManageGuardians, canReviewLeave, subjectsCard, guardianMatch }: Props) {
     const [tab, setTab] = useUrlTab(TABS, 'overview');
     const initials = useInitials();
     const fullName = `${student.first_name} ${student.last_name}`;
@@ -214,7 +215,12 @@ export default function StudentShow({ student, canEdit, canSubmitLeave, canManag
                     </TabsContent>
 
                     <TabsContent value="leave" className="mt-4">
-                        <LeaveTab student={student} canSubmitLeave={canSubmitLeave} onSaved={() => setTab('leave', true)} />
+                        <LeaveTab
+                            student={student}
+                            canSubmitLeave={canSubmitLeave}
+                            canReviewLeave={canReviewLeave}
+                            onSaved={() => setTab('leave', true)}
+                        />
                     </TabsContent>
                 </Tabs>
             </div>
