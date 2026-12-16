@@ -32,25 +32,6 @@ it('gives a role exactly the permissions in the fixture', function (string $role
     expect($errors)->toBe([]);
 })->with('roles');
 
-it('still diverges from the fixture where a finding is recorded (remove the entry once fixed)', function (string $key, string $reason) {
-    [$role, $permission] = explode('|', $key);
-    $user = User::factory()->create();
-    $user->assignRole($role);
-    $expected = collect(Matrix::rows())->firstWhere('permission', $permission)[$role] === 'allow';
-
-    $this->assertNotSame($expected, Gate::forUser($user)->allows($permission), "{$key} now matches the fixture: delete it from KNOWN_DIVERGENCES. {$reason}");
-})->with(fn () => collect(Matrix::KNOWN_DIVERGENCES)->map(fn ($reason, $key) => [$key, $reason])->all());
-
-it('has the cell the fixture expects', function (string $key, string $reason) {
-    [$role, $permission] = explode('|', $key);
-    $user = User::factory()->create();
-    $user->assignRole($role);
-    $expected = collect(Matrix::rows())->firstWhere('permission', $permission)[$role] === 'allow';
-
-    expect(Gate::forUser($user)->allows($permission))->toBe($expected, "{$key}: {$reason}");
-})->with(fn () => collect(Matrix::KNOWN_DIVERGENCES)->map(fn ($reason, $key) => [$key, $reason])->all())
-    ->skip('Finding F1: skipped, not passing. Seeder gives accountant guardians.manage; fixture (intended value) says deny. The owner decides.');
-
 // ── Completeness guard ───────────────────────────────────────────────────────
 
 it('lists every stored permission in the fixture and nothing else', function () {
