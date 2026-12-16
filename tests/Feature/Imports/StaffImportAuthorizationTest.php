@@ -242,7 +242,7 @@ class StaffImportAuthorizationTest extends TestCase
 
         $this->actingAs($admin)
             ->post(route('class-staff.store', $class), ['user_id' => $admin->id, 'role' => 'assistant'])
-            ->assertSessionHasErrors('staff');
+            ->assertForbidden(); // F4: a refusal is a 403
 
         $this->assertSame(['admin'], $admin->fresh()->getRoleNames()->all());
         $this->assertSame(0, ClassStaff::count());

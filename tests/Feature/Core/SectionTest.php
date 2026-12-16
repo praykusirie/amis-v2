@@ -44,13 +44,13 @@ class SectionTest extends TestCase
         $this->assertTrue(Route::has('sections.store'), "Route 'sections.store' is not registered.");
     }
 
-    public function test_sections_index_route_has_web_auth_verified_middleware(): void
+    public function test_sections_index_route_has_web_auth_middleware(): void
     {
         $middleware = collect(Route::getRoutes()->getByName('sections.index')?->gatherMiddleware() ?? []);
 
         $this->assertTrue($middleware->contains('web'), "Route is missing 'web' middleware.");
         $this->assertTrue($middleware->contains('auth'), "Route is missing 'auth' middleware.");
-        $this->assertTrue($middleware->contains('verified'), "Route is missing 'verified' middleware.");
+        // F3: email verification is not enforced; RouteSweepTest asserts no route carries 'verified'.
     }
 
     // ── Guest redirect ────────────────────────────────────────────────────────
