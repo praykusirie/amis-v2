@@ -27,7 +27,7 @@ class YearGroupController extends Controller
         $query = YearGroup::with('section')->orderBy('section_id')->orderBy('sort_order');
 
         if (! $user->hasRole(['super_admin', 'admin'])) {
-            $sectionIds = $user->sections()->pluck('sections.id');
+            $sectionIds = $user->scopedSections()->pluck('sections.id');
             $query->whereIn('section_id', $sectionIds);
         }
 
@@ -45,7 +45,7 @@ class YearGroupController extends Controller
         $query = Section::orderBy('sort_order');
 
         if (! $user->hasRole(['super_admin', 'admin'])) {
-            $sectionIds = $user->sections()->pluck('sections.id');
+            $sectionIds = $user->scopedSections()->pluck('sections.id');
             $query->whereIn('id', $sectionIds);
         }
 

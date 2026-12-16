@@ -28,7 +28,7 @@ class SubjectController extends Controller
         $query = Subject::with('section')->orderBy('section_id')->orderBy('name');
 
         if (! $user->hasRole(['super_admin', 'admin'])) {
-            $sectionIds = $user->sections()->pluck('sections.id');
+            $sectionIds = $user->scopedSections()->pluck('sections.id');
             $query->whereIn('section_id', $sectionIds);
         }
 
@@ -54,7 +54,7 @@ class SubjectController extends Controller
         $query = Section::orderBy('sort_order');
 
         if (! $user->hasRole(['super_admin', 'admin'])) {
-            $sectionIds = $user->sections()->pluck('sections.id');
+            $sectionIds = $user->scopedSections()->pluck('sections.id');
             $query->whereIn('id', $sectionIds);
         }
 

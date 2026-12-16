@@ -35,7 +35,7 @@ class StudentPolicy
             return true;
         }
 
-        return $user->sections()->where('sections.id', $class->yearGroup->section_id)->exists();
+        return $user->scopedSections()->where('sections.id', $class->yearGroup->section_id)->exists();
     }
 
     public function update(User $user, Student $student): bool

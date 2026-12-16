@@ -7,6 +7,7 @@ use App\Modules\Core\Models\Section;
 use App\Modules\Identity\Models\StaffProfile;
 use App\Modules\Identity\Models\UserPermissionRevoke;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -58,6 +59,26 @@ class User extends Authenticatable
     public function sections(): BelongsToMany
     {
         return $this->belongsToMany(Section::class, 'user_sections');
+    }
+
+    /**
+     * Sections this user works in for scoping students, classes and teaching. A deputy with any assigned section
+     * reaches all three secondary sections; holding deputy.all_classes widens a deputy to every section.
+     *
+     * @return Builder<Section>|BelongsToMany<Section, $this>
+     */
+    public function scopedSections(): Builder|BelongsToMany
+    {
+        if ($this->hasRole(['deputy_lower_secondary', 'deputy_upper_secondary'])) {
+            if ($this->can('deputy.all_classes')) {
+                return Section::query();
+            }
+            if ($this->sections()->exists()) {
+                return Section::whereIn('code', ['lower_secondary', 'igcse', 'a_level']);
+            }
+        }
+
+        return $this->sections();
     }
 
     /** @return HasMany<UserPermissionRevoke, $this> */

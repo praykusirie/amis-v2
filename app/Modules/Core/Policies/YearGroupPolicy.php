@@ -47,6 +47,6 @@ class YearGroupPolicy
             return true;
         }
 
-        return $user->sections()->where('sections.id', $sectionId)->exists();
+        return $user->scopedSections()->where('sections.id', $sectionId)->exists();
     }
 }

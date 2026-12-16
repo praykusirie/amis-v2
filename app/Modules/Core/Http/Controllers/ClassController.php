@@ -30,7 +30,7 @@ class ClassController extends Controller
             ->orderBy('stream');
 
         if (! $user->hasRole(['super_admin', 'admin'])) {
-            $sectionIds = $user->sections()->pluck('sections.id');
+            $sectionIds = $user->scopedSections()->pluck('sections.id');
             $yearGroupIds = YearGroup::whereIn('section_id', $sectionIds)->pluck('id');
             $query->whereIn('year_group_id', $yearGroupIds);
         }
@@ -49,7 +49,7 @@ class ClassController extends Controller
         $query = YearGroup::with('section')->orderBy('section_id')->orderBy('sort_order');
 
         if (! $user->hasRole(['super_admin', 'admin'])) {
-            $sectionIds = $user->sections()->pluck('sections.id');
+            $sectionIds = $user->scopedSections()->pluck('sections.id');
             $query->whereIn('section_id', $sectionIds);
         }
 

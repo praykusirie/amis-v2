@@ -152,17 +152,7 @@ it('pins today’s behaviour: an importer downloads their error report and the t
         ->and(Matrix::allowedFor('head_of_primary'))->not->toContain('files.download');
 });
 
-// ── deputy.all_classes (finding F11: inert) ──
-
-it('pins today’s behaviour: granting deputy.all_classes changes nothing', function () {
-    $world = new World('secondary');
-    $deputy = RoleMatrix::plain('deputy_upper_secondary');
-    (new SectionSeeder)->run();
-    $deputy->sections()->sync(RoleMatrix::sectionIds(['a_level']));
-    $deputy->givePermissionTo('deputy.all_classes');
-
-    expect($this->actingAs($deputy)->get(route('students.show', $world->student))->getStatusCode())->toBe(403);
-});
+// ── deputy.all_classes (F11) ──
 
 it('lets a deputy holding deputy.all_classes work in every class', function () {
     $world = new World('secondary');
@@ -172,7 +162,7 @@ it('lets a deputy holding deputy.all_classes work in every class', function () {
     $deputy->givePermissionTo('deputy.all_classes');
 
     $this->actingAs($deputy)->get(route('students.show', $world->student))->assertOk();
-})->skip('Finding F11: nothing in app/ reads deputy.all_classes, so the permission is inert (owner decides).');
+});
 
 // ── Open item (plan 03, task 1.6 → Phase 4): reports.generate through homeroom/assistant ──
 

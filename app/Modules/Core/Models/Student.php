@@ -122,7 +122,7 @@ class Student extends Model
         }
 
         // Section-scoped roles
-        $sectionIds = $user->sections()->pluck('sections.id');
+        $sectionIds = $user->scopedSections()->pluck('sections.id');
         $yearGroupIds = YearGroup::whereIn('section_id', $sectionIds)->pluck('id');
         $classIds = SchoolClass::whereIn('year_group_id', $yearGroupIds)->pluck('id');
 

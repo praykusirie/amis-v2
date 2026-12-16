@@ -59,7 +59,7 @@ class ClassResolver
             return true;
         }
 
-        $sectionIds = $this->actor->sections()->pluck('sections.id');
+        $sectionIds = $this->actor->scopedSections()->pluck('sections.id');
 
         return $sectionIds->isNotEmpty();
     }
@@ -83,7 +83,7 @@ class ClassResolver
             return;
         }
 
-        $sectionIds = $this->actor->sections()->pluck('sections.id');
+        $sectionIds = $this->actor->scopedSections()->pluck('sections.id');
         $yearGroupIds = YearGroup::whereIn('section_id', $sectionIds)->pluck('id');
         $this->allowedIds = SchoolClass::whereIn('year_group_id', $yearGroupIds)->pluck('id');
     }

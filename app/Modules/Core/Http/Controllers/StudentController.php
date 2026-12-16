@@ -192,7 +192,7 @@ class StudentController extends Controller
             return SchoolClass::pluck('id');
         }
 
-        $sectionIds = $user->sections()->pluck('sections.id');
+        $sectionIds = $user->scopedSections()->pluck('sections.id');
         $yearGroupIds = YearGroup::whereIn('section_id', $sectionIds)->pluck('id');
 
         return SchoolClass::whereIn('year_group_id', $yearGroupIds)->pluck('id');

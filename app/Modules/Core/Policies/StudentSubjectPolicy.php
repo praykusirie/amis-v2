@@ -36,7 +36,7 @@ class StudentSubjectPolicy
             return true;
         }
 
-        $userSectionIds = $user->sections()->pluck('sections.id');
+        $userSectionIds = $user->scopedSections()->pluck('sections.id');
 
         if ($userSectionIds->isEmpty()) {
             return false;

@@ -29,7 +29,7 @@ class ClassStaffController extends Controller
         $query = SchoolClass::with(['yearGroup.section', 'classStaff.user'])->orderBy('year_group_id');
 
         if (! $user->hasRole(['super_admin', 'admin'])) {
-            $sectionIds = $user->sections()->pluck('sections.id');
+            $sectionIds = $user->scopedSections()->pluck('sections.id');
             $yearGroupIds = YearGroup::whereIn('section_id', $sectionIds)->pluck('id');
             $query->whereIn('year_group_id', $yearGroupIds);
         }
