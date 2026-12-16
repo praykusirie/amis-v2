@@ -1,5 +1,6 @@
 import { FileDropZone } from '@/components/imports/file-drop-zone';
 import { ImportStepper } from '@/components/imports/import-stepper';
+import { InlineSpinner } from '@/components/inline-spinner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import AppSidebarLayout from '@/layouts/app/app-sidebar-layout';
@@ -59,7 +60,7 @@ export default function TeachingLoadImportUpload() {
                                 aria-describedby={!data.file ? 'file-why' : undefined}
                                 className="max-md:h-11"
                             >
-                                {processing ? 'Uploading…' : 'Upload and validate'}
+                                {processing ? <InlineSpinner label="Uploading…" /> : 'Upload and validate'}
                             </Button>
                             {!data.file && (
                                 <p id="file-why" className="text-muted-foreground text-sm">

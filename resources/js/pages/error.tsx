@@ -1,3 +1,6 @@
+import { ErrorState } from '@/components/error-state';
+import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
 import { Head, Link } from '@inertiajs/react';
 
 interface ErrorProps {
@@ -25,15 +28,12 @@ export default function Error({ status }: ErrorProps) {
     return (
         <>
             <Head title={`${status} – ${label}`} />
-            <div className="bg-background flex min-h-svh flex-col items-center justify-center gap-6 p-6">
-                <div className="text-center">
-                    <p className="text-primary text-6xl font-bold">{status}</p>
-                    <h1 className="mt-3 text-2xl font-semibold">{label}</h1>
-                    <p className="text-muted-foreground mt-2 text-sm">{description}</p>
-                    <Link href={route('home')} className="text-primary mt-6 inline-block text-sm underline underline-offset-4">
-                        Go back home
-                    </Link>
-                </div>
+            <div className="bg-background mx-auto flex min-h-svh max-w-lg flex-col justify-center p-6">
+                <PageHeader title={`Error ${status}`} />
+                <ErrorState title={label} message={description} />
+                <Button asChild className="mt-6 self-start max-md:h-11">
+                    <Link href={route('home')}>Go back home</Link>
+                </Button>
             </div>
         </>
     );

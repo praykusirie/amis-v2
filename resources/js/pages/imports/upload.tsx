@@ -1,11 +1,10 @@
+import { CheckField } from '@/components/form/check-field';
+import { SelectField } from '@/components/form/select-field';
 import { FileDropZone } from '@/components/imports/file-drop-zone';
 import { ImportStepper } from '@/components/imports/import-stepper';
-import InputError from '@/components/input-error';
+import { InlineSpinner } from '@/components/inline-spinner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AppSidebarLayout from '@/layouts/app/app-sidebar-layout';
 import { Head, useForm } from '@inertiajs/react';
 import { Upload } from 'lucide-react';
@@ -63,33 +62,25 @@ export default function ImportUpload({ classes }: Props) {
                                 templateHref={route('imports.template.students')}
                             />
 
-                            <div className="space-y-2">
-                                <Label htmlFor="default_class_id">Default class (for files without a class column)</Label>
-                                <Select value={data.default_class_id} onValueChange={(v) => setData('default_class_id', v)}>
-                                    <SelectTrigger id="default_class_id">
-                                        <SelectValue placeholder="None — file must contain class column" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {classes.map((c) => (
-                                            <SelectItem key={c.id} value={String(c.id)}>
-                                                {c.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                <InputError message={errors.default_class_id} />
-                            </div>
+                            <SelectField
+                                id="default_class_id"
+                                label="Default class"
+                                helper="Used for rows in a file without a class column."
+                                placeholder="None — the file must contain a class column"
+                                clearLabel="None — the file must contain a class column"
+                                value={data.default_class_id}
+                                onChange={(v) => setData('default_class_id', v)}
+                                options={classes.map((c) => ({ value: String(c.id), label: c.name }))}
+                                error={errors.default_class_id}
+                            />
 
-                            <div className="flex items-center gap-3">
-                                <Checkbox
-                                    id="update_contacts_only"
-                                    checked={data.update_contacts_only}
-                                    onCheckedChange={(v) => setData('update_contacts_only', Boolean(v))}
-                                />
-                                <Label htmlFor="update_contacts_only">
-                                    Update guardian contacts only (do not add new students; existing students' fields unchanged)
-                                </Label>
-                            </div>
+                            <CheckField
+                                id="update_contacts_only"
+                                label="Update guardian contacts only"
+                                helper="Does not add new students, and leaves existing students' fields unchanged."
+                                checked={data.update_contacts_only}
+                                onChange={(v) => setData('update_contacts_only', v)}
+                            />
 
                             <Button
                                 type="submit"
@@ -97,7 +88,7 @@ export default function ImportUpload({ classes }: Props) {
                                 aria-describedby={!data.file ? 'file-why' : undefined}
                                 className="max-md:h-11"
                             >
-                                {processing ? 'Uploading…' : 'Upload and validate'}
+                                {processing ? <InlineSpinner label="Uploading…" /> : 'Upload and validate'}
                             </Button>
                             {!data.file && (
                                 <p id="file-why" className="text-muted-foreground text-sm">

@@ -1,10 +1,10 @@
+import { CheckField } from '@/components/form/check-field';
 import ReasonField from '@/components/identity/reason-field';
 import { FileDropZone } from '@/components/imports/file-drop-zone';
 import { ImportStepper } from '@/components/imports/import-stepper';
+import { InlineSpinner } from '@/components/inline-spinner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
 import AppSidebarLayout from '@/layouts/app/app-sidebar-layout';
 import { Head, useForm } from '@inertiajs/react';
 import { Upload } from 'lucide-react';
@@ -58,21 +58,21 @@ export default function StaffImportUpload() {
                                 hint="CSV or XLSX, up to 5 MB"
                             />
 
-                            <div className="flex items-center gap-3">
-                                <Checkbox id="send_now" checked={data.send_now} onCheckedChange={(v) => setData('send_now', Boolean(v))} />
-                                <Label htmlFor="send_now">Send set-password email immediately (default: off — send manually later)</Label>
-                            </div>
+                            <CheckField
+                                id="send_now"
+                                label="Send the set-password email immediately"
+                                helper="Off by default. Leave it off to send the emails manually later."
+                                checked={data.send_now}
+                                onChange={(v) => setData('send_now', v)}
+                            />
 
-                            <div className="flex items-center gap-3">
-                                <Checkbox
-                                    id="update_roles"
-                                    checked={data.update_roles}
-                                    onCheckedChange={(v) => setData('update_roles', Boolean(v))}
-                                />
-                                <Label htmlFor="update_roles">
-                                    Apply role changes to existing staff (default: off — only profile fields updated)
-                                </Label>
-                            </div>
+                            <CheckField
+                                id="update_roles"
+                                label="Apply role changes to existing staff"
+                                helper="Off by default. Only profile fields are updated."
+                                checked={data.update_roles}
+                                onChange={(v) => setData('update_roles', v)}
+                            />
 
                             <ReasonField
                                 id="reason"
@@ -93,7 +93,7 @@ export default function StaffImportUpload() {
                                 aria-describedby={!data.file ? 'file-why' : undefined}
                                 className="max-md:h-11"
                             >
-                                {processing ? 'Uploading…' : 'Upload and validate'}
+                                {processing ? <InlineSpinner label="Uploading…" /> : 'Upload and validate'}
                             </Button>
                             {!data.file && (
                                 <p id="file-why" className="text-muted-foreground text-sm">
