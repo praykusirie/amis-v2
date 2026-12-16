@@ -3,7 +3,7 @@
 use App\Modules\Imports\Http\Controllers\ImportController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['web', 'auth', 'verified'])->group(function () {
+Route::middleware(['web', 'auth'])->group(function () {
     // Students
     Route::get('imports/students/create', [ImportController::class, 'create'])->name('imports.students.create');
     Route::post('imports/students', [ImportController::class, 'store'])->name('imports.students.store');
