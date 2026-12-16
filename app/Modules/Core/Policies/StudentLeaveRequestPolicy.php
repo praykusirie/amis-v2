@@ -32,7 +32,7 @@ class StudentLeaveRequestPolicy
         $isAdmin = $user->hasRole(['super_admin', 'admin']);
 
         // Nobody but an admin reviews their own request.
-        if (! $isAdmin && $request->requested_by === $user->id) {
+        if (! $isAdmin && (int) $request->requested_by === (int) $user->id) {
             return false;
         }
 

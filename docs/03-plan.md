@@ -44,6 +44,7 @@ Exit: an admin can set up a full year for all sections; permission tests pass.
 - [x] UI-1 shared UI components (toasts, DataTable, ConfirmDialog), staff, subjects and import screens, student subjects card.
 - [x] UI-1b list and overview pages on the shared components (11 pages: academic years, classes, sections, year groups, students, leave requests, class staff, optional subjects, teacher assignments).
 - [x] UI-1c forms and remaining old pages on shared form components (core, people, settings, import uploads, auth colours, dashboard, error page).
+- [ ] Leave request scoping: section-scoped list and approve/reject, heads and deputies may approve, own-request block, students.leave.approve sensitive.
 Exit: matrix test green; a deputy cannot see other sections.
 
 **Open item (task 1.6):** `reports.generate` via the `homeroom_teacher`/`assistant_teacher` role must be
