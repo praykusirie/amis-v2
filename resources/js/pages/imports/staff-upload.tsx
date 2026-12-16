@@ -1,9 +1,9 @@
 import ReasonField from '@/components/identity/reason-field';
-import InputError from '@/components/input-error';
+import { FileDropZone } from '@/components/imports/file-drop-zone';
+import { ImportStepper } from '@/components/imports/import-stepper';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppSidebarLayout from '@/layouts/app/app-sidebar-layout';
 import { Head, useForm } from '@inertiajs/react';
@@ -30,7 +30,8 @@ export default function StaffImportUpload() {
     return (
         <AppSidebarLayout breadcrumbs={[{ title: 'Import Staff', href: route('imports.staff.create') }]}>
             <Head title="Import Staff" />
-            <div className="mx-auto max-w-2xl p-6">
+            <div className="mx-auto max-w-2xl p-4 sm:p-6">
+                <ImportStepper current="Upload" />
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
@@ -50,17 +51,12 @@ export default function StaffImportUpload() {
                     </CardHeader>
                     <CardContent>
                         <form onSubmit={submit} className="space-y-6">
-                            <div className="space-y-2">
-                                <Label htmlFor="file">File (.csv or .xlsx)</Label>
-                                <Input
-                                    id="file"
-                                    type="file"
-                                    accept=".csv,.xlsx"
-                                    onChange={(e) => setData('file', e.target.files?.[0] ?? null)}
-                                    required
-                                />
-                                <InputError message={errors.file} />
-                            </div>
+                            <FileDropZone
+                                file={data.file}
+                                onChange={(file) => setData('file', file)}
+                                error={errors.file}
+                                hint="CSV or XLSX, up to 5 MB"
+                            />
 
                             <div className="flex items-center gap-3">
                                 <Checkbox id="send_now" checked={data.send_now} onCheckedChange={(v) => setData('send_now', Boolean(v))} />
@@ -86,14 +82,24 @@ export default function StaffImportUpload() {
                                 hint="Required (10+ characters) when you apply role changes, or when the file sets sections for existing staff. You will be asked for your password."
                             />
 
-                            <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                            <div className="border-warning/30 bg-warning-bg text-warning rounded-md border p-3 text-sm">
                                 <strong>Note:</strong> The <code>super_admin</code> role cannot be imported. Unknown roles and{' '}
                                 <code>exam_reviewer</code> without a head/deputy role will be row errors.
                             </div>
 
-                            <Button type="submit" disabled={processing || !data.file}>
+                            <Button
+                                type="submit"
+                                disabled={processing || !data.file}
+                                aria-describedby={!data.file ? 'file-why' : undefined}
+                                className="max-md:h-11"
+                            >
                                 {processing ? 'Uploading…' : 'Upload and validate'}
                             </Button>
+                            {!data.file && (
+                                <p id="file-why" className="text-muted-foreground text-sm">
+                                    Choose a file to continue.
+                                </p>
+                            )}
                         </form>
                     </CardContent>
                 </Card>

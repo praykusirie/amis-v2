@@ -1,9 +1,13 @@
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import AccessHistoryList from '@/components/identity/access-history-list';
 import UserPermissionsPanel from '@/components/identity/user-permissions-panel';
 import UserRolesPanel from '@/components/identity/user-roles-panel';
+import { StatusPill } from '@/components/status-pill';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
+import { inertiaAction } from '@/lib/inertia-action';
+import { roleLabel } from '@/lib/roles';
 import {
     type AccessHistoryEntry,
     type BreadcrumbItem,
@@ -12,7 +16,8 @@ import {
     type PermissionSource,
     type StaffMember,
 } from '@/types';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
+import { useState } from 'react';
 
 interface SharedProps {
     accessHistory: AccessHistoryEntry[];
@@ -43,23 +48,7 @@ export default function StaffShow(props: Props) {
         { title: staff.name, href: `/staff/${staff.id}` },
     ];
 
-    function handleDeactivate() {
-        if (confirm(`Deactivate ${staff.name}? They will be logged out immediately.`)) {
-            router.patch(`/staff/${staff.id}/deactivate`);
-        }
-    }
-
-    function handleReactivate() {
-        if (confirm(`Reactivate ${staff.name}?`)) {
-            router.patch(`/staff/${staff.id}/reactivate`);
-        }
-    }
-
-    function handleResend() {
-        if (!props.limited && confirm(`Resend set-password email to ${props.staff.email}?`)) {
-            router.post(`/staff/${staff.id}/resend-set-password`);
-        }
-    }
+    const [confirming, setConfirming] = useState<'deactivate' | 'reactivate' | 'resend' | null>(null);
 
     const p = props.limited ? null : props.staff.staff_profile;
 
@@ -77,11 +66,15 @@ export default function StaffShow(props: Props) {
                         <div className="mt-1 flex gap-2">
                             {staff.roles.map((r) => (
                                 <Badge key={r.name} variant="outline">
-                                    {r.name.replace(/_/g, ' ')}
+                                    {roleLabel(r.name)}
                                 </Badge>
                             ))}
                             {!props.limited &&
-                                (props.staff.is_active ? <Badge variant="default">Active</Badge> : <Badge variant="secondary">Inactive</Badge>)}
+                                (props.staff.is_active ? (
+                                    <StatusPill variant="active">Active</StatusPill>
+                                ) : (
+                                    <StatusPill variant="inactive">Inactive</StatusPill>
+                                ))}
                         </div>
                     </div>
 
@@ -91,15 +84,15 @@ export default function StaffShow(props: Props) {
                                 <Link href={`/staff/${staff.id}/edit`}>Edit</Link>
                             </Button>
                             {!props.limited && props.staff.is_active ? (
-                                <Button variant="outline" size="sm" className="text-destructive" onClick={handleDeactivate}>
+                                <Button variant="outline" size="sm" className="text-destructive" onClick={() => setConfirming('deactivate')}>
                                     Deactivate
                                 </Button>
                             ) : (
-                                <Button variant="outline" size="sm" onClick={handleReactivate}>
+                                <Button variant="outline" size="sm" onClick={() => setConfirming('reactivate')}>
                                     Reactivate
                                 </Button>
                             )}
-                            <Button variant="outline" size="sm" onClick={handleResend}>
+                            <Button variant="outline" size="sm" onClick={() => setConfirming('resend')}>
                                 Resend set-password
                             </Button>
                         </div>
@@ -113,7 +106,7 @@ export default function StaffShow(props: Props) {
                         <Field label="Phone" value={p?.phone} />
                         <Field label="Job title" value={p?.job_title} />
                         <Field label="Department" value={p?.department} />
-                        <Field label="Employment type" value={p?.employment_type ? p.employment_type.replace(/_/g, ' ') : null} />
+                        <Field label="Employment type" value={p?.employment_type ? roleLabel(p.employment_type) : null} />
                         <Field label="Date joined" value={p?.date_joined} />
                         <Field label="Emergency contact" value={p?.emergency_contact_name} />
                         <Field label="Emergency phone" value={p?.emergency_contact_phone} />
@@ -154,6 +147,34 @@ export default function StaffShow(props: Props) {
                 )}
 
                 <AccessHistoryList entries={props.accessHistory} />
+
+                <ConfirmDialog
+                    open={confirming === 'deactivate'}
+                    onOpenChange={(o) => !o && setConfirming(null)}
+                    title={`Deactivate ${staff.name}?`}
+                    description="They will be logged out immediately and cannot sign in until you reactivate them."
+                    confirmLabel="Deactivate"
+                    cancelLabel="Keep active"
+                    destructive
+                    onConfirm={() => inertiaAction('patch', `/staff/${staff.id}/deactivate`)}
+                />
+                <ConfirmDialog
+                    open={confirming === 'reactivate'}
+                    onOpenChange={(o) => !o && setConfirming(null)}
+                    title={`Reactivate ${staff.name}?`}
+                    description="They will be able to sign in again."
+                    confirmLabel="Reactivate"
+                    cancelLabel="Keep inactive"
+                    onConfirm={() => inertiaAction('patch', `/staff/${staff.id}/reactivate`)}
+                />
+                <ConfirmDialog
+                    open={confirming === 'resend'}
+                    onOpenChange={(o) => !o && setConfirming(null)}
+                    title="Resend set-password email?"
+                    description={props.limited ? '' : `An email with a new set-password link will be sent to ${props.staff.email}.`}
+                    confirmLabel="Send email"
+                    onConfirm={() => (props.limited ? undefined : inertiaAction('post', `/staff/${staff.id}/resend-set-password`))}
+                />
             </div>
         </AppLayout>
     );

@@ -1,10 +1,17 @@
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DataTable, type Column } from '@/components/data-table/data-table';
+import { RowActions } from '@/components/data-table/row-actions';
+import { PageHeader } from '@/components/page-header';
+import { StatusPill } from '@/components/status-pill';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useTableQuery } from '@/hooks/use-table-query';
 import AppLayout from '@/layouts/app-layout';
+import { inertiaAction } from '@/lib/inertia-action';
 import { type BreadcrumbItem, type Section, type Subject } from '@/types';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
+import { useState } from 'react';
 
 interface Props {
     subjects: Subject[];
@@ -16,33 +23,43 @@ interface Props {
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Subjects', href: '/subjects' }];
 
 export default function SubjectsIndex({ subjects, sections, filters, canManage }: Props) {
-    function handleDeactivate(subject: Subject) {
-        if (confirm(`Deactivate "${subject.name}"? It will no longer appear in assignments.`)) {
-            router.post(`/subjects/${subject.id}/deactivate`);
-        }
-    }
+    const { busy, visit } = useTableQuery('/subjects', { section_id: filters.section_id });
+    const [deactivating, setDeactivating] = useState<Subject | null>(null);
+    const clear = () => visit({ section_id: undefined });
 
-    function handleSectionFilter(value: string) {
-        router.get('/subjects', value === 'all' ? {} : { section_id: value }, { preserveState: true });
-    }
+    const columns: Column<Subject>[] = [
+        { id: 'name', header: 'Name', cell: (s) => <span className="font-medium">{s.name}</span> },
+        { id: 'code', header: 'Code', cell: (s) => (s.code ? <code className="text-xs">{s.code}</code> : '—') },
+        { id: 'section', header: 'Section', cell: (s) => s.section?.name ?? '—' },
+        { id: 'type', header: 'Type', cell: (s) => s.subject_type ?? '—' },
+        { id: 'optional', header: 'Optional', cell: (s) => (s.is_optional ? <Badge variant="outline">Optional</Badge> : '—') },
+        {
+            id: 'status',
+            header: 'Status',
+            cell: (s) => (s.is_active ? <StatusPill variant="active">Active</StatusPill> : <StatusPill variant="inactive">Inactive</StatusPill>),
+        },
+    ];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Subjects" />
 
             <div className="px-4 py-6 sm:px-6">
-                <div className="mb-4 flex items-center justify-between">
-                    <h1 className="text-xl font-semibold">Subjects</h1>
-                    {canManage && (
-                        <Button asChild>
-                            <Link href="/subjects/create">New Subject</Link>
-                        </Button>
-                    )}
-                </div>
+                <PageHeader
+                    title="Subjects"
+                    description="What is taught in each section."
+                    action={
+                        canManage && (
+                            <Button asChild className="max-md:h-11">
+                                <Link href="/subjects/create">Add subject</Link>
+                            </Button>
+                        )
+                    }
+                />
 
-                <div className="mb-4 max-w-xs">
-                    <Select onValueChange={handleSectionFilter} defaultValue={filters.section_id ?? 'all'}>
-                        <SelectTrigger>
+                <div className="mb-4 flex flex-wrap items-center gap-3">
+                    <Select value={filters.section_id ?? 'all'} onValueChange={(v) => visit({ section_id: v === 'all' ? undefined : v })}>
+                        <SelectTrigger className="w-full sm:w-56" aria-label="Filter by section">
                             <SelectValue placeholder="All sections" />
                         </SelectTrigger>
                         <SelectContent>
@@ -54,62 +71,74 @@ export default function SubjectsIndex({ subjects, sections, filters, canManage }
                             ))}
                         </SelectContent>
                     </Select>
+                    {filters.section_id && (
+                        <Button variant="ghost" onClick={clear} className="max-md:h-11">
+                            Clear filters
+                        </Button>
+                    )}
+                    <p className="text-muted-foreground text-sm sm:ml-auto" role="status">
+                        {subjects.length} {subjects.length === 1 ? 'subject' : 'subjects'}
+                    </p>
                 </div>
 
-                {subjects.length === 0 ? (
-                    <p className="text-muted-foreground text-sm">No subjects found.</p>
-                ) : (
-                    <div className="overflow-x-auto">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Name</TableHead>
-                                    <TableHead>Code</TableHead>
-                                    <TableHead>Section</TableHead>
-                                    <TableHead>Type</TableHead>
-                                    <TableHead>Optional</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    {canManage && <TableHead />}
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {subjects.map((subject) => (
-                                    <TableRow key={subject.id}>
-                                        <TableCell className="font-medium">{subject.name}</TableCell>
-                                        <TableCell>{subject.code ? <code className="text-xs">{subject.code}</code> : '—'}</TableCell>
-                                        <TableCell>{subject.section?.name ?? '—'}</TableCell>
-                                        <TableCell>{subject.subject_type ?? '—'}</TableCell>
-                                        <TableCell>{subject.is_optional ? <Badge variant="outline">Optional</Badge> : '—'}</TableCell>
-                                        <TableCell>
-                                            {subject.is_active ? (
-                                                <Badge variant="default">Active</Badge>
-                                            ) : (
-                                                <Badge variant="secondary">Inactive</Badge>
-                                            )}
-                                        </TableCell>
-                                        {canManage && (
-                                            <TableCell className="flex gap-1">
-                                                <Button variant="ghost" size="sm" asChild>
-                                                    <Link href={`/subjects/${subject.id}/edit`}>Edit</Link>
-                                                </Button>
-                                                {subject.is_active && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        className="text-destructive"
-                                                        onClick={() => handleDeactivate(subject)}
-                                                    >
-                                                        Deactivate
-                                                    </Button>
-                                                )}
-                                            </TableCell>
-                                        )}
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
-                )}
+                <DataTable
+                    caption="Subjects"
+                    columns={columns}
+                    rows={subjects}
+                    getRowKey={(s) => s.id}
+                    busy={busy}
+                    actions={
+                        canManage
+                            ? (s) => (
+                                  <RowActions
+                                      label={s.name}
+                                      actions={[
+                                          { label: 'Edit', href: `/subjects/${s.id}/edit` },
+                                          ...(s.is_active ? [{ label: 'Deactivate', destructive: true, onSelect: () => setDeactivating(s) }] : []),
+                                      ]}
+                                  />
+                              )
+                            : undefined
+                    }
+                    mobileCard={(s) => (
+                        <div className="space-y-1">
+                            <p className="font-medium">{s.name}</p>
+                            <p className="text-muted-foreground text-sm">{[s.code, s.section?.name, s.subject_type].filter(Boolean).join(' · ')}</p>
+                            <div className="flex flex-wrap gap-2 pt-1">
+                                {s.is_optional && <Badge variant="outline">Optional</Badge>}
+                                {s.is_active ? (
+                                    <StatusPill variant="active">Active</StatusPill>
+                                ) : (
+                                    <StatusPill variant="inactive">Inactive</StatusPill>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                    empty={
+                        filters.section_id
+                            ? { title: 'No subjects in this section', description: 'Try another section or clear the filter.', onClearFilters: clear }
+                            : {
+                                  title: 'No subjects yet',
+                                  description: 'Add the first subject to start building timetables and assignments.',
+                                  action: canManage ? (
+                                      <Button asChild>
+                                          <Link href="/subjects/create">Add subject</Link>
+                                      </Button>
+                                  ) : undefined,
+                              }
+                    }
+                />
+
+                <ConfirmDialog
+                    open={!!deactivating}
+                    onOpenChange={(o) => !o && setDeactivating(null)}
+                    title={`Deactivate ${deactivating?.name ?? 'subject'}?`}
+                    description="It will no longer appear in assignments. You can reactivate it later."
+                    confirmLabel="Deactivate"
+                    cancelLabel="Keep active"
+                    destructive
+                    onConfirm={() => inertiaAction('post', `/subjects/${deactivating!.id}/deactivate`)}
+                />
             </div>
         </AppLayout>
     );

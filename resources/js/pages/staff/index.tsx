@@ -1,17 +1,21 @@
-import { Badge } from '@/components/ui/badge';
+import { DataTable, type Column } from '@/components/data-table/data-table';
+import { RowActions } from '@/components/data-table/row-actions';
+import { PageHeader } from '@/components/page-header';
+import { PersonCell } from '@/components/person-cell';
+import { StatusPill } from '@/components/status-pill';
+import { Toolbar } from '@/components/toolbar';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useTableQuery } from '@/hooks/use-table-query';
 import AppLayout from '@/layouts/app-layout';
+import { roleLabel } from '@/lib/roles';
 import { type BreadcrumbItem, type Paginated, type StaffMember } from '@/types';
-import { Head, Link, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { Head, Link } from '@inertiajs/react';
 
 interface Props {
     staff: Paginated<StaffMember>;
     roles: string[];
-    filters: { search?: string; role?: string; active?: string };
+    filters: { search?: string; role?: string; active?: string; sort?: string; dir?: 'asc' | 'desc' };
     canManage: boolean;
     limited: boolean;
 }
@@ -19,144 +23,133 @@ interface Props {
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Staff', href: '/staff' }];
 
 export default function StaffIndex({ staff, roles, filters, canManage, limited }: Props) {
-    const [search, setSearch] = useState(filters.search ?? '');
+    const { busy, visit } = useTableQuery('/staff', filters);
+    const hasFilters = !!(filters.search || filters.role || filters.active);
 
-    function applyFilter(params: Record<string, string | undefined>) {
-        router.get('/staff', { ...filters, ...params, page: undefined }, { preserveState: true, replace: true });
-    }
-
-    function handleSearch(e: React.FormEvent) {
-        e.preventDefault();
-        applyFilter({ search });
-    }
+    // A limited viewer never receives email or status, so those columns do not exist for them.
+    const columns: Column<StaffMember>[] = [
+        {
+            id: 'name',
+            header: 'Name',
+            sortKey: 'name',
+            cell: (m) => <PersonCell name={m.name} secondary={limited ? null : m.email} />,
+        },
+        {
+            id: 'role',
+            header: 'Role',
+            cell: (m) => (m.roles[0] ? roleLabel(m.roles[0].name) : <span className="text-muted-foreground">No role</span>),
+        },
+        { id: 'job', header: 'Job title', cell: (m) => m.staff_profile?.job_title ?? <span className="text-muted-foreground">—</span> },
+        ...(limited
+            ? []
+            : [
+                  {
+                      id: 'status',
+                      header: 'Status',
+                      sortKey: 'is_active',
+                      cell: (m: StaffMember) =>
+                          m.is_active ? <StatusPill variant="active">Active</StatusPill> : <StatusPill variant="inactive">Inactive</StatusPill>,
+                  },
+              ]),
+    ];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Staff" />
 
             <div className="px-4 py-6 sm:px-6">
-                <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <h1 className="text-xl font-semibold">Staff</h1>
-                    {canManage && (
-                        <Button asChild>
-                            <Link href="/staff/create">Add Staff Member</Link>
-                        </Button>
-                    )}
-                </div>
+                <PageHeader
+                    title="Staff"
+                    description="Everyone who works at the school, with their role and access."
+                    action={
+                        canManage && (
+                            <Button asChild className="max-md:h-11">
+                                <Link href="/staff/create">Add staff member</Link>
+                            </Button>
+                        )
+                    }
+                />
 
-                {/* Filters */}
-                <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-                    <form onSubmit={handleSearch} className="flex gap-2">
-                        <Input
-                            placeholder={limited ? 'Search name…' : 'Search name or email…'}
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            className="w-56"
-                        />
-                        <Button type="submit" variant="outline" size="sm">
-                            Search
-                        </Button>
-                    </form>
-
-                    <Select value={filters.role ?? ''} onValueChange={(v) => applyFilter({ role: v || undefined })}>
-                        <SelectTrigger className="w-44">
+                <Toolbar
+                    searchLabel={limited ? 'Search by name' : 'Search by name or email'}
+                    searchValue={filters.search ?? ''}
+                    onSearch={(search) => visit({ search })}
+                    hasActiveFilters={hasFilters}
+                    onClear={() => visit({ search: undefined, role: undefined, active: undefined })}
+                    resultCount={staff.total}
+                    resultNoun={staff.total === 1 ? 'staff member' : 'staff members'}
+                >
+                    <Select value={filters.role ?? 'all'} onValueChange={(v) => visit({ role: v === 'all' ? undefined : v })}>
+                        <SelectTrigger className="w-full sm:w-48" aria-label="Filter by role">
                             <SelectValue placeholder="All roles" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="">All roles</SelectItem>
+                            <SelectItem value="all">All roles</SelectItem>
                             {roles.map((r) => (
                                 <SelectItem key={r} value={r}>
-                                    {r.replace(/_/g, ' ')}
+                                    {roleLabel(r)}
                                 </SelectItem>
                             ))}
                         </SelectContent>
                     </Select>
-
                     {!limited && (
-                        <Select value={filters.active ?? ''} onValueChange={(v) => applyFilter({ active: v || undefined })}>
-                            <SelectTrigger className="w-36">
-                                <SelectValue placeholder="All status" />
+                        <Select value={filters.active ?? 'all'} onValueChange={(v) => visit({ active: v === 'all' ? undefined : v })}>
+                            <SelectTrigger className="w-full sm:w-40" aria-label="Filter by status">
+                                <SelectValue placeholder="All statuses" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="">All status</SelectItem>
+                                <SelectItem value="all">All statuses</SelectItem>
                                 <SelectItem value="1">Active</SelectItem>
                                 <SelectItem value="0">Inactive</SelectItem>
                             </SelectContent>
                         </Select>
                     )}
-                </div>
+                </Toolbar>
 
-                {staff.data.length === 0 ? (
-                    <p className="text-muted-foreground text-sm">No staff members found.</p>
-                ) : (
-                    <>
-                        <div className="overflow-x-auto">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Name</TableHead>
-                                        {!limited && <TableHead>Email</TableHead>}
-                                        <TableHead>Role</TableHead>
-                                        <TableHead>Job Title</TableHead>
-                                        {!limited && <TableHead>Status</TableHead>}
-                                        <TableHead />
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {staff.data.map((member) => (
-                                        <TableRow key={member.id}>
-                                            <TableCell className="font-medium">{member.name}</TableCell>
-                                            {!limited && <TableCell className="text-muted-foreground text-sm">{member.email}</TableCell>}
-                                            <TableCell>
-                                                {member.roles[0] ? (
-                                                    <Badge variant="outline">{member.roles[0].name.replace(/_/g, ' ')}</Badge>
-                                                ) : (
-                                                    <span className="text-muted-foreground text-sm">—</span>
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="text-muted-foreground text-sm">{member.staff_profile?.job_title ?? '—'}</TableCell>
-                                            {!limited && (
-                                                <TableCell>
-                                                    {member.is_active ? (
-                                                        <Badge variant="default">Active</Badge>
-                                                    ) : (
-                                                        <Badge variant="secondary">Inactive</Badge>
-                                                    )}
-                                                </TableCell>
-                                            )}
-                                            <TableCell>
-                                                <Button variant="ghost" size="sm" asChild>
-                                                    <Link href={`/staff/${member.id}`}>View</Link>
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
+                <DataTable
+                    caption="Staff"
+                    columns={columns}
+                    rows={staff.data}
+                    getRowKey={(m) => m.id}
+                    sort={{ key: filters.sort ?? 'name', dir: filters.dir ?? 'asc' }}
+                    onSort={(sort, dir) => visit({ sort, dir })}
+                    pagination={staff}
+                    noun="staff members"
+                    busy={busy}
+                    actions={(m) => <RowActions label={`${m.name}`} actions={[{ label: 'View', href: `/staff/${m.id}` }]} />}
+                    mobileCard={(m) => (
+                        <div className="space-y-2">
+                            <PersonCell name={m.name} secondary={limited ? null : m.email} />
+                            <p className="text-sm">
+                                {m.roles[0] ? roleLabel(m.roles[0].name) : 'No role'}
+                                {m.staff_profile?.job_title ? ` · ${m.staff_profile.job_title}` : ''}
+                            </p>
+                            {!limited &&
+                                (m.is_active ? (
+                                    <StatusPill variant="active">Active</StatusPill>
+                                ) : (
+                                    <StatusPill variant="inactive">Inactive</StatusPill>
+                                ))}
                         </div>
-
-                        {/* Pagination */}
-                        {staff.last_page > 1 && (
-                            <div className="mt-4 flex items-center justify-between text-sm">
-                                <span className="text-muted-foreground">
-                                    {staff.from}–{staff.to} of {staff.total}
-                                </span>
-                                <div className="flex gap-1">
-                                    {staff.prev_page_url && (
-                                        <Button variant="outline" size="sm" asChild>
-                                            <Link href={staff.prev_page_url}>Previous</Link>
-                                        </Button>
-                                    )}
-                                    {staff.next_page_url && (
-                                        <Button variant="outline" size="sm" asChild>
-                                            <Link href={staff.next_page_url}>Next</Link>
-                                        </Button>
-                                    )}
-                                </div>
-                            </div>
-                        )}
-                    </>
-                )}
+                    )}
+                    empty={
+                        hasFilters
+                            ? {
+                                  title: 'No staff match these filters',
+                                  description: 'Try a different search or clear the filters.',
+                                  onClearFilters: () => visit({ search: undefined, role: undefined, active: undefined }),
+                              }
+                            : {
+                                  title: 'No staff members yet',
+                                  description: 'Staff you add will appear here.',
+                                  action: canManage ? (
+                                      <Button asChild>
+                                          <Link href="/staff/create">Add staff member</Link>
+                                      </Button>
+                                  ) : undefined,
+                              }
+                    }
+                />
             </div>
         </AppLayout>
     );

@@ -1,4 +1,5 @@
 import InputError from '@/components/input-error';
+import { StudentSubjectsCard, type SubjectsCard } from '@/components/student-subjects-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,10 +17,11 @@ interface Props {
     canEdit: boolean;
     canSubmitLeave: boolean;
     canManageGuardians: boolean;
+    subjectsCard: SubjectsCard | null;
     guardianMatch?: GuardianMatch | null;
 }
 
-export default function StudentShow({ student, canEdit, canSubmitLeave, canManageGuardians, guardianMatch }: Props) {
+export default function StudentShow({ student, canEdit, canSubmitLeave, canManageGuardians, subjectsCard, guardianMatch }: Props) {
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Students', href: '/students' },
         { title: `${student.last_name}, ${student.first_name}`, href: `/students/${student.id}` },
@@ -179,6 +181,8 @@ export default function StudentShow({ student, canEdit, canSubmitLeave, canManag
                         </Table>
                     </div>
                 )}
+
+                {subjectsCard && <StudentSubjectsCard card={subjectsCard} />}
 
                 {/* Leave requests */}
                 {student.leave_requests && student.leave_requests.length > 0 && (

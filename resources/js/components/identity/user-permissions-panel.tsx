@@ -1,3 +1,4 @@
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import ReasonField from '@/components/identity/reason-field';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
@@ -26,6 +27,7 @@ export default function UserPermissionsPanel({ staffId, catalog, sources, sensit
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
     const [reason, setReason] = useState('');
     const [search, setSearch] = useState('');
+    const [resetting, setResetting] = useState(false);
 
     function send(action: 'grant' | 'revoke' | 'reset', permission?: string) {
         router.post(
@@ -55,11 +57,7 @@ export default function UserPermissionsPanel({ staffId, catalog, sources, sensit
                     onChange={(e) => setSearch(e.target.value)}
                     className="min-h-11 sm:w-64"
                 />
-                <Button
-                    variant="outline"
-                    className="min-h-11"
-                    onClick={() => confirm('Remove every extra grant and revoke for this person?') && send('reset')}
-                >
+                <Button variant="outline" className="min-h-11" onClick={() => setResetting(true)}>
                     Reset to role defaults
                 </Button>
             </div>
@@ -96,6 +94,25 @@ export default function UserPermissionsPanel({ staffId, catalog, sources, sensit
                     </div>
                 );
             })}
+
+            <ConfirmDialog
+                open={resetting}
+                onOpenChange={setResetting}
+                title="Reset to role defaults?"
+                description="Every extra grant and revoke for this person will be removed. They keep only what their roles give them."
+                confirmLabel="Reset permissions"
+                cancelLabel="Keep permissions"
+                destructive
+                onConfirm={() =>
+                    new Promise<void>((resolve) =>
+                        router.post(
+                            `/staff/${staffId}/permissions/reset`,
+                            { reason: reason || null, version },
+                            { preserveScroll: true, onSuccess: () => setReason(''), onFinish: () => resolve() },
+                        ),
+                    )
+                }
+            />
         </section>
     );
 }

@@ -1,9 +1,12 @@
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
+import { inertiaAction } from '@/lib/inertia-action';
 import { type BreadcrumbItem, type Section } from '@/types';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
+import { useState } from 'react';
 
 interface Props {
     sections: Section[];
@@ -13,10 +16,10 @@ interface Props {
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Sections', href: '/sections' }];
 
 export default function SectionsIndex({ sections, canManage }: Props) {
+    const [pending, setPending] = useState<Section | null>(null);
+
     function handleDelete(section: Section) {
-        if (confirm(`Delete section "${section.name}"? This cannot be undone.`)) {
-            router.delete(`/sections/${section.id}`);
-        }
+        setPending(section);
     }
 
     return (
@@ -72,6 +75,17 @@ export default function SectionsIndex({ sections, canManage }: Props) {
                     </div>
                 )}
             </div>
+
+            <ConfirmDialog
+                open={!!pending}
+                onOpenChange={(o) => !o && setPending(null)}
+                title={`Delete section ${pending?.name ?? ''}?`}
+                description="This cannot be undone."
+                confirmLabel="Delete section"
+                cancelLabel="Keep section"
+                destructive
+                onConfirm={() => inertiaAction('delete', `/sections/${pending!.id}`)}
+            />
         </AppLayout>
     );
 }

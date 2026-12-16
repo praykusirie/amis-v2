@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { PaginationBar } from '@/components/pagination-bar';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Paginated, type SchoolClass, type Section, type Student } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
@@ -143,24 +144,7 @@ export default function StudentsIndex({ students, sections, classes, filters, ca
                     </div>
                 )}
 
-                {/* Pagination */}
-                {students.last_page > 1 && (
-                    <div className="mt-4 flex justify-center gap-1">
-                        {students.prev_page_url && (
-                            <Button variant="outline" size="sm" onClick={() => router.get(students.prev_page_url!)}>
-                                Previous
-                            </Button>
-                        )}
-                        <span className="flex items-center px-3 text-sm">
-                            {students.current_page} / {students.last_page}
-                        </span>
-                        {students.next_page_url && (
-                            <Button variant="outline" size="sm" onClick={() => router.get(students.next_page_url!)}>
-                                Next
-                            </Button>
-                        )}
-                    </div>
-                )}
+                <PaginationBar page={students} noun="students" />
             </div>
         </AppLayout>
     );

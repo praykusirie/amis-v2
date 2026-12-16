@@ -1,11 +1,14 @@
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
+import { inertiaAction } from '@/lib/inertia-action';
 import { type AcademicYear, type BreadcrumbItem, type SchoolClass, type Subject, type TeacherAssignment, type User } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/react';
+import { useState } from 'react';
 
 interface TeacherOption {
     id: number;
@@ -52,10 +55,10 @@ export default function TeacherAssignmentsIndex({ schoolClass, assignments, teac
         post(`/classes/${schoolClass.id}/teacher-assignments`, { onSuccess: () => reset() });
     }
 
+    const [pending, setPending] = useState<TeacherAssignment | null>(null);
+
     function handleRemove(ta: TeacherAssignment) {
-        if (confirm('Remove this assignment?')) {
-            router.delete(`/classes/${schoolClass.id}/teacher-assignments/${ta.id}`);
-        }
+        setPending(ta);
     }
 
     function handleYearFilter(value: string) {
@@ -186,6 +189,17 @@ export default function TeacherAssignmentsIndex({ schoolClass, assignments, teac
                     </form>
                 )}
             </div>
+
+            <ConfirmDialog
+                open={!!pending}
+                onOpenChange={(o) => !o && setPending(null)}
+                title={`Remove ${pending?.user?.name ?? 'this teacher'} from ${pending?.subject?.name ?? 'this subject'}?`}
+                description="They will no longer teach this subject in this class. You can assign them again later."
+                confirmLabel="Remove assignment"
+                cancelLabel="Keep assignment"
+                destructive
+                onConfirm={() => inertiaAction('delete', `/classes/${schoolClass.id}/teacher-assignments/${pending!.id}`)}
+            />
         </AppLayout>
     );
 }
