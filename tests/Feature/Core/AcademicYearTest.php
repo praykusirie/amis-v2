@@ -6,9 +6,11 @@ use App\Models\User;
 use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\CurrentLevelTerm;
 use App\Modules\Core\Models\LevelTerm;
+use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Term;
 use Database\Seeders\AcademicYearSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
@@ -270,5 +272,95 @@ class AcademicYearTest extends TestCase
         $user = User::factory()->create();
         $this->grantPermissions($user, 'academic_years.manage');
         $this->assertTrue($user->can('create', AcademicYear::class));
+    }
+
+    // -- Show page (UI-1d) ---------------------------------------------------
+
+    /** @return array{year: AcademicYear, primary: LevelTerm, secondary: LevelTerm} */
+    private function yearWithBothLevels(): array
+    {
+        $year = AcademicYear::factory()->create(['is_current' => true]);
+        $term = Term::factory()->create(['academic_year_id' => $year->id, 'sort_order' => 1]);
+        $primary = LevelTerm::factory()->create(['term_id' => $term->id, 'level' => 'primary']);
+        $secondary = LevelTerm::factory()->create(['term_id' => $term->id, 'level' => 'secondary']);
+        CurrentLevelTerm::create(['level' => 'primary', 'level_term_id' => $primary->id]);
+
+        return compact('year', 'primary', 'secondary');
+    }
+
+    public function test_show_can_manage_follows_the_manage_permission(): void
+    {
+        ['year' => $year] = $this->yearWithBothLevels();
+
+        $viewer = User::factory()->create();
+        $this->grantPermissions($viewer, 'academic_years.view');
+        $this->actingAs($viewer)->get(route('academic-years.show', $year))->assertOk()
+            ->assertInertia(fn ($p) => $p->where('canManage', false));
+
+        $admin = User::factory()->create();
+        $this->grantPermissions($admin, 'academic_years.view', 'academic_years.manage');
+        $this->actingAs($admin)->get(route('academic-years.show', $year))
+            ->assertInertia(fn ($p) => $p->where('canManage', true));
+    }
+
+    public function test_head_of_primary_can_switch_primary_row_only_and_current_row_is_flagged(): void
+    {
+        ['year' => $year, 'primary' => $primary, 'secondary' => $secondary] = $this->yearWithBothLevels();
+
+        $head = $this->headOfPrimary();
+        $this->grantPermissions($head, 'academic_years.view');
+
+        $this->actingAs($head)->get(route('academic-years.show', $year))->assertOk()->assertInertia(fn ($p) => $p
+            ->where('canManage', false)
+            ->where('academicYear.terms.0.level_terms', fn ($rows) => collect($rows)->contains(fn ($r) => $r['id'] === $primary->id && $r['can_switch'] === true && $r['is_current'] === true)
+                && collect($rows)->contains(fn ($r) => $r['id'] === $secondary->id && $r['can_switch'] === false && $r['is_current'] === false)));
+    }
+
+    public function test_show_query_count_does_not_grow_with_terms(): void
+    {
+        ['year' => $year] = $this->yearWithBothLevels();
+        $admin = User::factory()->create();
+        $this->grantPermissions($admin, 'academic_years.view', 'academic_years.manage', 'level_terms.manage');
+        $this->actingAs($admin);
+
+        $count = function () use ($year): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->get(route('academic-years.show', $year))->assertOk();
+
+            return count(DB::getQueryLog());
+        };
+        $count();
+        $one = $count();
+        foreach ([2, 3] as $order) {
+            $t = Term::factory()->create(['academic_year_id' => $year->id, 'sort_order' => $order, 'name' => "Extra {$order}"]);
+            LevelTerm::factory()->create(['term_id' => $t->id, 'level' => 'primary']);
+            LevelTerm::factory()->create(['term_id' => $t->id, 'level' => 'secondary']);
+        }
+
+        $this->assertSame($one, $count());
+    }
+
+    public function test_switch_current_flashes_a_message(): void
+    {
+        $user = $this->headOfPrimary();
+        $year = AcademicYear::factory()->create(['is_current' => true]);
+        $t1 = Term::factory()->create(['academic_year_id' => $year->id, 'sort_order' => 1, 'name' => 'Term 1']);
+        $t2 = Term::factory()->create(['academic_year_id' => $year->id, 'sort_order' => 2, 'name' => 'Term 2']);
+        $lt1 = LevelTerm::factory()->create(['term_id' => $t1->id, 'level' => 'primary']);
+        $lt2 = LevelTerm::factory()->create(['term_id' => $t2->id, 'level' => 'primary']);
+        CurrentLevelTerm::create(['level' => 'primary', 'level_term_id' => $lt1->id]);
+
+        $this->actingAs($user)->post(route('level-terms.switch-current', $lt2))
+            ->assertSessionHas('message', 'Term 2 is now the current term for Primary.');
+    }
+
+    private function headOfPrimary(): User
+    {
+        $user = User::factory()->create();
+        $user->sections()->attach(Section::firstOrCreate(['code' => 'primary'], ['name' => 'Primary', 'sort_order' => 0]));
+        $this->grantPermissions($user, 'level_terms.manage');
+
+        return $user;
     }
 }

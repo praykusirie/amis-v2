@@ -169,11 +169,18 @@ class StudentController extends Controller
 
         $user = request()->user();
 
+        // The review note is for people who review leave; everyone else sees status and reviewer only.
+        $canReviewLeave = $user->can('students.leave.approve');
+        if (! $canReviewLeave) {
+            $student->leaveRequests->each->makeHidden('review_note');
+        }
+
         return Inertia::render('students/show', [
             'student' => array_merge($student->toArray(), ['siblings' => $siblings]),
             'canEdit' => $user->can('update', $student),
             'canSubmitLeave' => $user->can('submitLeaveRequest', $student),
             'canManageGuardians' => $user->can('guardians.manage'),
+            'canReviewLeave' => $canReviewLeave,
             'subjectsCard' => $this->subjectsCard($student, $user),
             'guardianMatch' => fn () => session('guardian_match'),
         ]);

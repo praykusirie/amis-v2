@@ -46,7 +46,9 @@ class LevelTermController extends Controller
             return redirect()->back()->withErrors(['level_term' => $e->getMessage()]);
         }
 
-        return back();
+        $levelTerm->loadMissing('term');
+
+        return back()->with('message', "{$levelTerm->term->name} is now the current term for ".ucfirst($levelTerm->level).'.');
     }
 
     public function releaseResults(LevelTermActionRequest $request, LevelTerm $levelTerm, ReleaseResultsAction $action): RedirectResponse

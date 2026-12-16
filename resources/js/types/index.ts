@@ -58,6 +58,9 @@ export interface LevelTerm {
     results_released: boolean;
     allow_edit: boolean;
     unlock_until: string | null;
+    /** Set by the academic-year show page only. */
+    is_current?: boolean;
+    can_switch?: boolean;
     updated_by: number | null;
     created_at: string;
     updated_at: string;
