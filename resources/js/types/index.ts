@@ -316,6 +316,9 @@ export type PermissionSource = 'role_default' | 'extra_grant' | 'revoked' | 'non
 /** module name => permission key => label */
 export type PermissionCatalog = Record<string, Record<string, string>>;
 
+/** permission key => one-line plain-language description */
+export type PermissionDescriptions = Record<string, string>;
+
 export interface AccessHistoryEntry {
     id: number;
     actor: string;

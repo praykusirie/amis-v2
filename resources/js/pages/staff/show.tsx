@@ -26,6 +26,10 @@ interface SharedProps {
     canManage: boolean;
     canManageUserPermissions: boolean;
     permissionCatalog?: PermissionCatalog;
+    permissionDescriptions?: Record<string, string>;
+    pinnedPermissions?: string[];
+    viewerIsSuperAdmin?: boolean;
+    viewerIsAdmin?: boolean;
     userPermissionSources?: Record<string, PermissionSource>;
     sensitivePermissions?: string[];
 }
@@ -140,6 +144,10 @@ export default function StaffShow(props: Props) {
                     <UserPermissionsPanel
                         staffId={staff.id}
                         catalog={props.permissionCatalog}
+                        descriptions={props.permissionDescriptions ?? {}}
+                        pinned={props.pinnedPermissions ?? []}
+                        viewerIsSuperAdmin={props.viewerIsSuperAdmin ?? false}
+                        viewerIsAdmin={props.viewerIsAdmin ?? false}
                         sources={props.userPermissionSources}
                         sensitive={props.sensitivePermissions ?? []}
                         version={props.permissionVersion}

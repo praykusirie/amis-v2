@@ -15,7 +15,7 @@ import { CalendarPlus } from 'lucide-react';
 import { useState } from 'react';
 
 const COLUMNS: Column<StudentLeaveRequest>[] = [
-    { id: 'leave_date', header: 'Leave date', cell: (r) => formatDate(r.leave_date) },
+    { id: 'leave_date', header: 'Last day', cell: (r) => formatDate(r.leave_date) },
     { id: 'reason', header: 'Reason', cell: (r) => r.reason },
     {
         id: 'status',
@@ -44,7 +44,7 @@ function mobileCard(r: StudentLeaveRequest) {
     );
 }
 
-/** "Leave and exit" tab: history, plus the request form in a Dialog (2 fields). Approval happens in the review screen. */
+/** "Withdrawal" tab: history, plus the request form in a Dialog (2 fields). Approval happens in the review screen. */
 export function LeaveTab({
     student,
     canSubmitLeave,
@@ -86,23 +86,23 @@ export function LeaveTab({
 
     const trigger = canRequest && (
         <Button variant="outline" onClick={() => setOpen(true)} className="max-md:h-11">
-            <CalendarPlus aria-hidden /> Request leave
+            <CalendarPlus aria-hidden /> Request withdrawal
         </Button>
     );
 
     return (
-        <section aria-label="Leave and exit" className="space-y-4">
+        <section aria-label="Withdrawal" className="space-y-4">
             {canRequest && student.leave_requests && student.leave_requests.length > 0 && <div className="flex justify-end">{trigger}</div>}
 
             <DataTable
-                caption="Leave requests"
+                caption="Withdrawal requests"
                 columns={canReviewLeave ? COLUMNS : COLUMNS.filter((c) => c.id !== 'note')}
                 rows={student.leave_requests ?? []}
                 getRowKey={(r) => r.id}
                 mobileCard={mobileCard}
                 empty={{
-                    title: 'No leave requests',
-                    description: canRequest ? 'Request leave when this student will be leaving school.' : 'None yet.',
+                    title: 'No withdrawal requests',
+                    description: canRequest ? 'Request a withdrawal when this student is leaving the school for good.' : 'None yet.',
                     action: trigger || undefined,
                 }}
             />
@@ -112,14 +112,14 @@ export function LeaveTab({
                     <GoBackContext.Provider value={requestClose}>
                         <form onSubmit={submit} noValidate className="space-y-4">
                             <DialogHeader>
-                                <DialogTitle>Request leave for {student.first_name}</DialogTitle>
+                                <DialogTitle>Request withdrawal for {student.first_name}</DialogTitle>
                                 <DialogDescription>
-                                    Staff who review leave will see this request. Approving it closes the enrolment.
+                                    Staff who review withdrawals will see this request. Approving it closes the class place.
                                 </DialogDescription>
                             </DialogHeader>
                             <TextField
                                 id="leave_date"
-                                label="Leave date"
+                                label="Last day at school"
                                 type="date"
                                 required
                                 value={form.data.leave_date}

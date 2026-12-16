@@ -2,6 +2,7 @@ import ReasonField from '@/components/identity/reason-field';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { roleLabel } from '@/lib/roles';
 import { router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
@@ -34,7 +35,7 @@ export default function UserRolesPanel({ staffId, heldRoles, assignableRoles, ve
                 <div className="flex flex-wrap gap-2">
                     {removable.map((name) => (
                         <Button key={name} variant="outline" className="text-destructive min-h-11" onClick={() => remove(name)}>
-                            Remove {name.replace(/_/g, ' ')}
+                            Remove {roleLabel(name)}
                         </Button>
                     ))}
                 </div>
@@ -49,7 +50,7 @@ export default function UserRolesPanel({ staffId, heldRoles, assignableRoles, ve
                         <SelectContent>
                             {addable.map((name) => (
                                 <SelectItem key={name} value={name}>
-                                    {name.replace(/_/g, ' ')}
+                                    {roleLabel(name)}
                                 </SelectItem>
                             ))}
                         </SelectContent>

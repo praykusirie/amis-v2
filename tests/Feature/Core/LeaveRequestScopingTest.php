@@ -235,3 +235,26 @@ test('admission officer and accountant cannot review even with a per-user grant'
     expect(lrIndex($user))->toBe([]);
     lrAssertUntouched($r);
 })->with(['admission_officer', 'accountant']);
+
+test('approve and reject flash the withdrawal wording', function () {
+    $admin = lrUser('admin');
+    $approve = lrRequest('primary', ['status' => 'pending']);
+    $reject = lrRequest('primary', ['status' => 'pending']);
+
+    $this->actingAs($admin)->post(route('leave-requests.approve', $approve), ['review_note' => 'ok'])
+        ->assertSessionHas('message', 'Withdrawal request approved.');
+    $this->actingAs($admin)->post(route('leave-requests.reject', $reject), ['review_note' => 'no'])
+        ->assertSessionHas('message', 'Withdrawal request rejected.');
+});
+
+test('submit flashes the withdrawal wording', function () {
+    $admin = lrUser('admin');
+    $class = lrClass('primary');
+    $student = Student::factory()->create();
+    Enrollment::factory()->create(['student_id' => $student->id, 'class_id' => $class->id, 'status' => 'active']);
+
+    $this->actingAs($admin)->post(route('students.leave-requests.store', $student), [
+        'leave_date' => now()->addDays(7)->format('Y-m-d'),
+        'reason' => 'Family is moving abroad.',
+    ])->assertSessionHas('message', 'Withdrawal request submitted.');
+});

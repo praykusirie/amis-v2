@@ -20,7 +20,7 @@ class ApproveLeaveRequestAction
             $locked = StudentLeaveRequest::lockForUpdate()->findOrFail($leaveRequest->id);
 
             if ($locked->status !== 'pending') {
-                throw new InvalidArgumentException('Leave request is no longer pending.');
+                throw new InvalidArgumentException('This withdrawal request is no longer pending.');
             }
 
             $student = $locked->student()->lockForUpdate()->firstOrFail();
@@ -29,7 +29,7 @@ class ApproveLeaveRequestAction
                 throw new InvalidArgumentException('Student has already left.');
             }
 
-            // Update the leave request.
+            // Update the withdrawal request.
             $locked->update([
                 'status' => 'approved',
                 'reviewed_by' => $actor->id,

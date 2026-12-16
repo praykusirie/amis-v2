@@ -8,6 +8,7 @@ use App\Modules\Identity\Models\UserPermissionRevoke;
 use App\Modules\Identity\Services\EffectivePermissionService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -48,6 +49,12 @@ class RolePermissionsUiTest extends TestCase
                 ->has('roles', 14)
                 ->has('catalog')
                 ->has('pinnedPermissions')
+                ->has('adminFloorPermissions')
+                ->has('descriptions', 70)
+                ->has('sensitivePermissions')
+                ->has('superAdminOnlyPermissions')
+                ->where('viewerIsSuperAdmin', true)
+                ->where('viewerIsAdmin', true)
             );
     }
 
@@ -215,6 +222,28 @@ class RolePermissionsUiTest extends TestCase
         $save(['students.view'])->assertSessionHasErrors('version');
 
         $this->assertSame(['results.save'], Role::findByName('subject_teacher')->permissions->pluck('name')->all());
+    }
+
+    public function test_role_page_query_count_grows_by_at_most_one_per_role(): void
+    {
+        $superAdmin = User::factory()->withConfirmedTwoFactor()->create();
+        $superAdmin->assignRole('super_admin');
+        $count = function () use ($superAdmin) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->actingAs($superAdmin)->get(route('identity.role-permissions.index'))->assertOk();
+
+            return count(DB::getQueryLog());
+        };
+
+        $count();
+        $before = $count();
+        foreach (['extra_one', 'extra_two', 'extra_three'] as $name) {
+            Role::create(['name' => $name])->givePermissionTo('students.view');
+        }
+
+        // roleVersion() runs one query per role (optimistic lock, left as is). Nothing else grows with roles or permissions.
+        $this->assertLessThanOrEqual($before + 3, $count());
     }
 
     public function test_deactivated_super_admin_with_valid_session_is_denied(): void

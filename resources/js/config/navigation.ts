@@ -56,11 +56,11 @@ export const navigation: AppNavGroup[] = [
                 keywords: ['pupils', 'learners', 'enrolment'],
             },
             {
-                title: 'Leave Requests',
+                title: 'Withdrawal requests',
                 routeName: 'students.leave-requests.index',
                 icon: ClipboardList,
                 permission: 'students.leave.approve',
-                keywords: ['absence', 'approval', 'leave'],
+                keywords: ['leave', 'leaving', 'approval', 'withdraw'],
             },
             {
                 title: 'Import Students',

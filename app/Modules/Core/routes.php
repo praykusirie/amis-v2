@@ -70,7 +70,7 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::post('students/{student}/photo', [StudentPhotoController::class, 'update'])->name('students.photo.update');
     Route::delete('students/{student}/photo', [StudentPhotoController::class, 'destroy'])->name('students.photo.destroy');
 
-    // Leave request review
+    // Withdrawal request review
     Route::post('leave-requests/{leaveRequest}/approve', [StudentLeaveRequestController::class, 'approve'])->name('leave-requests.approve');
     Route::post('leave-requests/{leaveRequest}/reject', [StudentLeaveRequestController::class, 'reject'])->name('leave-requests.reject');
 

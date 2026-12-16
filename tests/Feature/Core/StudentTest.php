@@ -320,7 +320,7 @@ test('submit leave request refuses if pending request exists', function () {
     expect(fn () => app(SubmitLeaveRequestAction::class)->execute($student, [
         'leave_date' => now()->addDays(7)->format('Y-m-d'),
         'reason' => 'Test.',
-    ], $actor))->toThrow(\InvalidArgumentException::class, 'pending leave request');
+    ], $actor))->toThrow(\InvalidArgumentException::class, 'pending withdrawal request');
 });
 
 test('submit leave request refuses if actor cannot see the student (no class_staff, no section)', function () {

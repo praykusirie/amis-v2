@@ -52,6 +52,27 @@ class PermissionsCatalogTest extends TestCase
         $this->assertEqualsCanonicalizing(Permission::pluck('name')->all(), $labelled);
     }
 
+    public function test_every_seeded_permission_has_a_short_description_and_no_description_is_orphaned(): void
+    {
+        $descriptions = config('permissions_catalog.descriptions');
+
+        $this->assertEqualsCanonicalizing(Permission::pluck('name')->all(), array_keys($descriptions));
+
+        foreach ($descriptions as $key => $text) {
+            $this->assertNotSame('', trim($text), "Description for {$key} is empty.");
+            $this->assertLessThanOrEqual(120, mb_strlen($text), "Description for {$key} is over 120 characters.");
+        }
+    }
+
+    public function test_every_seeded_permission_has_a_non_empty_label(): void
+    {
+        $labels = array_merge(...array_values(config('permissions_catalog.modules')));
+
+        foreach (Permission::pluck('name') as $key) {
+            $this->assertNotSame('', trim($labels[$key] ?? ''), "Permission {$key} has no label.");
+        }
+    }
+
     public function test_new_permissions_have_exact_default_holders(): void
     {
         $holders = fn (string $name) => Permission::findByName($name)->roles->pluck('name')->sort()->values()->all();
