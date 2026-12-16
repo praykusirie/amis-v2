@@ -72,7 +72,12 @@ class StaffController extends Controller
             $query->whereHas('sections', fn ($q) => $q->where('sections.id', $sectionId));
         }
 
-        $staff = $query->orderBy('name')->paginate(25)->withQueryString();
+        // Whitelisted sort; email is hidden from limited viewers, so they cannot sort by it either.
+        $sort = (string) $request->query('sort', 'name');
+        $sort = in_array($sort, $limited ? ['name'] : ['name', 'email', 'is_active'], true) ? $sort : 'name';
+        $direction = $request->query('dir') === 'desc' ? 'desc' : 'asc';
+
+        $staff = $query->orderBy($sort, $direction)->orderBy('id')->paginate(25)->withQueryString();
 
         if ($limited) {
             $staff->through(fn (User $member) => $this->limitedMember($member));
@@ -82,7 +87,7 @@ class StaffController extends Controller
             'limited' => $limited,
             'staff' => $staff,
             'roles' => Role::orderBy('name')->pluck('name'),
-            'filters' => $request->only(['search', 'role', 'active', 'section_id']),
+            'filters' => $request->only(['search', 'role', 'active', 'section_id', 'sort', 'dir']),
         ]);
     }
 
