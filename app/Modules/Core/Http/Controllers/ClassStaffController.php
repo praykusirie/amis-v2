@@ -9,6 +9,7 @@ use App\Modules\Core\Actions\RemoveClassStaffAction;
 use App\Modules\Core\Http\Requests\AssignClassStaffRequest;
 use App\Modules\Core\Models\ClassStaff;
 use App\Modules\Core\Models\SchoolClass;
+use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\YearGroup;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -26,7 +27,7 @@ class ClassStaffController extends Controller
         $this->authorize('viewAny', ClassStaff::class);
 
         $user = $request->user();
-        $query = SchoolClass::with(['yearGroup.section', 'classStaff.user'])->orderBy('year_group_id');
+        $query = SchoolClass::with('yearGroup.section')->withCount('classStaff')->orderBy('year_group_id')->inSection($request->integer('section_id'));
 
         if (! $user->hasRole(['super_admin', 'admin'])) {
             $sectionIds = $user->scopedSections()->pluck('sections.id');
@@ -35,6 +36,8 @@ class ClassStaffController extends Controller
         }
 
         return Inertia::render('teaching/class-staff/overview', [
+            'sections' => Section::visibleTo($user)->orderBy('sort_order')->get(['id', 'name']),
+            'filters' => ['section_id' => $request->integer('section_id') ?: null],
             'classes' => $query->get()->map(fn ($c) => array_merge($c->toArray(), ['display_name' => $c->display_name])),
             'canAssign' => $user->can('homeroom.assign'),
         ]);

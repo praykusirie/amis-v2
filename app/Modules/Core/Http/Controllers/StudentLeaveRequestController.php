@@ -12,6 +12,7 @@ use App\Modules\Core\Models\Student;
 use App\Modules\Core\Models\StudentLeaveRequest;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -19,17 +20,26 @@ class StudentLeaveRequestController extends Controller
 {
     use AuthorizesRequests;
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $this->authorize('viewAny', StudentLeaveRequest::class);
 
-        $pending = StudentLeaveRequest::with(['student', 'requester', 'schoolClass.yearGroup.section'])
-            ->where('status', 'pending')
-            ->orderBy('created_at')
-            ->get();
+        // Whitelisted status; anything else means the default (pending).
+        $status = (string) $request->query('status', 'pending');
+        $status = in_array($status, ['pending', 'approved', 'rejected', 'all'], true) ? $status : 'pending';
+
+        $query = StudentLeaveRequest::with(['student', 'requester', 'reviewer', 'schoolClass.yearGroup.section']);
+
+        if ($status !== 'all') {
+            $query->where('status', $status);
+        }
+
+        // Oldest pending first (work queue); decided requests newest first (history).
+        $query->orderBy('created_at', $status === 'pending' ? 'asc' : 'desc')->orderBy('id');
 
         return Inertia::render('students/leave-requests', [
-            'requests' => $pending,
+            'requests' => $query->paginate(30)->withQueryString(),
+            'filters' => ['status' => $status],
         ]);
     }
 

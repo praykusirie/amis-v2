@@ -32,9 +32,9 @@ class SectionController extends Controller
     {
         $this->authorize('create', Section::class);
 
-        $action->execute($request->validated(), $request->user());
+        $section = $action->execute($request->validated(), $request->user());
 
-        return to_route('sections.index');
+        return to_route('sections.index')->with('message', "Section '{$section->name}' created.");
     }
 
     public function edit(Section $section): Response
@@ -54,7 +54,7 @@ class SectionController extends Controller
             return redirect()->back()->withErrors(['section' => $e->getMessage()])->withInput();
         }
 
-        return to_route('sections.index');
+        return to_route('sections.index')->with('message', "Section '{$section->name}' updated.");
     }
 
     public function destroy(Section $section, DeleteSectionAction $action): RedirectResponse
@@ -65,6 +65,6 @@ class SectionController extends Controller
             return redirect()->back()->withErrors(['section' => $e->getMessage()]);
         }
 
-        return to_route('sections.index');
+        return to_route('sections.index')->with('message', "Section '{$section->name}' deleted.");
     }
 }

@@ -42,6 +42,7 @@ Exit: an admin can set up a full year for all sections; permission tests pass.
 - [x] 2.2 Role-level permission toggles plus per-user grant and revoke UI (like v1 Users screen), for all 14 roles.
 - [x] 2.3 Permission-matrix test (every role × ability).
 - [x] UI-1 shared UI components (toasts, DataTable, ConfirmDialog), staff, subjects and import screens, student subjects card.
+- [ ] UI-1b list and overview pages on the shared components (11 pages: academic years, classes, sections, year groups, students, leave requests, class staff, optional subjects, teacher assignments).
 Exit: matrix test green; a deputy cannot see other sections.
 
 **Open item (task 1.6):** `reports.generate` via the `homeroom_teacher`/`assistant_teacher` role must be

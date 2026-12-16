@@ -33,34 +33,71 @@ class StudentController extends Controller
         $this->authorize('viewAny', Student::class);
 
         $user = $request->user();
-        $filters = $request->only(['search', 'class_id', 'section_id', 'status']);
+        $filters = array_filter(
+            $request->only(['search', 'class_id', 'section_id', 'status']),
+            fn ($value) => is_string($value) && trim($value) !== '',
+        );
 
         $query = Student::with(['activeEnrollment.schoolClass.yearGroup.section'])
-            ->visibleTo($user);
+            ->visibleTo($user)
+            ->select('students.*');
 
-        if (! empty($filters['search'])) {
-            $term = '%'.$filters['search'].'%';
+        if (isset($filters['search'])) {
+            $term = '%'.trim($filters['search']).'%';
             $query->where(function ($q) use ($term) {
-                $q->where('first_name', 'like', $term)
-                    ->orWhere('last_name', 'like', $term)
-                    ->orWhere('admission_number', 'like', $term);
+                $q->where('students.first_name', 'like', $term)
+                    ->orWhere('students.last_name', 'like', $term)
+                    ->orWhere('students.admission_number', 'like', $term);
             });
         }
 
-        if (! empty($filters['class_id'])) {
+        if (isset($filters['class_id'])) {
             $query->whereHas('activeEnrollment', fn ($q) => $q->where('class_id', $filters['class_id']));
         }
 
-        if (! empty($filters['section_id'])) {
+        if (isset($filters['section_id'])) {
             $classIds = SchoolClass::whereHas('yearGroup', fn ($q) => $q->where('section_id', $filters['section_id']))->pluck('id');
             $query->whereHas('activeEnrollment', fn ($q) => $q->whereIn('class_id', $classIds));
         }
 
-        if (! empty($filters['status'])) {
-            $query->where('status', $filters['status']);
+        if (isset($filters['status'])) {
+            $query->where('students.status', $filters['status']);
         }
 
-        $students = $query->orderBy('last_name')->orderBy('first_name')->paginate(30)->withQueryString();
+        // Whitelisted sort; anything else falls back to name and is dropped from the echoed filters.
+        $sort = (string) $request->query('sort', 'name');
+        $sort = in_array($sort, ['name', 'class', 'admitted'], true) ? $sort : 'name';
+        $direction = $request->query('dir') === 'desc' ? 'desc' : 'asc';
+
+        if ($request->query('sort') === $sort) {
+            $filters['sort'] = $sort;
+            if ($request->query('dir') === $direction) {
+                $filters['dir'] = $direction;
+            }
+        }
+
+        if ($sort === 'name') {
+            $query->orderBy('students.last_name', $direction)->orderBy('students.first_name', $direction);
+        } else {
+            // The active-enrolment condition lives in the join, so students without one are kept (left join).
+            $query->leftJoin('student_enrollments as active_enrollment', function ($join) {
+                $join->on('active_enrollment.student_id', '=', 'students.id')
+                    ->where('active_enrollment.status', '=', 'active');
+            });
+
+            if ($sort === 'class') {
+                $query->leftJoin('classes as sort_class', 'sort_class.id', '=', 'active_enrollment.class_id')
+                    ->leftJoin('year_groups as sort_year_group', 'sort_year_group.id', '=', 'sort_class.year_group_id')
+                    ->orderBy('sort_year_group.sort_order', $direction)
+                    ->orderBy('sort_class.stream', $direction);
+            } else {
+                $query->orderBy('active_enrollment.starts_on', $direction);
+            }
+
+            $query->orderBy('students.last_name')->orderBy('students.first_name');
+        }
+
+        $students = $query->orderBy('students.id')->paginate(30)->withQueryString();
 
         $sections = Section::orderBy('sort_order')->get(['id', 'name', 'code']);
 

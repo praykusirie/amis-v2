@@ -9,6 +9,7 @@ use App\Modules\Core\Actions\UpdateClassAction;
 use App\Modules\Core\Http\Requests\StoreClassRequest;
 use App\Modules\Core\Http\Requests\UpdateClassRequest;
 use App\Modules\Core\Models\SchoolClass;
+use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\YearGroup;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -35,7 +36,11 @@ class ClassController extends Controller
             $query->whereIn('year_group_id', $yearGroupIds);
         }
 
+        $query->inSection(request()->integer('section_id'));
+
         return Inertia::render('core/classes/index', [
+            'sections' => Section::visibleTo($user)->orderBy('sort_order')->get(['id', 'name']),
+            'filters' => ['section_id' => request()->integer('section_id') ?: null],
             'classes' => $query->get()->map(fn ($c) => array_merge($c->toArray(), ['display_name' => $c->display_name])),
             'canManage' => $user->can('classes.manage'),
         ]);
