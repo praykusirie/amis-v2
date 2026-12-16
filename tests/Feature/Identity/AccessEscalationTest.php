@@ -163,7 +163,7 @@ class AccessEscalationTest extends TestCase
 
         $this->actingAs($head)
             ->post(route('class-staff.store', $class), ['user_id' => $sectionless->id, 'role' => 'assistant'])
-            ->assertSessionHasErrors('staff');
+            ->assertForbidden(); // F4: a refusal is a 403, not a redirect with a form error
 
         $this->assertFalse($sectionless->fresh()->hasRole('assistant_teacher'));
     }

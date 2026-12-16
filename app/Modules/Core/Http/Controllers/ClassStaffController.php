@@ -10,7 +10,6 @@ use App\Modules\Core\Http\Requests\AssignClassStaffRequest;
 use App\Modules\Core\Models\ClassStaff;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\YearGroup;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -71,7 +70,7 @@ class ClassStaffController extends Controller
 
         try {
             $action->execute($request->user(), $schoolClass, $teacher, $request->validated()['role']);
-        } catch (\InvalidArgumentException|AuthorizationException $e) {
+        } catch (\InvalidArgumentException $e) {
             return redirect()->back()->withErrors(['staff' => $e->getMessage()]);
         }
 

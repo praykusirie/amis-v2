@@ -133,7 +133,7 @@ test('guardians.manage is assigned to the exact role list', function () {
         'super_admin', 'admin',
         'head_of_primary', 'head_of_secondary',
         'deputy_lower_secondary', 'deputy_upper_secondary',
-        'admission_officer', 'accountant',
+        'admission_officer',
     ];
 
     foreach ($expected as $role) {
@@ -142,7 +142,7 @@ test('guardians.manage is assigned to the exact role list', function () {
     }
 
     // must NOT have manage
-    foreach (['homeroom_teacher', 'assistant_teacher', 'subject_teacher', 'parent', 'exam_reviewer', 'print_coordinator'] as $role) {
+    foreach (['homeroom_teacher', 'assistant_teacher', 'subject_teacher', 'parent', 'exam_reviewer', 'print_coordinator', 'accountant'] as $role) {
         expect(Role::findByName($role)->hasPermissionTo('guardians.manage'))
             ->toBeFalse("Role '{$role}' should NOT have guardians.manage");
     }

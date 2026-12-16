@@ -190,7 +190,7 @@ it('answers a refused class-staff assignment with 403', function () {
     $response = $this->actingAs($user)->post(route('class-staff.store', $world->schoolClass), ['user_id' => $world->teacher->id, 'role' => 'assistant']);
 
     $response->assertForbidden();
-})->skip('Finding F4: ClassStaffController::store turns the refusal into a 302 redirect with an error message.');
+});
 
 it('sends a guest to login on every protected route', function () {
     $errors = sweepRoutesFor('guest', function (string $name, $route, array $spec, $response) {
