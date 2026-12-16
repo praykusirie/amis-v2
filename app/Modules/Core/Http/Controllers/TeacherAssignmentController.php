@@ -9,6 +9,7 @@ use App\Modules\Core\Actions\RemoveTeacherAssignmentAction;
 use App\Modules\Core\Http\Requests\AssignTeacherRequest;
 use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\SchoolClass;
+use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Subject;
 use App\Modules\Core\Models\TeacherAssignment;
 use App\Modules\Core\Models\YearGroup;
@@ -28,7 +29,7 @@ class TeacherAssignmentController extends Controller
         $this->authorize('viewAny', TeacherAssignment::class);
 
         $user = $request->user();
-        $query = SchoolClass::with('yearGroup.section')->orderBy('year_group_id');
+        $query = SchoolClass::with('yearGroup.section')->orderBy('year_group_id')->inSection($request->integer('section_id'));
 
         if (! $user->hasRole(['super_admin', 'admin'])) {
             $sectionIds = $user->scopedSections()->pluck('sections.id');
@@ -37,6 +38,8 @@ class TeacherAssignmentController extends Controller
         }
 
         return Inertia::render('teaching/teacher-assignments/overview', [
+            'sections' => Section::visibleTo($user)->orderBy('sort_order')->get(['id', 'name']),
+            'filters' => ['section_id' => $request->integer('section_id') ?: null],
             'classes' => $query->get()->map(fn ($c) => array_merge($c->toArray(), ['display_name' => $c->display_name])),
             'canManage' => $user->can('teaching_load.manage'),
         ]);

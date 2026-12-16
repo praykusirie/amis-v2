@@ -31,7 +31,13 @@ class YearGroupController extends Controller
             $query->whereIn('section_id', $sectionIds);
         }
 
+        if ($sectionId = request()->integer('section_id')) {
+            $query->where('section_id', $sectionId);
+        }
+
         return Inertia::render('core/year-groups/index', [
+            'sections' => Section::visibleTo($user)->orderBy('sort_order')->get(['id', 'name']),
+            'filters' => ['section_id' => $sectionId ?: null],
             'yearGroups' => $query->get(),
             'canManage' => $user->can('year_groups.manage'),
         ]);

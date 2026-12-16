@@ -1,13 +1,21 @@
+import { ActionError } from '@/components/action-error';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DataTable, type Column } from '@/components/data-table/data-table';
+import { RowActions } from '@/components/data-table/row-actions';
+import { FilterBar } from '@/components/filter-bar';
 import InputError from '@/components/input-error';
+import { PageHeader } from '@/components/page-header';
+import { PersonCell } from '@/components/person-cell';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useTableQuery } from '@/hooks/use-table-query';
 import AppLayout from '@/layouts/app-layout';
+import { formatDate } from '@/lib/dates';
 import { inertiaAction } from '@/lib/inertia-action';
 import { type AcademicYear, type BreadcrumbItem, type SchoolClass, type Student, type StudentSubject, type Subject } from '@/types';
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
 interface SubjectOption {
@@ -27,61 +35,73 @@ interface ClassWithSection extends Omit<SchoolClass, 'year_group'> {
     year_group: { id: number; name: string; section: { name: string } };
 }
 
+type AssignmentRow = StudentSubject & { student: Student; subject: Subject };
+
 interface Props {
     schoolClass: ClassWithSection;
     students: StudentOption[];
     optionalSubjects: SubjectOption[];
-    assignments: (StudentSubject & { student: Student; subject: Subject })[];
+    assignments: AssignmentRow[];
     academicYears: AcademicYear[];
     filters: { academic_year_id: string | number | null };
     canAssign: boolean;
 }
 
 export default function StudentSubjectsIndex({ schoolClass, students, optionalSubjects, assignments, academicYears, filters, canAssign }: Props) {
+    const path = `/classes/${schoolClass.id}/student-subjects`;
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Optional Subjects', href: '/student-subjects' },
-        { title: schoolClass.display_name, href: `/classes/${schoolClass.id}/student-subjects` },
+        { title: schoolClass.display_name, href: path },
     ];
+
+    const yearId = filters.academic_year_id ? String(filters.academic_year_id) : null;
+    const { busy, visit } = useTableQuery(path, { academic_year_id: yearId });
+    const clear = () => visit({ academic_year_id: undefined });
+    const [pending, setPending] = useState<AssignmentRow | null>(null);
 
     const { data, setData, post, errors, processing, reset } = useForm({
         student_id: '',
         subject_id: '',
-        academic_year_id: filters.academic_year_id ? String(filters.academic_year_id) : '',
+        academic_year_id: yearId ?? '',
     });
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
-        post(`/classes/${schoolClass.id}/student-subjects`, { onSuccess: () => reset() });
+        post(path, { preserveScroll: true, onSuccess: () => reset() });
     }
 
-    const [pending, setPending] = useState<StudentSubject | null>(null);
+    const studentName = (s?: Student) => (s ? `${s.last_name}, ${s.first_name}` : '—');
 
-    function handleRemove(ss: StudentSubject) {
-        setPending(ss);
-    }
-
-    function handleYearFilter(value: string) {
-        router.get(`/classes/${schoolClass.id}/student-subjects`, value ? { academic_year_id: value } : {}, { preserveState: true });
-    }
+    const columns: Column<AssignmentRow>[] = [
+        { id: 'student', header: 'Student', cell: (ss) => <PersonCell name={studentName(ss.student)} /> },
+        { id: 'subject', header: 'Subject', cell: (ss) => ss.subject?.name ?? '—' },
+        { id: 'assigned', header: 'Enrolled on', cell: (ss) => formatDate(ss.assigned_at) },
+    ];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={`Optional Subjects — ${schoolClass.display_name}`} />
+            <Head title={`Optional subjects — ${schoolClass.display_name}`} />
 
             <div className="px-4 py-6 sm:px-6">
-                <div className="mb-4 flex items-center justify-between">
-                    <h1 className="text-xl font-semibold">Optional Subjects — {schoolClass.display_name}</h1>
-                    <Button variant="outline" size="sm" asChild>
-                        <Link href="/student-subjects">All Classes</Link>
-                    </Button>
-                </div>
+                <PageHeader
+                    title={`Optional subjects: ${schoolClass.display_name}`}
+                    description={`${schoolClass.year_group.section.name}. Which optional subjects each student takes.`}
+                    action={
+                        <Button variant="outline" asChild className="max-md:h-11">
+                            <Link href="/student-subjects">All classes</Link>
+                        </Button>
+                    }
+                />
 
-                <div className="mb-4 max-w-xs">
-                    <Select onValueChange={handleYearFilter} defaultValue={filters.academic_year_id ? String(filters.academic_year_id) : ''}>
-                        <SelectTrigger>
-                            <SelectValue placeholder="Filter by year" />
+                <ActionError errorKey="assignment" title="Could not change the enrolment" />
+
+                <FilterBar hasActiveFilters={!!yearId} onClear={clear} count={assignments.length} noun="enrolment">
+                    <Select value={yearId ?? 'current'} onValueChange={(v) => visit({ academic_year_id: v === 'current' ? undefined : v })}>
+                        <SelectTrigger className="w-full sm:w-56" aria-label="Filter by academic year">
+                            <SelectValue placeholder="Current year" />
                         </SelectTrigger>
                         <SelectContent>
+                            <SelectItem value="current">Current year</SelectItem>
                             {academicYears.map((y) => (
                                 <SelectItem key={y.id} value={String(y.id)}>
                                     {y.year_label}
@@ -89,103 +109,114 @@ export default function StudentSubjectsIndex({ schoolClass, students, optionalSu
                             ))}
                         </SelectContent>
                     </Select>
+                </FilterBar>
+
+                <div className="mb-6">
+                    <DataTable
+                        caption={`Optional subject enrolments, ${schoolClass.display_name}`}
+                        columns={columns}
+                        rows={assignments}
+                        getRowKey={(ss) => ss.id}
+                        busy={busy}
+                        actions={
+                            canAssign
+                                ? (ss) => (
+                                      <RowActions
+                                          label={`${studentName(ss.student)}, ${ss.subject?.name ?? 'subject'}`}
+                                          actions={[{ label: 'Remove', destructive: true, onSelect: () => setPending(ss) }]}
+                                      />
+                                  )
+                                : undefined
+                        }
+                        mobileCard={(ss) => (
+                            <div className="space-y-2">
+                                <PersonCell name={studentName(ss.student)} secondary={ss.subject?.name} />
+                                <p className="text-muted-foreground text-sm">Enrolled on {formatDate(ss.assigned_at)}</p>
+                            </div>
+                        )}
+                        empty={
+                            yearId
+                                ? {
+                                      title: 'No enrolments in this year',
+                                      description: 'Try another year or go back to the current year.',
+                                      onClearFilters: clear,
+                                  }
+                                : {
+                                      title: 'No optional subject enrolments yet',
+                                      description: canAssign
+                                          ? 'Use the form below to enrol a student in an optional subject.'
+                                          : 'No student in this class has an optional subject this year.',
+                                  }
+                        }
+                    />
                 </div>
 
-                {assignments.length === 0 ? (
-                    <p className="text-muted-foreground mb-6 text-sm">No optional subject enrolments for this class and year.</p>
-                ) : (
-                    <div className="mb-6 overflow-x-auto">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Student</TableHead>
-                                    <TableHead>Subject</TableHead>
-                                    {canAssign && <TableHead />}
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {assignments.map((ss) => (
-                                    <TableRow key={ss.id}>
-                                        <TableCell className="font-medium">
-                                            {ss.student?.last_name}, {ss.student?.first_name}
-                                        </TableCell>
-                                        <TableCell>{ss.subject?.name ?? '—'}</TableCell>
-                                        {canAssign && (
-                                            <TableCell>
-                                                <Button variant="ghost" size="sm" className="text-destructive" onClick={() => handleRemove(ss)}>
-                                                    Remove
-                                                </Button>
-                                            </TableCell>
-                                        )}
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
-                )}
-
                 {canAssign && (
-                    <form onSubmit={submit} className="max-w-md space-y-4 border-t pt-4">
-                        <h2 className="font-medium">Enrol Student in Optional Subject</h2>
+                    <Card className="max-w-lg">
+                        <CardHeader>
+                            <CardTitle>Enrol a student in an optional subject</CardTitle>
+                            <CardDescription>The student takes the subject for the academic year you choose.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <form onSubmit={submit} className="space-y-4">
+                                <div className="space-y-1">
+                                    <Label htmlFor="ss_student_id">Student</Label>
+                                    <Select value={data.student_id} onValueChange={(v) => setData('student_id', v)}>
+                                        <SelectTrigger id="ss_student_id" className="max-md:h-11">
+                                            <SelectValue placeholder="Select student" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {students.map((s) => (
+                                                <SelectItem key={s.id} value={String(s.id)}>
+                                                    {s.last_name}, {s.first_name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <InputError message={errors.student_id} />
+                                </div>
 
-                        <div className="space-y-1">
-                            <Label htmlFor="ss_student_id">Student</Label>
-                            <Select onValueChange={(v) => setData('student_id', v)}>
-                                <SelectTrigger id="ss_student_id">
-                                    <SelectValue placeholder="Select student" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {students.map((s) => (
-                                        <SelectItem key={s.id} value={String(s.id)}>
-                                            {s.last_name}, {s.first_name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <InputError message={errors.student_id} />
-                        </div>
+                                <div className="space-y-1">
+                                    <Label htmlFor="ss_subject_id">Subject</Label>
+                                    <Select value={data.subject_id} onValueChange={(v) => setData('subject_id', v)}>
+                                        <SelectTrigger id="ss_subject_id" className="max-md:h-11">
+                                            <SelectValue placeholder="Select subject" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {optionalSubjects.map((s) => (
+                                                <SelectItem key={s.id} value={String(s.id)}>
+                                                    {s.name}
+                                                    {s.code ? ` (${s.code})` : ''}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <InputError message={errors.subject_id} />
+                                </div>
 
-                        <div className="space-y-1">
-                            <Label htmlFor="ss_subject_id">Subject</Label>
-                            <Select onValueChange={(v) => setData('subject_id', v)}>
-                                <SelectTrigger id="ss_subject_id">
-                                    <SelectValue placeholder="Select subject" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {optionalSubjects.map((s) => (
-                                        <SelectItem key={s.id} value={String(s.id)}>
-                                            {s.name}
-                                            {s.code ? ` (${s.code})` : ''}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <InputError message={errors.subject_id} />
-                        </div>
+                                <div className="space-y-1">
+                                    <Label htmlFor="ss_year_id">Academic year</Label>
+                                    <Select value={data.academic_year_id} onValueChange={(v) => setData('academic_year_id', v)}>
+                                        <SelectTrigger id="ss_year_id" className="max-md:h-11">
+                                            <SelectValue placeholder="Select year" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {academicYears.map((y) => (
+                                                <SelectItem key={y.id} value={String(y.id)}>
+                                                    {y.year_label}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <InputError message={errors.academic_year_id} />
+                                </div>
 
-                        <div className="space-y-1">
-                            <Label htmlFor="ss_year_id">Academic Year</Label>
-                            <Select defaultValue={data.academic_year_id} onValueChange={(v) => setData('academic_year_id', v)}>
-                                <SelectTrigger id="ss_year_id">
-                                    <SelectValue placeholder="Select year" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {academicYears.map((y) => (
-                                        <SelectItem key={y.id} value={String(y.id)}>
-                                            {y.year_label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <InputError message={errors.academic_year_id} />
-                        </div>
-
-                        <InputError message={(errors as Record<string, string>).assignment} />
-
-                        <Button type="submit" disabled={processing}>
-                            Enrol
-                        </Button>
-                    </form>
+                                <Button type="submit" disabled={processing} className="max-md:h-11">
+                                    {processing ? 'Enrolling…' : 'Enrol student'}
+                                </Button>
+                            </form>
+                        </CardContent>
+                    </Card>
                 )}
             </div>
 
@@ -197,7 +228,7 @@ export default function StudentSubjectsIndex({ schoolClass, students, optionalSu
                 confirmLabel="Remove subject"
                 cancelLabel="Keep subject"
                 destructive
-                onConfirm={() => inertiaAction('delete', `/classes/${schoolClass.id}/student-subjects/${pending!.id}`)}
+                onConfirm={() => inertiaAction('delete', `${path}/${pending!.id}`)}
             />
         </AppLayout>
     );

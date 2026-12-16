@@ -2,7 +2,9 @@
 
 namespace App\Modules\Core\Models;
 
+use App\Models\User;
 use App\Modules\Core\Factories\SectionFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -30,6 +32,18 @@ class Section extends Model
     public function yearGroups(): HasMany
     {
         return $this->hasMany(YearGroup::class);
+    }
+
+    /**
+     * Sections the viewer may pick in a filter: all for admins, otherwise their scoped sections.
+     *
+     * @param  Builder<Section>  $query
+     */
+    public function scopeVisibleTo(Builder $query, User $user): void
+    {
+        if (! $user->hasRole(['super_admin', 'admin'])) {
+            $query->whereIn('sections.id', $user->scopedSections()->pluck('sections.id'));
+        }
     }
 
     protected static function newFactory(): SectionFactory

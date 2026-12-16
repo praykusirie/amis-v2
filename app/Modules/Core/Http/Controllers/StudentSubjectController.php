@@ -9,6 +9,7 @@ use App\Modules\Core\Http\Requests\AssignStudentSubjectRequest;
 use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\Enrollment;
 use App\Modules\Core\Models\SchoolClass;
+use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Student;
 use App\Modules\Core\Models\StudentSubject;
 use App\Modules\Core\Models\Subject;
@@ -29,7 +30,7 @@ class StudentSubjectController extends Controller
         $this->authorize('viewAny', StudentSubject::class);
 
         $user = $request->user();
-        $query = SchoolClass::with('yearGroup.section')->orderBy('year_group_id');
+        $query = SchoolClass::with('yearGroup.section')->orderBy('year_group_id')->inSection($request->integer('section_id'));
 
         if (! $user->hasRole(['super_admin', 'admin'])) {
             $sectionIds = $user->scopedSections()->pluck('sections.id');
@@ -38,6 +39,8 @@ class StudentSubjectController extends Controller
         }
 
         return Inertia::render('teaching/student-subjects/overview', [
+            'sections' => Section::visibleTo($user)->orderBy('sort_order')->get(['id', 'name']),
+            'filters' => ['section_id' => $request->integer('section_id') ?: null],
             'classes' => $query->get()->map(fn ($c) => array_merge($c->toArray(), ['display_name' => $c->display_name])),
             'canAssign' => $user->can('students.subject_assign'),
         ]);

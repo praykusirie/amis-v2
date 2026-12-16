@@ -28,6 +28,7 @@ class AcademicYearController extends Controller
 
         return Inertia::render('core/academic-years/index', [
             'academicYears' => $years,
+            'canManage' => request()->user()->can('create', AcademicYear::class),
         ]);
     }
 
@@ -74,6 +75,7 @@ class AcademicYearController extends Controller
             return redirect()->back()->withErrors(['year' => $e->getMessage()]);
         }
 
-        return to_route('academic-years.show', $academicYear);
+        return redirect()->back()
+            ->with('message', "{$academicYear->year_label} is now the current academic year.");
     }
 }

@@ -1,11 +1,13 @@
+import { ActionError } from '@/components/action-error';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { DataTable, type Column } from '@/components/data-table/data-table';
+import { RowActions } from '@/components/data-table/row-actions';
+import { PageHeader } from '@/components/page-header';
+import { StatusPill } from '@/components/status-pill';
 import AppLayout from '@/layouts/app-layout';
 import { inertiaAction } from '@/lib/inertia-action';
 import { type BreadcrumbItem, type Section } from '@/types';
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { useState } from 'react';
 
 interface Props {
@@ -18,69 +20,64 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Sections', href: '/sections' }]
 export default function SectionsIndex({ sections, canManage }: Props) {
     const [pending, setPending] = useState<Section | null>(null);
 
-    function handleDelete(section: Section) {
-        setPending(section);
-    }
+    const columns: Column<Section>[] = [
+        { id: 'name', header: 'Name', cell: (s) => <span className="font-medium">{s.name}</span> },
+        { id: 'code', header: 'Code', cell: (s) => <code className="text-xs">{s.code}</code> },
+        { id: 'order', header: 'Order', align: 'right', cell: (s) => s.sort_order },
+        {
+            id: 'status',
+            header: 'Status',
+            cell: (s) => <StatusPill variant={s.is_active ? 'active' : 'inactive'}>{s.is_active ? 'Active' : 'Inactive'}</StatusPill>,
+        },
+    ];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Sections" />
 
             <div className="px-4 py-6 sm:px-6">
-                <h1 className="mb-4 text-xl font-semibold">Sections</h1>
+                <PageHeader title="Sections" description="The school stages that year groups, classes and staff are grouped under." />
 
-                {sections.length === 0 ? (
-                    <p className="text-muted-foreground text-sm">No sections have been added yet.</p>
-                ) : (
-                    <div className="overflow-x-auto">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Name</TableHead>
-                                    <TableHead>Code</TableHead>
-                                    <TableHead>Order</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    {canManage && <TableHead />}
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {sections.map((section) => (
-                                    <TableRow key={section.id}>
-                                        <TableCell className="font-medium">{section.name}</TableCell>
-                                        <TableCell>
-                                            <code className="text-xs">{section.code}</code>
-                                        </TableCell>
-                                        <TableCell>{section.sort_order}</TableCell>
-                                        <TableCell>
-                                            {section.is_active ? (
-                                                <Badge variant="default">Active</Badge>
-                                            ) : (
-                                                <Badge variant="secondary">Inactive</Badge>
-                                            )}
-                                        </TableCell>
-                                        {canManage && (
-                                            <TableCell className="flex gap-1">
-                                                <Button variant="ghost" size="sm" asChild>
-                                                    <Link href={`/sections/${section.id}/edit`}>Edit</Link>
-                                                </Button>
-                                                <Button variant="ghost" size="sm" className="text-destructive" onClick={() => handleDelete(section)}>
-                                                    Delete
-                                                </Button>
-                                            </TableCell>
-                                        )}
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
-                )}
+                <ActionError errorKey="section" title="Could not delete the section" />
+
+                <DataTable
+                    caption="Sections"
+                    columns={columns}
+                    rows={sections}
+                    getRowKey={(s) => s.id}
+                    actions={
+                        canManage
+                            ? (s) => (
+                                  <RowActions
+                                      label={s.name}
+                                      actions={[
+                                          { label: 'Edit', href: `/sections/${s.id}/edit` },
+                                          { label: 'Delete', destructive: true, onSelect: () => setPending(s) },
+                                      ]}
+                                  />
+                              )
+                            : undefined
+                    }
+                    mobileCard={(s) => (
+                        <div className="space-y-1">
+                            <p className="font-medium">{s.name}</p>
+                            <p className="text-muted-foreground text-sm">
+                                <code className="text-xs">{s.code}</code> · Order {s.sort_order}
+                            </p>
+                            <div className="pt-1">
+                                <StatusPill variant={s.is_active ? 'active' : 'inactive'}>{s.is_active ? 'Active' : 'Inactive'}</StatusPill>
+                            </div>
+                        </div>
+                    )}
+                    empty={{ title: 'No sections yet', description: 'Sections are created during school setup. Ask a super admin to add them.' }}
+                />
             </div>
 
             <ConfirmDialog
                 open={!!pending}
                 onOpenChange={(o) => !o && setPending(null)}
                 title={`Delete section ${pending?.name ?? ''}?`}
-                description="This cannot be undone."
+                description="This removes the section for good. It can only be deleted while it has no year groups or staff."
                 confirmLabel="Delete section"
                 cancelLabel="Keep section"
                 destructive

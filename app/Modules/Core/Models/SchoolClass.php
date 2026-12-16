@@ -3,6 +3,7 @@
 namespace App\Modules\Core\Models;
 
 use App\Modules\Core\Factories\SchoolClassFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -26,6 +27,18 @@ class SchoolClass extends Model
         return [
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * Narrow a list to one section; null or 0 means no filter.
+     *
+     * @param  Builder<SchoolClass>  $query
+     */
+    public function scopeInSection(Builder $query, ?int $sectionId): void
+    {
+        if ($sectionId) {
+            $query->whereHas('yearGroup', fn (Builder $q) => $q->where('section_id', $sectionId));
+        }
     }
 
     /** @return BelongsTo<YearGroup, $this> */
