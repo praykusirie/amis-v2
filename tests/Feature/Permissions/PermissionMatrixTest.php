@@ -80,11 +80,9 @@ it('agrees with the catalog on pinned, admin-floor and two-factor keys', functio
     'two factor when granted' => ['two_factor_on_grant', 'two_factor_when_granted'],
 ]);
 
-it('agrees with the catalog on the sensitive keys, except the two recorded in F2', function () {
-    // F2: the catalog also marks staff.manage and staff.roles.assign_limited sensitive; the task 2.3 list does not name them.
-    $extras = ['staff.manage', 'staff.roles.assign_limited'];
+it('agrees with the catalog on the sensitive keys', function () {
     $catalog = collect(config('permissions_catalog.sensitive'))->sort()->values()->all();
-    $fixture = collect(Matrix::flagged('sensitive'))->merge($extras)->sort()->values()->all();
+    $fixture = collect(Matrix::flagged('sensitive'))->sort()->values()->all();
 
     expect($catalog)->toBe($fixture);
 });
