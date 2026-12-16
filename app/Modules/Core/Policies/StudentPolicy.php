@@ -67,7 +67,7 @@ class StudentPolicy
         return $user->can('students.leave.approve');
     }
 
-    private function canSeeStudent(User $user, Student $student): bool
+    public function canSeeStudent(User $user, Student $student): bool
     {
         if ($user->hasRole(['super_admin', 'admin'])) {
             return true;

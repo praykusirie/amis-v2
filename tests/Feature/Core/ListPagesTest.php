@@ -98,26 +98,6 @@ test('leave requests index still needs students.leave.approve', function () {
     $this->get(route('students.leave-requests.index'))->assertForbidden();
 });
 
-// Characterisation test for the scope question raised in review (reported, deliberately not changed in UI-1b):
-// index and approve/reject are permission-only, with no section or class scoping.
-test('FINDING: leave requests index is not scoped to the viewer sections', function () {
-    $this->seed(RolesAndPermissionsSeeder::class);
-    $mine = pageClassIn(Section::factory()->create());
-    $other = pageClassIn(Section::factory()->create());
-    StudentLeaveRequest::factory()->create(['class_id' => $mine->id]);
-    $foreign = StudentLeaveRequest::factory()->create(['class_id' => $other->id]);
-
-    $viewer = User::factory()->create();
-    Permission::firstOrCreate(['name' => 'students.leave.approve']);
-    $viewer->givePermissionTo('students.leave.approve');
-    ClassStaff::factory()->homeroom()->create(['user_id' => $viewer->id, 'class_id' => $mine->id]);
-    app(PermissionRegistrar::class)->forgetCachedPermissions();
-
-    $ids = collect(pageProps($this->actingAs($viewer)->get(route('students.leave-requests.index')))['requests']['data'])->pluck('id');
-
-    expect($ids)->toContain($foreign->id); // today: sees another section's request
-});
-
 // ── Academic years ───────────────────────────────────────────────────────────
 
 test('academic years index tells the page whether the viewer can add or set current', function () {

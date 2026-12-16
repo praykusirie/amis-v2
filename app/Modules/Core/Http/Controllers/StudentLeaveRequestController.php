@@ -28,7 +28,8 @@ class StudentLeaveRequestController extends Controller
         $status = (string) $request->query('status', 'pending');
         $status = in_array($status, ['pending', 'approved', 'rejected', 'all'], true) ? $status : 'pending';
 
-        $query = StudentLeaveRequest::with(['student', 'requester', 'reviewer', 'schoolClass.yearGroup.section']);
+        $query = StudentLeaveRequest::with(['student', 'requester', 'reviewer', 'schoolClass.yearGroup.section'])
+            ->visibleTo($request->user());
 
         if ($status !== 'all') {
             $query->where('status', $status);

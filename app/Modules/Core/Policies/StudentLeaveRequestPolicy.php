@@ -9,16 +9,34 @@ class StudentLeaveRequestPolicy
 {
     public function viewAny(User $user): bool
     {
+        // The list itself is filtered by StudentLeaveRequest::scopeVisibleTo.
         return $user->can('students.leave.approve');
     }
 
     public function approve(User $user, StudentLeaveRequest $request): bool
     {
-        return $user->can('students.leave.approve');
+        return $this->canReview($user, $request);
     }
 
     public function reject(User $user, StudentLeaveRequest $request): bool
     {
-        return $user->can('students.leave.approve');
+        return $this->canReview($user, $request);
+    }
+
+    private function canReview(User $user, StudentLeaveRequest $request): bool
+    {
+        if (! $user->can('students.leave.approve')) {
+            return false;
+        }
+
+        $isAdmin = $user->hasRole(['super_admin', 'admin']);
+
+        // Nobody but an admin reviews their own request.
+        if (! $isAdmin && $request->requested_by === $user->id) {
+            return false;
+        }
+
+        // Judged by the student's CURRENT scope, not the class on the request.
+        return app(StudentPolicy::class)->canSeeStudent($user, $request->student);
     }
 }

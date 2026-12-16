@@ -20,6 +20,8 @@ return [
         'users.edit_others', 'sections.manage', 'rollover.manage', 'stream_transfer.manage', 'files.download',
         // permissions that confer power over other accounts
         'staff.manage', 'staff.roles.assign_limited',
+        // approving a leave request closes the student's enrolment and marks them left
+        'students.leave.approve',
     ],
 
     // The only roles a section leader may assign or remove.
