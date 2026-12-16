@@ -4,13 +4,13 @@
 //  - Only fires when a command segment starts with `git push` or `gh pr create` (text inside echo/commit messages does not).
 //  - Skips the suite when nothing PHP-relevant differs from the base branch (docs, skills, hook scripts only).
 //  - A pass is cached against HEAD plus the content of dirty files, so a repeated push right after a green run is free.
-//  - Suite time measured at 165 s (PR D); the limit is 300 s. The settings.json hook timeout (330 s) is above it.
+//  - Suite time is about 250 to 320 s on the dev PC (933 tests); the limit is 420 s (user-approved 2026-12-16). The settings.json hook timeout (450 s) must stay above it.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { run, tail, dirtyFiles, isIgnoredDir, contentHash, loadOverride, argValue } from './lib/run.mjs';
 
-export const SUITE_TIMEOUT_MS = 300000;
+export const SUITE_TIMEOUT_MS = 420000;
 const CACHE = '.claude/.prepush-pass.json';
 
 let input = {};
@@ -42,7 +42,7 @@ try { if (JSON.parse(readFileSync(CACHE, 'utf8')).key === key) process.exit(0); 
 
 const [bin, ...args] = suite;
 const r = await run(bin, args, { timeoutMs });
-if (r.timedOut) deny(`Full test suite did not finish within ${Math.round(timeoutMs / 1000)} s (measured: about 165 s), so the push was not allowed. Run it yourself and look for a hang: php artisan test --compact`);
+if (r.timedOut) deny(`Full test suite did not finish within ${Math.round(timeoutMs / 1000)} s (measured: about 250 to 320 s on the dev PC), so the push was not allowed. Run it yourself and look for a hang: php artisan test --compact`);
 if (r.code !== 0) deny(`Full test suite failed, push blocked. Fix these, then push again:\n\n${tail(r.out)}`);
 
 mkdirSync('.claude', { recursive: true });
