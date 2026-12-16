@@ -1,16 +1,33 @@
+import { FormActions } from '@/components/form/form-actions';
+import { FormPage, FormSection } from '@/components/form/form-page';
+import { SelectField } from '@/components/form/select-field';
+import { TextField } from '@/components/form/text-field';
+import { InlineSpinner } from '@/components/inline-spinner';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type SchoolClass, type Student } from '@/types';
-import { Head, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 
 interface Props {
     student: Student;
     classes: Pick<SchoolClass, 'id' | 'display_name'>[];
 }
+
+const GENDERS = [
+    { value: 'M', label: 'Male' },
+    { value: 'F', label: 'Female' },
+];
+
+const LABELS: Record<string, string> = {
+    admission_number: 'Admission number',
+    first_name: 'First name',
+    last_name: 'Last name',
+    preferred_name: 'Preferred name',
+    date_of_birth: 'Date of birth',
+    gender: 'Gender',
+    nationality: 'Nationality',
+    house: 'House',
+};
 
 export default function StudentEdit({ student, classes }: Props) {
     const breadcrumbs: BreadcrumbItem[] = [
@@ -19,148 +36,139 @@ export default function StudentEdit({ student, classes }: Props) {
         { title: 'Edit', href: `/students/${student.id}/edit` },
     ];
 
-    const { data, setData, patch, processing, errors } = useForm({
+    const form = useForm({
         admission_number: student.admission_number,
         first_name: student.first_name,
         last_name: student.last_name,
         preferred_name: student.preferred_name ?? '',
         date_of_birth: student.date_of_birth.substring(0, 10),
-        gender: student.gender,
+        gender: student.gender as string,
         nationality: student.nationality,
         house: student.house ?? '',
     });
+    const { data, setData, errors } = form;
 
-    const moveForm = useForm({
-        class_id: String(student.active_enrollment?.class_id ?? ''),
-    });
+    const moveForm = useForm({ class_id: String(student.active_enrollment?.class_id ?? '') });
 
-    function handleSubmit(e: React.FormEvent) {
-        e.preventDefault();
-        patch(`/students/${student.id}`);
-    }
-
-    function handleMove(e: React.FormEvent) {
-        e.preventDefault();
-        moveForm.post(`/students/${student.id}/move`);
-    }
+    const moveSection = student.active_enrollment && (
+        <form
+            onSubmit={(e) => {
+                e.preventDefault();
+                moveForm.post(`/students/${student.id}/move`);
+            }}
+            className="mt-8 max-w-2xl space-y-4 border-t pt-6"
+        >
+            <FormSection title="Move to another class" description={`Current class: ${student.active_enrollment.school_class?.display_name ?? '—'}`}>
+                <SelectField
+                    id="move_class_id"
+                    label="New class"
+                    placeholder="Select a class"
+                    value={moveForm.data.class_id}
+                    onChange={(v) => moveForm.setData('class_id', v)}
+                    options={classes.map((c) => ({ value: String(c.id), label: c.display_name }))}
+                    error={moveForm.errors.class_id}
+                />
+            </FormSection>
+            <Button type="submit" variant="outline" disabled={moveForm.processing} className="max-md:h-11">
+                {moveForm.processing ? <InlineSpinner label="Moving…" /> : 'Move student'}
+            </Button>
+        </form>
+    );
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={`Edit – ${student.last_name}, ${student.first_name}`} />
+        <FormPage
+            title={`Edit ${student.last_name}, ${student.first_name}`}
+            breadcrumbs={breadcrumbs}
+            errors={errors}
+            summaryLabels={LABELS}
+            dirty={form.isDirty}
+            processing={form.processing || moveForm.processing}
+            after={moveSection}
+            onSubmit={(e) => {
+                e.preventDefault();
+                form.patch(`/students/${student.id}`);
+            }}
+        >
+            <FormSection title="Student details">
+                <TextField
+                    id="admission_number"
+                    label="Admission number"
+                    required
+                    value={data.admission_number}
+                    onChange={(v) => setData('admission_number', v)}
+                    error={errors.admission_number}
+                />
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <TextField
+                        id="first_name"
+                        label="First name"
+                        required
+                        value={data.first_name}
+                        onChange={(v) => setData('first_name', v)}
+                        error={errors.first_name}
+                    />
+                    <TextField
+                        id="last_name"
+                        label="Last name"
+                        required
+                        value={data.last_name}
+                        onChange={(v) => setData('last_name', v)}
+                        error={errors.last_name}
+                    />
+                </div>
+                <TextField
+                    id="preferred_name"
+                    label="Preferred name"
+                    helper="Optional."
+                    value={data.preferred_name}
+                    onChange={(v) => setData('preferred_name', v)}
+                    error={errors.preferred_name}
+                />
+                <TextField
+                    id="date_of_birth"
+                    label="Date of birth"
+                    type="date"
+                    required
+                    value={data.date_of_birth}
+                    onChange={(v) => setData('date_of_birth', v)}
+                    error={errors.date_of_birth}
+                />
+                <SelectField
+                    id="gender"
+                    label="Gender"
+                    placeholder="Select gender"
+                    value={data.gender}
+                    onChange={(v) => setData('gender', v)}
+                    options={GENDERS}
+                    error={errors.gender}
+                />
+                <TextField
+                    id="nationality"
+                    label="Nationality"
+                    required
+                    value={data.nationality}
+                    onChange={(v) => setData('nationality', v)}
+                    error={errors.nationality}
+                />
+                <TextField
+                    id="house"
+                    label="House"
+                    helper="Optional."
+                    value={data.house}
+                    onChange={(v) => setData('house', v)}
+                    error={errors.house}
+                />
+            </FormSection>
 
-            <div className="px-4 py-6 sm:px-6">
-                <h1 className="mb-6 text-xl font-semibold">
-                    Edit: {student.last_name}, {student.first_name}
-                </h1>
+            <InputError message={(errors as Record<string, string | undefined>).student} />
 
-                <form onSubmit={handleSubmit} className="mb-8 max-w-lg space-y-4">
-                    <h2 className="font-medium">Student Details</h2>
-
-                    <div>
-                        <Label htmlFor="admission_number">Admission Number</Label>
-                        <Input
-                            id="admission_number"
-                            value={data.admission_number}
-                            onChange={(e) => setData('admission_number', e.target.value)}
-                            required
-                        />
-                        <InputError message={errors.admission_number} />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                        <div>
-                            <Label htmlFor="first_name">First Name</Label>
-                            <Input id="first_name" value={data.first_name} onChange={(e) => setData('first_name', e.target.value)} required />
-                            <InputError message={errors.first_name} />
-                        </div>
-                        <div>
-                            <Label htmlFor="last_name">Last Name</Label>
-                            <Input id="last_name" value={data.last_name} onChange={(e) => setData('last_name', e.target.value)} required />
-                            <InputError message={errors.last_name} />
-                        </div>
-                    </div>
-
-                    <div>
-                        <Label htmlFor="preferred_name">Preferred Name (optional)</Label>
-                        <Input id="preferred_name" value={data.preferred_name} onChange={(e) => setData('preferred_name', e.target.value)} />
-                    </div>
-
-                    <div>
-                        <Label htmlFor="date_of_birth">Date of Birth</Label>
-                        <Input
-                            id="date_of_birth"
-                            type="date"
-                            value={data.date_of_birth}
-                            onChange={(e) => setData('date_of_birth', e.target.value)}
-                            required
-                        />
-                        <InputError message={errors.date_of_birth} />
-                    </div>
-
-                    <div>
-                        <Label htmlFor="gender">Gender</Label>
-                        <Select value={data.gender} onValueChange={(v) => setData('gender', v as 'M' | 'F')}>
-                            <SelectTrigger id="gender">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="M">Male</SelectItem>
-                                <SelectItem value="F">Female</SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <InputError message={errors.gender} />
-                    </div>
-
-                    <div>
-                        <Label htmlFor="nationality">Nationality</Label>
-                        <Input id="nationality" value={data.nationality} onChange={(e) => setData('nationality', e.target.value)} required />
-                        <InputError message={errors.nationality} />
-                    </div>
-
-                    <div>
-                        <Label htmlFor="house">House (optional)</Label>
-                        <Input id="house" value={data.house} onChange={(e) => setData('house', e.target.value)} />
-                    </div>
-
-                    <InputError message={(errors as Record<string, string | undefined>).student} />
-
-                    <div className="flex gap-3">
-                        <Button type="submit" disabled={processing}>
-                            Save Changes
-                        </Button>
-                        <Button type="button" variant="outline" onClick={() => history.back()}>
-                            Cancel
-                        </Button>
-                    </div>
-                </form>
-
-                {/* Move to another class */}
-                {student.active_enrollment && (
-                    <form onSubmit={handleMove} className="max-w-lg space-y-4 border-t pt-6">
-                        <h2 className="font-medium">Move to Another Class</h2>
-                        <p className="text-muted-foreground text-sm">Current: {student.active_enrollment.school_class?.display_name ?? '—'}</p>
-                        <div>
-                            <Label htmlFor="move_class_id">New Class</Label>
-                            <Select value={moveForm.data.class_id} onValueChange={(v) => moveForm.setData('class_id', v)}>
-                                <SelectTrigger id="move_class_id">
-                                    <SelectValue placeholder="Select class" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {classes.map((c) => (
-                                        <SelectItem key={c.id} value={String(c.id)}>
-                                            {c.display_name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <InputError message={moveForm.errors.class_id} />
-                        </div>
-                        <Button type="submit" variant="outline" disabled={moveForm.processing}>
-                            Move Student
-                        </Button>
-                    </form>
-                )}
-            </div>
-        </AppLayout>
+            <FormActions
+                sticky
+                processing={form.processing}
+                submitLabel="Save changes"
+                processingLabel="Saving…"
+                cancelHref={`/students/${student.id}`}
+            />
+        </FormPage>
     );
 }

@@ -27,4 +27,13 @@ class StoreYearGroupRequest extends FormRequest
             'sort_order' => ['integer', 'min:0', 'max:255'],
         ];
     }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'section_id.required' => 'Choose a section.',
+            'section_id.exists' => 'Choose a section from the list.',
+        ];
+    }
 }

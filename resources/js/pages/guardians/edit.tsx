@@ -1,17 +1,36 @@
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { CheckField } from '@/components/form/check-field';
+import { FormActions } from '@/components/form/form-actions';
+import { FormField } from '@/components/form/form-field';
+import { FormPage, FormSection } from '@/components/form/form-page';
+import { SelectField } from '@/components/form/select-field';
+import { TextField } from '@/components/form/text-field';
 import { Textarea } from '@/components/ui/textarea';
-import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Guardian } from '@/types';
-import { Head, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 
 interface Props {
     guardian: Guardian;
 }
+
+const CHANNELS = [
+    { value: 'sms', label: 'SMS' },
+    { value: 'whatsapp', label: 'WhatsApp' },
+    { value: 'email', label: 'Email' },
+];
+
+const LABELS: Record<string, string> = {
+    full_name: 'Full name',
+    phone: 'Phone',
+    whatsapp: 'WhatsApp number',
+    email: 'Email',
+    preferred_channel: 'Preferred contact channel',
+    receive_reports: 'Receive reports',
+    occupation: 'Occupation',
+    address: 'Address',
+    notes: 'Notes',
+};
+
+const PHONE_HELP = 'Include the country code, e.g. +255 712 345 678.';
 
 export default function GuardianEdit({ guardian }: Props) {
     const breadcrumbs: BreadcrumbItem[] = [
@@ -19,111 +38,96 @@ export default function GuardianEdit({ guardian }: Props) {
         { title: 'Edit', href: `/guardians/${guardian.id}/edit` },
     ];
 
-    const { data, setData, patch, processing, errors } = useForm({
+    const form = useForm({
         full_name: guardian.full_name,
         phone: guardian.phone ?? '',
         whatsapp: guardian.whatsapp ?? '',
         email: guardian.email ?? '',
-        preferred_channel: guardian.preferred_channel,
+        preferred_channel: guardian.preferred_channel as string,
         receive_reports: guardian.receive_reports,
         address: guardian.address ?? '',
         occupation: guardian.occupation ?? '',
         notes: guardian.notes ?? '',
     });
-
-    function submit(e: React.FormEvent) {
-        e.preventDefault();
-        patch(`/guardians/${guardian.id}`);
-    }
+    const { data, setData, errors } = form;
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={`Edit ${guardian.full_name}`} />
+        <FormPage
+            title={`Edit ${guardian.full_name}`}
+            breadcrumbs={breadcrumbs}
+            errors={errors}
+            summaryLabels={LABELS}
+            dirty={form.isDirty}
+            processing={form.processing}
+            onSubmit={(e) => {
+                e.preventDefault();
+                form.patch(`/guardians/${guardian.id}`);
+            }}
+        >
+            <FormSection title="Guardian">
+                <TextField
+                    id="full_name"
+                    label="Full name"
+                    required
+                    value={data.full_name}
+                    onChange={(v) => setData('full_name', v)}
+                    error={errors.full_name}
+                />
+                <TextField
+                    id="occupation"
+                    label="Occupation"
+                    value={data.occupation}
+                    onChange={(v) => setData('occupation', v)}
+                    error={errors.occupation}
+                />
+                <TextField id="address" label="Address" value={data.address} onChange={(v) => setData('address', v)} error={errors.address} />
+            </FormSection>
 
-            <div className="px-4 py-6 sm:px-6">
-                <h1 className="mb-6 text-xl font-semibold">Edit {guardian.full_name}</h1>
+            <FormSection title="Contact">
+                <TextField
+                    id="phone"
+                    label="Phone"
+                    type="tel"
+                    helper={PHONE_HELP}
+                    value={data.phone}
+                    onChange={(v) => setData('phone', v)}
+                    error={errors.phone}
+                />
+                <TextField
+                    id="whatsapp"
+                    label="WhatsApp number"
+                    type="tel"
+                    helper={PHONE_HELP}
+                    value={data.whatsapp}
+                    onChange={(v) => setData('whatsapp', v)}
+                    error={errors.whatsapp}
+                />
+                <TextField id="email" label="Email" type="email" value={data.email} onChange={(v) => setData('email', v)} error={errors.email} />
+                <SelectField
+                    id="preferred_channel"
+                    label="Preferred contact channel"
+                    placeholder="Select a channel"
+                    value={data.preferred_channel}
+                    onChange={(v) => setData('preferred_channel', v)}
+                    options={CHANNELS}
+                    error={errors.preferred_channel}
+                />
+                <CheckField
+                    id="receive_reports"
+                    label="Receive reports"
+                    checked={data.receive_reports}
+                    onChange={(c) => setData('receive_reports', c)}
+                    error={errors.receive_reports}
+                />
+            </FormSection>
 
-                <form onSubmit={submit} className="max-w-lg space-y-4">
-                    <div className="space-y-1">
-                        <Label htmlFor="full_name">Full name</Label>
-                        <Input id="full_name" value={data.full_name} onChange={(e) => setData('full_name', e.target.value)} required />
-                        <InputError message={errors.full_name} />
-                    </div>
+            <FormSection title="Notes">
+                <FormField id="notes" label="Notes" error={errors.notes}>
+                    <Textarea value={data.notes} onChange={(e) => setData('notes', e.target.value)} rows={3} />
+                </FormField>
+            </FormSection>
 
-                    <div className="space-y-1">
-                        <Label htmlFor="phone">Phone</Label>
-                        <Input id="phone" value={data.phone} onChange={(e) => setData('phone', e.target.value)} />
-                        <InputError message={errors.phone} />
-                    </div>
-
-                    <div className="space-y-1">
-                        <Label htmlFor="whatsapp">WhatsApp number</Label>
-                        <Input id="whatsapp" value={data.whatsapp} onChange={(e) => setData('whatsapp', e.target.value)} />
-                        <InputError message={errors.whatsapp} />
-                    </div>
-
-                    <div className="space-y-1">
-                        <Label htmlFor="email">Email</Label>
-                        <Input id="email" type="email" value={data.email} onChange={(e) => setData('email', e.target.value)} />
-                        <InputError message={errors.email} />
-                    </div>
-
-                    <div className="space-y-1">
-                        <Label htmlFor="preferred_channel">Preferred contact channel</Label>
-                        <Select
-                            value={data.preferred_channel}
-                            onValueChange={(v) => setData('preferred_channel', v as Guardian['preferred_channel'])}
-                        >
-                            <SelectTrigger id="preferred_channel">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="sms">SMS</SelectItem>
-                                <SelectItem value="whatsapp">WhatsApp</SelectItem>
-                                <SelectItem value="email">Email</SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <InputError message={errors.preferred_channel} />
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                        <Checkbox
-                            id="receive_reports"
-                            checked={data.receive_reports}
-                            onCheckedChange={(checked: boolean | 'indeterminate') => setData('receive_reports', checked === true)}
-                        />
-                        <Label htmlFor="receive_reports">Receive reports</Label>
-                        <InputError message={errors.receive_reports} />
-                    </div>
-
-                    <div className="space-y-1">
-                        <Label htmlFor="occupation">Occupation</Label>
-                        <Input id="occupation" value={data.occupation} onChange={(e) => setData('occupation', e.target.value)} />
-                        <InputError message={errors.occupation} />
-                    </div>
-
-                    <div className="space-y-1">
-                        <Label htmlFor="address">Address</Label>
-                        <Input id="address" value={data.address} onChange={(e) => setData('address', e.target.value)} />
-                        <InputError message={errors.address} />
-                    </div>
-
-                    <div className="space-y-1">
-                        <Label htmlFor="notes">Notes</Label>
-                        <Textarea
-                            id="notes"
-                            value={data.notes}
-                            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setData('notes', e.target.value)}
-                            rows={3}
-                        />
-                        <InputError message={errors.notes} />
-                    </div>
-
-                    <Button type="submit" disabled={processing}>
-                        Save changes
-                    </Button>
-                </form>
-            </div>
-        </AppLayout>
+            <FormActions sticky processing={form.processing} submitLabel="Save changes" processingLabel="Saving…" />
+        </FormPage>
     );
 }

@@ -26,4 +26,13 @@ class StoreStudentRequest extends FormRequest
             'class_id' => ['required', 'integer', 'exists:classes,id'],
         ];
     }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'class_id.required' => 'Choose a class.',
+            'class_id.exists' => 'Choose a class from the list.',
+        ];
+    }
 }

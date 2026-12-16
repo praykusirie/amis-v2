@@ -1,16 +1,36 @@
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import AppLayout from '@/layouts/app-layout';
+import { FormActions } from '@/components/form/form-actions';
+import { FormField } from '@/components/form/form-field';
+import { FormPage, FormSection } from '@/components/form/form-page';
+import { SelectField } from '@/components/form/select-field';
+import { TextField } from '@/components/form/text-field';
 import { type BreadcrumbItem, type StaffMember } from '@/types';
-import { Head, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 
 interface Props {
     staff: StaffMember;
     canChangeEmail: boolean;
 }
+
+const EMPLOYMENT_TYPES = [
+    { value: 'full_time', label: 'Full time' },
+    { value: 'part_time', label: 'Part time' },
+    { value: 'contract', label: 'Contract' },
+];
+
+const LABELS: Record<string, string> = {
+    name: 'Full name',
+    email: 'Email address',
+    staff_number: 'Staff number',
+    phone: 'Phone',
+    job_title: 'Job title',
+    department: 'Department',
+    employment_type: 'Employment type',
+    date_joined: 'Date joined',
+    emergency_contact_name: 'Emergency contact name',
+    emergency_contact_phone: 'Emergency contact phone',
+};
+
+const PHONE_HELP = 'Include the country code, e.g. +255 712 345 678.';
 
 export default function StaffEdit({ staff, canChangeEmail }: Props) {
     const p = staff.staff_profile;
@@ -21,7 +41,7 @@ export default function StaffEdit({ staff, canChangeEmail }: Props) {
         { title: 'Edit', href: `/staff/${staff.id}/edit` },
     ];
 
-    const { data, setData, patch, processing, errors } = useForm({
+    const form = useForm({
         name: staff.name,
         email: staff.email,
         staff_number: p?.staff_number ?? '',
@@ -33,114 +53,113 @@ export default function StaffEdit({ staff, canChangeEmail }: Props) {
         emergency_contact_name: p?.emergency_contact_name ?? '',
         emergency_contact_phone: p?.emergency_contact_phone ?? '',
     });
-
-    function submit(e: React.FormEvent) {
-        e.preventDefault();
-        patch(`/staff/${staff.id}`);
-    }
+    const { data, setData, errors } = form;
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={`Edit ${staff.name}`} />
+        <FormPage
+            title={`Edit ${staff.name}`}
+            breadcrumbs={breadcrumbs}
+            errors={errors}
+            summaryLabels={LABELS}
+            dirty={form.isDirty}
+            processing={form.processing}
+            onSubmit={(e) => {
+                e.preventDefault();
+                form.patch(`/staff/${staff.id}`);
+            }}
+        >
+            <FormSection title="Account">
+                <TextField id="name" label="Full name" required value={data.name} onChange={(v) => setData('name', v)} error={errors.name} />
+                {canChangeEmail ? (
+                    <TextField
+                        id="email"
+                        label="Email address"
+                        type="email"
+                        required
+                        value={data.email}
+                        onChange={(v) => setData('email', v)}
+                        error={errors.email}
+                    />
+                ) : (
+                    <FormField id="email_display" label="Email address">
+                        <p className="text-muted-foreground text-sm">{staff.email}</p>
+                    </FormField>
+                )}
+            </FormSection>
 
-            <div className="px-4 py-6 sm:px-6">
-                <h1 className="mb-6 text-xl font-semibold">Edit {staff.name}</h1>
+            <FormSection title="Work details">
+                <TextField
+                    id="staff_number"
+                    label="Staff number"
+                    value={data.staff_number}
+                    onChange={(v) => setData('staff_number', v)}
+                    error={errors.staff_number}
+                />
+                <TextField
+                    id="job_title"
+                    label="Job title"
+                    value={data.job_title}
+                    onChange={(v) => setData('job_title', v)}
+                    error={errors.job_title}
+                />
+                <TextField
+                    id="department"
+                    label="Department"
+                    value={data.department}
+                    onChange={(v) => setData('department', v)}
+                    error={errors.department}
+                />
+                <SelectField
+                    id="employment_type"
+                    label="Employment type"
+                    placeholder="Select a type"
+                    value={data.employment_type}
+                    onChange={(v) => setData('employment_type', v)}
+                    options={EMPLOYMENT_TYPES}
+                    error={errors.employment_type}
+                />
+                <TextField
+                    id="date_joined"
+                    label="Date joined"
+                    type="date"
+                    value={data.date_joined}
+                    onChange={(v) => setData('date_joined', v)}
+                    error={errors.date_joined}
+                />
+            </FormSection>
 
-                <form onSubmit={submit} className="max-w-lg space-y-4">
-                    <div className="space-y-1">
-                        <Label htmlFor="name">Full name</Label>
-                        <Input id="name" value={data.name} onChange={(e) => setData('name', e.target.value)} required />
-                        <InputError message={errors.name} />
-                    </div>
+            <FormSection title="Contact">
+                <TextField
+                    id="phone"
+                    label="Phone"
+                    type="tel"
+                    helper={PHONE_HELP}
+                    value={data.phone}
+                    onChange={(v) => setData('phone', v)}
+                    error={errors.phone}
+                />
+            </FormSection>
 
-                    <div className="space-y-1">
-                        <Label htmlFor="email">Email address</Label>
-                        {canChangeEmail ? (
-                            <>
-                                <Input id="email" type="email" value={data.email} onChange={(e) => setData('email', e.target.value)} required />
-                                <InputError message={errors.email} />
-                            </>
-                        ) : (
-                            <p className="text-muted-foreground text-sm">{staff.email}</p>
-                        )}
-                    </div>
+            <FormSection title="Emergency contact">
+                <TextField
+                    id="emergency_contact_name"
+                    label="Name"
+                    value={data.emergency_contact_name}
+                    onChange={(v) => setData('emergency_contact_name', v)}
+                    error={errors.emergency_contact_name}
+                />
+                <TextField
+                    id="emergency_contact_phone"
+                    label="Phone"
+                    type="tel"
+                    helper={PHONE_HELP}
+                    value={data.emergency_contact_phone}
+                    onChange={(v) => setData('emergency_contact_phone', v)}
+                    error={errors.emergency_contact_phone}
+                />
+            </FormSection>
 
-                    <div className="space-y-1">
-                        <Label htmlFor="staff_number">Staff number</Label>
-                        <Input id="staff_number" value={data.staff_number} onChange={(e) => setData('staff_number', e.target.value)} />
-                        <InputError message={errors.staff_number} />
-                    </div>
-
-                    <div className="space-y-1">
-                        <Label htmlFor="phone">Phone</Label>
-                        <Input id="phone" type="tel" value={data.phone} onChange={(e) => setData('phone', e.target.value)} />
-                        <InputError message={errors.phone} />
-                    </div>
-
-                    <div className="space-y-1">
-                        <Label htmlFor="job_title">Job title</Label>
-                        <Input id="job_title" value={data.job_title} onChange={(e) => setData('job_title', e.target.value)} />
-                        <InputError message={errors.job_title} />
-                    </div>
-
-                    <div className="space-y-1">
-                        <Label htmlFor="department">Department</Label>
-                        <Input id="department" value={data.department} onChange={(e) => setData('department', e.target.value)} />
-                        <InputError message={errors.department} />
-                    </div>
-
-                    <div className="space-y-1">
-                        <Label htmlFor="employment_type">Employment type</Label>
-                        <Select value={data.employment_type} onValueChange={(v) => setData('employment_type', v)}>
-                            <SelectTrigger id="employment_type">
-                                <SelectValue placeholder="Select type" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="full_time">Full time</SelectItem>
-                                <SelectItem value="part_time">Part time</SelectItem>
-                                <SelectItem value="contract">Contract</SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <InputError message={errors.employment_type} />
-                    </div>
-
-                    <div className="space-y-1">
-                        <Label htmlFor="date_joined">Date joined</Label>
-                        <Input id="date_joined" type="date" value={data.date_joined} onChange={(e) => setData('date_joined', e.target.value)} />
-                        <InputError message={errors.date_joined} />
-                    </div>
-
-                    <div className="space-y-1">
-                        <Label htmlFor="emergency_contact_name">Emergency contact name</Label>
-                        <Input
-                            id="emergency_contact_name"
-                            value={data.emergency_contact_name}
-                            onChange={(e) => setData('emergency_contact_name', e.target.value)}
-                        />
-                        <InputError message={errors.emergency_contact_name} />
-                    </div>
-
-                    <div className="space-y-1">
-                        <Label htmlFor="emergency_contact_phone">Emergency contact phone</Label>
-                        <Input
-                            id="emergency_contact_phone"
-                            type="tel"
-                            value={data.emergency_contact_phone}
-                            onChange={(e) => setData('emergency_contact_phone', e.target.value)}
-                        />
-                        <InputError message={errors.emergency_contact_phone} />
-                    </div>
-
-                    <div className="flex gap-2 pt-2">
-                        <Button type="submit" disabled={processing}>
-                            Save changes
-                        </Button>
-                        <Button type="button" variant="outline" onClick={() => history.back()}>
-                            Cancel
-                        </Button>
-                    </div>
-                </form>
-            </div>
-        </AppLayout>
+            <FormActions sticky processing={form.processing} submitLabel="Save changes" processingLabel="Saving…" cancelHref={`/staff/${staff.id}`} />
+        </FormPage>
     );
 }

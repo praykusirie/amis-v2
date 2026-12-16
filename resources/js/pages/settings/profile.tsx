@@ -3,13 +3,16 @@ import { Transition } from '@headlessui/react';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler, useRef, useState } from 'react';
 
+import { FormField } from '@/components/form/form-field';
+import { TextField } from '@/components/form/text-field';
+import { useUnsavedChanges } from '@/components/form/use-unsaved-changes';
 import HeadingSmall from '@/components/heading-small';
-import InputError from '@/components/input-error';
+import { InlineSpinner } from '@/components/inline-spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import { CircleCheck } from 'lucide-react';
 
 interface StaffProfile {
     phone: string | null;
@@ -35,10 +38,12 @@ export default function Profile({ isStaff, staffProfile, status }: Props) {
     const [photoProcessing, setPhotoProcessing] = useState(false);
     const [photoError, setPhotoError] = useState<string | null>(null);
 
-    const { data, setData, patch, errors, processing, recentlySuccessful } = useForm({
+    const { data, setData, patch, errors, processing, recentlySuccessful, isDirty } = useForm({
         name: auth.user.name,
         phone: staffProfile?.phone ?? '',
     });
+
+    const { dialog } = useUnsavedChanges(isDirty, processing);
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -74,52 +79,38 @@ export default function Profile({ isStaff, staffProfile, status }: Props) {
                     <HeadingSmall title="Profile information" description="Update your name and contact details" />
 
                     <form onSubmit={submit} className="space-y-6">
-                        <div className="grid gap-2">
-                            <Label htmlFor="name">Name</Label>
-                            <Input
-                                id="name"
-                                className="mt-1 block w-full"
-                                value={data.name}
-                                onChange={(e) => setData('name', e.target.value)}
-                                required
-                                autoComplete="name"
-                                placeholder="Full name"
-                            />
-                            <InputError className="mt-2" message={errors.name} />
-                        </div>
+                        <TextField
+                            id="name"
+                            label="Name"
+                            required
+                            value={data.name}
+                            onChange={(v) => setData('name', v)}
+                            error={errors.name}
+                            autoComplete="name"
+                            placeholder="Full name"
+                        />
 
-                        <div className="grid gap-2">
-                            <Label htmlFor="email">Email address</Label>
-                            <Input
-                                id="email"
-                                type="email"
-                                className="mt-1 block w-full"
-                                value={auth.user.email}
-                                readOnly
-                                disabled
-                                autoComplete="username"
-                            />
-                            <p className="text-sm text-neutral-500">Email can only be changed by an administrator.</p>
-                        </div>
+                        <FormField id="email" label="Email address" helper="Email can only be changed by an administrator.">
+                            <Input type="email" value={auth.user.email} readOnly disabled autoComplete="username" className="max-md:h-11" />
+                        </FormField>
 
                         {isStaff && (
-                            <div className="grid gap-2">
-                                <Label htmlFor="phone">Phone</Label>
-                                <Input
-                                    id="phone"
-                                    type="tel"
-                                    className="mt-1 block w-full"
-                                    value={data.phone}
-                                    onChange={(e) => setData('phone', e.target.value)}
-                                    autoComplete="tel"
-                                    placeholder="+255 700 000 000"
-                                />
-                                <InputError className="mt-2" message={errors.phone} />
-                            </div>
+                            <TextField
+                                id="phone"
+                                label="Phone"
+                                type="tel"
+                                helper="Include the country code, e.g. +255 700 000 000."
+                                value={data.phone}
+                                onChange={(v) => setData('phone', v)}
+                                error={errors.phone}
+                                autoComplete="tel"
+                            />
                         )}
 
                         <div className="flex items-center gap-4">
-                            <Button disabled={processing}>Save</Button>
+                            <Button disabled={processing} className="max-md:h-11">
+                                {processing ? <InlineSpinner label="Saving…" /> : 'Save changes'}
+                            </Button>
                             <Transition
                                 show={recentlySuccessful}
                                 enter="transition ease-in-out"
@@ -127,7 +118,7 @@ export default function Profile({ isStaff, staffProfile, status }: Props) {
                                 leave="transition ease-in-out"
                                 leaveTo="opacity-0"
                             >
-                                <p className="text-sm text-neutral-600">Saved</p>
+                                <p className="text-muted-foreground text-sm">Saved</p>
                             </Transition>
                         </div>
                     </form>
@@ -149,19 +140,26 @@ export default function Profile({ isStaff, staffProfile, status }: Props) {
                                 </div>
                             )}
 
-                            <form onSubmit={uploadPhoto} className="flex items-center gap-4">
-                                <Input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" className="max-w-xs" />
-                                <Button type="submit" disabled={photoProcessing}>
+                            <form onSubmit={uploadPhoto} className="flex flex-wrap items-end gap-4">
+                                <FormField id="photo" label="Choose a photo" error={photoError ?? undefined} className="max-w-xs">
+                                    <Input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" />
+                                </FormField>
+                                <Button type="submit" disabled={photoProcessing} className="max-md:h-11">
                                     Upload photo
                                 </Button>
                             </form>
-                            {photoError && <p className="text-sm text-red-600">{photoError}</p>}
                         </div>
                     )}
 
-                    {status && <p className="text-sm text-green-600">{status}</p>}
+                    {status && (
+                        <p className="text-success flex items-center gap-2 text-sm">
+                            <CircleCheck className="size-4" aria-hidden />
+                            {status}
+                        </p>
+                    )}
                 </div>
             </SettingsLayout>
+            {dialog}
         </AppLayout>
     );
 }

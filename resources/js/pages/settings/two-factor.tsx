@@ -2,13 +2,13 @@ import { type BreadcrumbItem } from '@/types';
 import { Head, router, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
 
+import { TextField } from '@/components/form/text-field';
 import HeadingSmall from '@/components/heading-small';
-import InputError from '@/components/input-error';
+import { InlineSpinner } from '@/components/inline-spinner';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import { ShieldCheck } from 'lucide-react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -58,7 +58,9 @@ export default function TwoFactor({ enabled, confirmed, hasSecret }: TwoFactorPr
 
                     {!hasSecret && (
                         <form onSubmit={enable}>
-                            <Button type="submit">Enable two-factor authentication</Button>
+                            <Button type="submit" className="max-md:h-11">
+                                Enable two-factor authentication
+                            </Button>
                         </form>
                     )}
 
@@ -71,21 +73,19 @@ export default function TwoFactor({ enabled, confirmed, hasSecret }: TwoFactorPr
                             <img src={route('two-factor.qr-code')} alt="Two-factor authentication QR code" className="h-48 w-48 rounded border" />
 
                             <form onSubmit={submitConfirm} className="max-w-xs space-y-4">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="code">Verification code</Label>
-                                    <Input
-                                        id="code"
-                                        type="text"
-                                        inputMode="numeric"
-                                        autoComplete="one-time-code"
-                                        value={confirmForm.data.code}
-                                        onChange={(e) => confirmForm.setData('code', e.target.value)}
-                                        placeholder="000000"
-                                    />
-                                    <InputError message={confirmForm.errors.code} />
-                                </div>
-                                <Button type="submit" disabled={confirmForm.processing}>
-                                    Confirm
+                                <TextField
+                                    id="code"
+                                    label="Verification code"
+                                    required
+                                    helper="The 6-digit code from your authenticator app."
+                                    value={confirmForm.data.code}
+                                    onChange={(v) => confirmForm.setData('code', v)}
+                                    error={confirmForm.errors.code}
+                                    autoComplete="one-time-code"
+                                    placeholder="000000"
+                                />
+                                <Button type="submit" disabled={confirmForm.processing} className="max-md:h-11">
+                                    {confirmForm.processing ? <InlineSpinner label="Confirming…" /> : 'Confirm'}
                                 </Button>
                             </form>
                         </div>
@@ -93,17 +93,20 @@ export default function TwoFactor({ enabled, confirmed, hasSecret }: TwoFactorPr
 
                     {enabled && (
                         <div className="space-y-4">
-                            <p className="text-sm font-medium text-green-600">Two-factor authentication is active.</p>
+                            <p className="text-success flex items-center gap-2 text-sm font-medium">
+                                <ShieldCheck className="size-4" aria-hidden />
+                                Two-factor authentication is active.
+                            </p>
 
-                            <div className="flex gap-3">
+                            <div className="flex flex-wrap gap-3">
                                 <form onSubmit={regenerate}>
-                                    <Button type="submit" variant="outline">
+                                    <Button type="submit" variant="outline" className="max-md:h-11">
                                         Regenerate recovery codes
                                     </Button>
                                 </form>
 
                                 <form onSubmit={disable}>
-                                    <Button type="submit" variant="destructive">
+                                    <Button type="submit" variant="destructive" className="max-md:h-11">
                                         Disable two-factor authentication
                                     </Button>
                                 </form>
