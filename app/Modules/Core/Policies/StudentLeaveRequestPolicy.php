@@ -29,6 +29,11 @@ class StudentLeaveRequestPolicy
             return false;
         }
 
+        // School-wide in the student scope, but never reviewers, even with a per-user grant.
+        if ($user->hasRole(['admission_officer', 'accountant'])) {
+            return false;
+        }
+
         $isAdmin = $user->hasRole(['super_admin', 'admin']);
 
         // Nobody but an admin reviews their own request.

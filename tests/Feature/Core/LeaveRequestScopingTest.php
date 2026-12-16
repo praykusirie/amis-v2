@@ -223,3 +223,14 @@ test('index query count does not grow with the number of requests', function () 
 
     expect($count())->toBe($few);
 });
+
+test('admission officer and accountant cannot review even with a per-user grant', function (string $role) {
+    $r = lrRequest('primary');
+    $user = lrUser($role);
+    $user->givePermissionTo('students.leave.approve');
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $this->actingAs($user)->post(route('leave-requests.approve', $r), ['review_note' => 'x'])->assertForbidden();
+    $this->actingAs($user)->post(route('leave-requests.reject', $r), ['review_note' => 'x'])->assertForbidden();
+    lrAssertUntouched($r);
+})->with(['admission_officer', 'accountant']);
