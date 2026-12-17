@@ -212,9 +212,13 @@ class SchemeTest extends TestCase
         ];
 
         foreach ($rows as $row) {
-            foreach (['delete', 'touch'] as $method) {
+            foreach (['update', 'delete', 'touch'] as $method) {
                 try {
-                    $method === 'delete' ? $row->delete() : $row->touch();
+                    match ($method) {
+                        'update' => $row->forceFill(['created_at' => now()->subYear()])->save(),
+                        'delete' => $row->delete(),
+                        'touch' => $row->touch(),
+                    };
                     $this->fail(get_class($row)." allowed {$method}");
                 } catch (\LogicException $e) {
                     $this->assertStringContainsString('immutable', $e->getMessage());
@@ -399,6 +403,27 @@ class SchemeTest extends TestCase
                 $this->fail('accepted');
             } catch (AuthorizationException) {
                 $this->assertSame(1, $this->version('IGCSE')->version);
+            }
+        }
+    }
+
+    public function test_every_other_action_checks_the_policy_itself(): void
+    {
+        $actor = $this->user('subject_teacher', 'igcse');
+        $igcse = $this->section('igcse')->id;
+        $levelTerm = $this->currentLevelTerm();
+        $calls = [
+            fn () => app(StoreGradeScaleAction::class)->execute(['section_id' => $igcse, 'name' => 'X', 'bands' => [['label' => 'U', 'min_score' => 0]]], $actor),
+            fn () => app(StoreRatingScaleAction::class)->execute(['section_id' => $igcse, 'name' => 'X', 'options' => [['label' => 'a'], ['label' => 'b']]], $actor),
+            fn () => $this->link($actor, $levelTerm, 'Year 10', 'numeric', $this->version('IGCSE')),
+        ];
+
+        foreach ($calls as $call) {
+            try {
+                $call();
+                $this->fail('accepted');
+            } catch (AuthorizationException) {
+                $this->assertSame(0, LevelTermScheme::count() + GradeScale::where('name', 'X')->count() + RatingScale::where('name', 'X')->count());
             }
         }
     }
