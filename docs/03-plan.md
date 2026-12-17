@@ -58,6 +58,15 @@ Schemes, components, grade scales; numeric weighted, numeric primary, CPA rating
 Cambridge scales; entry windows and requests; spreadsheet-style marks grid with autosave; comment rules.
 Exit: secondary finals match v1 calculations on a sample; primary matches the Apps Script results.
 
+- [x] 3.1 Grade and rating scales, versioned schemes and components, term links, admin pages, seeds (PR #65).
+- [ ] 3.2 CalculationService, golden fixtures, score and snapshot tables, snapshot read path.
+- [ ] 3.3 Entry windows, term lifecycle, edit-window expiry fix.
+- [ ] 3.4 Secondary marks grid, autosave, per-cell compare-and-swap, access matrix.
+- [ ] 3.5 Primary numeric, absences, CPA and Skill-3/4 entry; restrict CPA versus skills scheme links.
+- [ ] 3.6 Comment rules, report-comment data model only.
+- [ ] 3.7 Marks import, Results and All Results.
+- [ ] 3.8 Release, freeze job, corrections, parent read.
+
 ## Phase 4 – Report cards and dispatch (3 weeks)
 Templates per section; queued PDF generation and class zips; homeroom comment required; approval;
 publish; email/SMS dispatch with logs and retries; signed parent download links.
