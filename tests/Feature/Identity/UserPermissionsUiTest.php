@@ -162,6 +162,29 @@ class UserPermissionsUiTest extends TestCase
         $this->assertTrue(Gate::forUser($teacher->fresh())->allows('sections.manage'));
     }
 
+    public function test_granting_settings_manage_needs_a_password_and_reason_and_holders_keep_it(): void
+    {
+        $admin = User::factory()->withConfirmedTwoFactor()->create();
+        $admin->assignRole('admin');
+        $teacher = User::factory()->create();
+        $teacher->assignRole('homeroom_teacher');
+        $head = User::factory()->create();
+        $head->assignRole('head_of_primary');
+
+        $grant = fn (string $reason, array $session) => $this->actingAs($admin)->withSession($session)
+            ->post(route('identity.user-permissions.grant', $teacher), [
+                'permission' => 'settings.manage', 'reason' => $reason, 'version' => $this->version($teacher),
+            ]);
+
+        $grant('Runs the assessment setup this term', [])->assertRedirect(route('password.confirm'));
+        $grant('', $this->confirmedSession())->assertSessionHasErrors('reason');
+        $this->assertFalse(Gate::forUser($teacher->fresh())->allows('settings.manage'));
+
+        $grant('Runs the assessment setup this term', $this->confirmedSession())->assertSessionHasNoErrors();
+        $this->assertTrue(Gate::forUser($teacher->fresh())->allows('settings.manage'));
+        $this->assertTrue(Gate::forUser($head)->allows('settings.manage'));
+    }
+
     public function test_adversarial_admin_cannot_grant_pinned_permission(): void
     {
         $admin = User::factory()->withConfirmedTwoFactor()->create();

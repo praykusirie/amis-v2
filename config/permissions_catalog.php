@@ -22,6 +22,8 @@ return [
         'staff.manage', 'staff.roles.assign_limited',
         // approving a withdrawal request closes the student's enrolment and marks them left
         'students.leave.approve',
+        // controls grading schemes and scales
+        'settings.manage',
     ],
 
     // The only roles a section leader may assign or remove.
