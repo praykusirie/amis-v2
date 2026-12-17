@@ -60,7 +60,7 @@ Exit: secondary finals match v1 calculations on a sample; primary matches the Ap
 
 - [x] 3.1 Grade and rating scales, versioned schemes and components, term links, admin pages, seeds (PR #65).
 - [x] 3.2 CalculationService, golden fixtures, score and snapshot tables, snapshot read path (PR #67).
-- [ ] 3.3 Entry windows, term lifecycle, edit-window expiry fix.
+- [x] 3.3 Entry windows, term lifecycle, edit-window expiry fix (PR #68).
 - [ ] 3.4 Secondary marks grid, autosave, per-cell compare-and-swap, access matrix.
 - [ ] 3.5 Primary numeric, absences, CPA and Skill-3/4 entry; restrict CPA versus skills scheme links.
 - [ ] 3.6 Comment rules, report-comment data model only.
