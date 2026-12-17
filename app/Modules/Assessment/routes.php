@@ -23,4 +23,5 @@ Route::middleware(['web', 'auth'])->prefix('assessment')->name('assessment.')->g
 
     Route::get('term-schemes', [TermSchemeController::class, 'index'])->name('term-schemes.index');
     Route::post('term-schemes', [TermSchemeController::class, 'store'])->name('term-schemes.store');
+    Route::post('term-schemes/defaults', [TermSchemeController::class, 'storeDefault'])->name('term-schemes.defaults.store');
 });

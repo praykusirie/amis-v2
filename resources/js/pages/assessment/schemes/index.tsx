@@ -22,6 +22,8 @@ const types: Record<ResultType, string> = {
 
 const latest = (s: AssessmentScheme): SchemeVersion | undefined => [...(s.versions ?? [])].sort((a, b) => b.version - a.version)[0];
 
+const usedBy = (s: AssessmentScheme) => s.used_by?.join(', ') || 'No year group';
+
 function details(scheme: AssessmentScheme): string {
     const v = latest(scheme);
     if (!v) {
@@ -62,6 +64,7 @@ export default function SchemesIndex({ schemes, sections }: Props) {
         { id: 'section', header: 'Section', cell: section },
         { id: 'type', header: 'Result', cell: (s) => types[s.result_type] },
         { id: 'version', header: 'Version', cell: (s) => latest(s)?.version ?? '—' },
+        { id: 'used', header: 'Used by', cell: usedBy },
         { id: 'details', header: 'Latest version', cell: details },
     ];
 
@@ -86,6 +89,7 @@ export default function SchemesIndex({ schemes, sections }: Props) {
                             <p className="text-muted-foreground text-sm">
                                 {section(s)} · {types[s.result_type]}
                             </p>
+                            <p className="text-sm">Used by: {usedBy(s)}</p>
                             <p className="text-sm">{details(s)}</p>
                         </div>
                     )}
