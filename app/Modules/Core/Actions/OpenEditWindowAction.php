@@ -39,8 +39,7 @@ class OpenEditWindowAction
             $before = $term->toArray();
             $term->update([
                 'allow_edit' => true,
-                // Whole seconds, so the stored end is exactly the end that is enforced.
-                'unlock_until' => now()->startOfSecond()->addMinutes($minutes),
+                'unlock_until' => now()->addMinutes($minutes),
                 'updated_by' => $actor->id,
             ]);
             AuditService::log($actor, 'open_edit_window', 'level_terms', $term->id, $before, $term->fresh()?->toArray());
