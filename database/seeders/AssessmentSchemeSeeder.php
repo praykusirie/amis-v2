@@ -5,10 +5,14 @@ namespace Database\Seeders;
 use App\Modules\Assessment\Models\AssessmentScheme;
 use App\Modules\Assessment\Models\GradeScale;
 use App\Modules\Assessment\Models\RatingScale;
+use App\Modules\Assessment\Models\YearGroupSchemeDefault;
 use App\Modules\Assessment\Support\ResultType;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Subject;
+use App\Modules\Core\Models\YearGroup;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,6 +24,17 @@ class AssessmentSchemeSeeder extends Seeder
 {
     /** The order printed on the primary numeric report cards. */
     private const REPORT_SUBJECTS = ['Mathematics', 'English', 'Science', 'French', 'Computing', 'Global Perspectives', 'Swahili'];
+
+    /** What each year group uses: legacy class tracks (primary) and stages (secondary). */
+    private const DEFAULTS = [
+        ['early_years', ['Nursery'], 'skill', 'Skill-3'],
+        ['early_years', ['Junior', 'Senior'], 'skill', 'Skill-4'],
+        ['primary', ['Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6'], 'numeric', 'Primary Numeric'],
+        ['primary', ['Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6'], 'cpa', 'Primary CPA'],
+        ['lower_secondary', ['Year 7', 'Year 8', 'Year 9'], 'numeric', 'Lower Secondary'],
+        ['igcse', ['Year 10', 'Year 11'], 'numeric', 'IGCSE'],
+        ['a_level', ['Year 12', 'Year 13'], 'numeric', 'A-Level'],
+    ];
 
     public function run(): void
     {
@@ -71,7 +86,32 @@ class AssessmentSchemeSeeder extends Seeder
             $this->scheme($sections['primary'], 'Primary CPA', ResultType::RATINGS, ['rating_scale_id' => $cpa]);
             $this->scheme($sections['early_years'], 'Skill-3', ResultType::RATINGS, ['rating_scale_id' => $skill3]);
             $this->scheme($sections['early_years'], 'Skill-4', ResultType::RATINGS, ['rating_scale_id' => $skill4]);
+
+            $this->defaults($sections);
         });
+
+        // The term already current never "becomes current", so its links are made here.
+        Artisan::call('assessment:create-term-links');
+        $this->command?->line(trim(Artisan::output()));
+    }
+
+    /** @param  Collection<string, int>  $sections */
+    private function defaults(Collection $sections): void
+    {
+        foreach (self::DEFAULTS as [$code, $yearGroups, $kind, $schemeName]) {
+            $schemeId = AssessmentScheme::where('section_id', $sections[$code])->where('name', $schemeName)->value('id');
+            if ($schemeId === null) {
+                $this->command?->warn("No '{$schemeName}' scheme: its defaults were skipped.");
+
+                continue;
+            }
+            foreach (YearGroup::where('section_id', $sections[$code])->whereIn('name', $yearGroups)->pluck('id') as $yearGroupId) {
+                YearGroupSchemeDefault::firstOrCreate(
+                    ['year_group_id' => $yearGroupId, 'entry_kind' => $kind],
+                    ['assessment_scheme_id' => $schemeId],
+                );
+            }
+        }
     }
 
     /**
