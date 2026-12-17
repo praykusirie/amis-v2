@@ -169,6 +169,18 @@ class CalculationServiceTest extends TestCase
         $this->assertFalse($this->read()['mixed_versions']);
     }
 
+    public function test_cleared_cells_under_two_versions_are_just_no_result(): void
+    {
+        $this->marks(['cl1' => 'not_entered'], scheme: 'A-Level');
+        $this->marks(['endterm' => 'not_entered']);
+        $this->marks(['endterm' => 80], subject: $this->subject('igcse', 'Science'));
+
+        $this->assertSame([null, false], [$this->read()['final'], $this->read()['mixed_versions']]);
+
+        $overall = app(CalculationService::class)->overalls($this->term->id, [$this->student->id])[$this->student->id];
+        $this->assertSame([40, false], [$overall['final'], $overall['mixed_versions']]);
+    }
+
     public function test_the_latest_snapshot_wins_over_the_scores(): void
     {
         $this->marks(['endterm' => 80]);
@@ -272,8 +284,7 @@ class CalculationServiceTest extends TestCase
         foreach (['results', 'overalls'] as $method) {
             $few = $count(fn () => $service->$method($this->term->id, $students->take(1)->pluck('id')->all()));
             $many = $count(fn () => $service->$method($this->term->id, $students->pluck('id')->all()));
-            $this->assertLessThanOrEqual($few + 4, $many, $method);
-            $this->assertLessThanOrEqual(12, $many, $method);
+            $this->assertSame($few, $many, $method);
         }
 
         $this->assertSame(1, $count(fn () => $service->snapshotResults($students->take(10)->pluck('id')->all())));

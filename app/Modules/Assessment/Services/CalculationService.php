@@ -132,8 +132,9 @@ class CalculationService
      */
     private function computed(Collection $rows): array
     {
-        $live = $rows->where('status', '!=', 'not_entered');
-        $live = $live->isEmpty() ? $rows : $live;
+        // Cleared cells carry no mark, so only the others say which version applies.
+        $marked = $rows->where('status', '!=', 'not_entered');
+        $live = $marked->isEmpty() ? $rows->take(1) : $marked;
         $version = $live->first()->component->version;
         $type = $version->scheme->result_type;
 
