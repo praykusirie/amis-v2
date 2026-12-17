@@ -183,10 +183,7 @@ export default function SchemeForm({ scheme, sections, gradeScales, ratingScales
                         placeholder="Select"
                         value={data.missing_policy}
                         onChange={(v) => setData('missing_policy', v)}
-                        options={[
-                            { value: 'zero', label: 'Counts as 0' },
-                            { value: 'skip', label: 'Is left out of the result' },
-                        ]}
+                        options={[weighted ? { value: 'zero', label: 'Counts as 0' } : { value: 'skip', label: 'Is left out of the result' }]}
                         error={errors.missing_policy}
                     />
 
