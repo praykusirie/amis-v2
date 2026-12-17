@@ -49,6 +49,8 @@ export interface Section {
 export type TermLevel = 'primary' | 'secondary';
 export type LevelTermStatus = 'open' | 'closed';
 
+export type AssessmentPeriod = 'monthly' | 'midterm' | 'endterm';
+
 export interface LevelTerm {
     id: number;
     term_id: number;
@@ -58,9 +60,15 @@ export interface LevelTerm {
     results_released: boolean;
     allow_edit: boolean;
     unlock_until: string | null;
+    current_assessment: AssessmentPeriod | null;
     /** Set by the academic-year show page only. */
     is_current?: boolean;
     can_switch?: boolean;
+    can_reopen?: boolean;
+    can_window?: boolean;
+    can_set_period?: boolean;
+    /** Decided by the server, so the browser clock plays no part. */
+    edit_window_open?: boolean;
     updated_by: number | null;
     created_at: string;
     updated_at: string;

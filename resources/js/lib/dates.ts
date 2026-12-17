@@ -3,3 +3,18 @@ export function formatDate(value: string | null | undefined): string {
     if (!value) return '—';
     return new Date(value).toLocaleDateString('en-GB', { timeZone: 'Africa/Dar_es_Salaam', day: 'numeric', month: 'short', year: 'numeric' });
 }
+
+/** Date and time to the second, in school time. Used where the exact end matters. */
+export function formatDateTime(value: string | null | undefined): string {
+    if (!value) return '—';
+    return new Date(value).toLocaleString('en-GB', {
+        timeZone: 'Africa/Dar_es_Salaam',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23',
+    });
+}

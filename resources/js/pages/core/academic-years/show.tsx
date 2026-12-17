@@ -1,6 +1,6 @@
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DataTable, type Column } from '@/components/data-table/data-table';
-import { RowActions } from '@/components/data-table/row-actions';
+import { RowActions, type RowAction } from '@/components/data-table/row-actions';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { StatusPill } from '@/components/status-pill';
@@ -8,12 +8,13 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
-import { formatDate } from '@/lib/dates';
+import { formatDate, formatDateTime } from '@/lib/dates';
 import { LEVEL_LABEL } from '@/lib/labels';
 import { type AcademicYear, type BreadcrumbItem, type LevelTerm, type Term } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { CalendarX, Lock, OctagonX } from 'lucide-react';
 import { useState } from 'react';
+import { LevelTermDialog, PERIODS } from './level-term-dialog';
 
 type TermWithLevels = Term & { level_terms: LevelTerm[] };
 
@@ -23,7 +24,8 @@ interface Props {
     canManage: boolean;
 }
 
-type Pending = { kind: 'year' } | { kind: 'term'; term: Term; levelTerm: LevelTerm };
+type Pending = { kind: 'year' } | { kind: 'term' | 'close' | 'reopen' | 'close-window'; term: Term; levelTerm: LevelTerm };
+type Editing = { kind: 'window' | 'period'; term: Term; levelTerm: LevelTerm };
 
 const dateRange = (from: string, to: string) => `${formatDate(from)} to ${formatDate(to)}`;
 
@@ -38,7 +40,10 @@ function LockedPill() {
 const statusPill = (lt: LevelTerm) =>
     lt.status === 'open' ? <StatusPill variant="success">Open</StatusPill> : <StatusPill variant="inactive">Closed</StatusPill>;
 
-const editWindow = (lt: LevelTerm) => (lt.allow_edit && lt.unlock_until ? `Until ${formatDate(lt.unlock_until)}` : '—');
+const editWindow = (lt: LevelTerm) => (lt.edit_window_open ? `Open until ${formatDateTime(lt.unlock_until)}` : '—');
+
+/** Only primary has assessment periods; nothing set means Monthly. */
+const periodLabel = (lt: LevelTerm) => (lt.level === 'primary' ? PERIODS.find((p) => p.value === (lt.current_assessment ?? 'monthly'))?.label : '—');
 
 const COLUMNS: Column<LevelTerm>[] = [
     { id: 'level', header: 'Level', cell: (lt) => LEVEL_LABEL[lt.level] },
@@ -46,6 +51,7 @@ const COLUMNS: Column<LevelTerm>[] = [
     { id: 'locked', header: 'Locked', cell: (lt) => (lt.is_locked ? <LockedPill /> : '—') },
     { id: 'released', header: 'Results', cell: (lt) => (lt.results_released ? <StatusPill variant="success">Results released</StatusPill> : '—') },
     { id: 'window', header: 'Edit window', cell: editWindow },
+    { id: 'period', header: 'Assessment period', cell: periodLabel },
     { id: 'current', header: 'Current term', cell: (lt) => (lt.is_current ? <StatusPill variant="active">Current</StatusPill> : '—') },
 ];
 
@@ -60,6 +66,7 @@ function mobileCard(lt: LevelTerm) {
                 {lt.is_current && <StatusPill variant="active">Current</StatusPill>}
             </div>
             <p className="text-muted-foreground">Edit window: {editWindow(lt)}</p>
+            {lt.level === 'primary' && <p className="text-muted-foreground">Assessment period: {periodLabel(lt)}</p>}
         </div>
     );
 }
@@ -70,6 +77,7 @@ function post(url: string): Promise<void> {
 
 export default function AcademicYearShow({ academicYear, canManage }: Props) {
     const [pending, setPending] = useState<Pending | null>(null);
+    const [editing, setEditing] = useState<Editing | null>(null);
     const { errors } = usePage().props as { errors: Record<string, string | undefined> };
     const problem = errors.year ?? errors.level_term;
     const breadcrumbs: BreadcrumbItem[] = [
@@ -93,22 +101,65 @@ export default function AcademicYearShow({ academicYear, canManage }: Props) {
         </div>
     );
 
-    const confirm =
-        pending?.kind === 'year'
-            ? {
-                  title: `Make ${academicYear.year_label} the current year?`,
-                  description: `Everyone will see ${academicYear.year_label} as the current academic year, and each level moves to its first term.`,
-                  confirmLabel: 'Set as current year',
-                  run: () => post(`/academic-years/${academicYear.id}/set-current`),
-              }
-            : pending
-              ? {
-                    title: `Make ${pending.term.name} current for ${LEVEL_LABEL[pending.levelTerm.level]}?`,
-                    description: `Teachers will see ${pending.term.name} as current for ${LEVEL_LABEL[pending.levelTerm.level]}. The previous term closes and is locked.`,
-                    confirmLabel: `Set ${pending.term.name} current`,
-                    run: () => post(`/level-terms/${pending.levelTerm.id}/switch-current`),
-                }
-              : null;
+    const rowName = (p: { term: Term; levelTerm: LevelTerm }) => `${LEVEL_LABEL[p.levelTerm.level]}, ${p.term.name}`;
+
+    function rowActions(term: Term, lt: LevelTerm): RowAction[] {
+        const ask = (kind: 'term' | 'close' | 'reopen' | 'close-window') => () => setPending({ kind, term, levelTerm: lt });
+        const edit = (kind: Editing['kind']) => () => setEditing({ kind, term, levelTerm: lt });
+
+        return [
+            ...(lt.can_switch && !lt.is_current ? [{ label: 'Set current', onSelect: ask('term') }] : []),
+            ...(lt.can_reopen ? [{ label: 'Reopen term', onSelect: ask('reopen') }] : []),
+            ...(lt.can_window ? [{ label: lt.edit_window_open ? 'Change edit window' : 'Open edit window', onSelect: edit('window') }] : []),
+            ...(lt.can_window && lt.edit_window_open ? [{ label: 'Close edit window', onSelect: ask('close-window') }] : []),
+            ...(lt.can_set_period ? [{ label: 'Set assessment period', onSelect: edit('period') }] : []),
+            ...(lt.can_switch && lt.status === 'open' ? [{ label: 'Close term', onSelect: ask('close'), destructive: true }] : []),
+        ];
+    }
+
+    function confirmation(p: Pending) {
+        if (p.kind === 'year') {
+            return {
+                title: `Make ${academicYear.year_label} the current year?`,
+                description: `Everyone will see ${academicYear.year_label} as the current academic year, and each level moves to its first term.`,
+                confirmLabel: 'Set as current year',
+                run: () => post(`/academic-years/${academicYear.id}/set-current`),
+            };
+        }
+        const url = (action: string) => () => post(`/level-terms/${p.levelTerm.id}/${action}`);
+        switch (p.kind) {
+            case 'term':
+                return {
+                    title: `Make ${p.term.name} current for ${LEVEL_LABEL[p.levelTerm.level]}?`,
+                    description: `Teachers will see ${p.term.name} as current for ${LEVEL_LABEL[p.levelTerm.level]}. The previous term closes and is locked.`,
+                    confirmLabel: `Set ${p.term.name} current`,
+                    run: url('switch-current'),
+                };
+            case 'close':
+                return {
+                    title: `Close ${rowName(p)}?`,
+                    description: 'Mark entry stops for this term, and any edit window ends.',
+                    confirmLabel: 'Close term',
+                    run: url('close'),
+                };
+            case 'reopen':
+                return {
+                    title: `Reopen ${rowName(p)}?`,
+                    description: 'Staff can enter marks for this term again until it is closed.',
+                    confirmLabel: 'Reopen term',
+                    run: url('open'),
+                };
+            case 'close-window':
+                return {
+                    title: `Close the edit window for ${rowName(p)}?`,
+                    description: 'Mark entry stops for this term straight away.',
+                    confirmLabel: 'Close window',
+                    run: url('close-edit-window'),
+                };
+        }
+    }
+
+    const confirm = pending ? confirmation(pending) : null;
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -160,16 +211,7 @@ export default function AcademicYearShow({ academicYear, canManage }: Props) {
                                         rows={term.level_terms ?? []}
                                         getRowKey={(lt) => lt.id}
                                         mobileCard={mobileCard}
-                                        actions={(lt) =>
-                                            lt.can_switch && !lt.is_current ? (
-                                                <RowActions
-                                                    label={`${LEVEL_LABEL[lt.level]}, ${term.name}`}
-                                                    actions={[
-                                                        { label: 'Set current', onSelect: () => setPending({ kind: 'term', term, levelTerm: lt }) },
-                                                    ]}
-                                                />
-                                            ) : null
-                                        }
+                                        actions={(lt) => <RowActions label={rowName({ term, levelTerm: lt })} actions={rowActions(term, lt)} />}
                                         empty={{
                                             title: 'No levels set up for this term',
                                             description: 'Levels appear here once the term is set up.',
@@ -181,6 +223,16 @@ export default function AcademicYearShow({ academicYear, canManage }: Props) {
                     )}
                 </div>
             </div>
+
+            {editing && (
+                <LevelTermDialog
+                    kind={editing.kind}
+                    levelTermId={editing.levelTerm.id}
+                    name={rowName(editing)}
+                    period={editing.levelTerm.current_assessment ?? 'monthly'}
+                    onClose={() => setEditing(null)}
+                />
+            )}
 
             {confirm && (
                 <ConfirmDialog
