@@ -29,19 +29,17 @@ class TermSchemeController extends Controller
         $levels = $sections->map(fn ($s) => in_array($s->code, ['early_years', 'primary'], true) ? 'primary' : 'secondary')->unique();
 
         // The current term and every later one, per level. No pickers, no history.
-        $terms = CurrentLevelTerm::with('levelTerm.term.academicYear')->whereIn('level', $levels)->get()->flatMap(function (CurrentLevelTerm $pointer) {
-            $current = $pointer->levelTerm->term;
-
-            return LevelTerm::with('term.academicYear')
-                ->where('level', $pointer->level)
-                ->where('status', 'open')
-                ->get()
-                ->filter(fn (LevelTerm $t) => $t->term->academic_year_id === $current->academic_year_id
-                    ? $t->term->sort_order >= $current->sort_order
-                    : $t->term->academicYear->start_date > $current->academicYear->start_date)
-                ->sortBy([['term.academicYear.start_date', 'asc'], ['term.sort_order', 'asc']])
-                ->values();
-        })->values();
+        $current = CurrentLevelTerm::with('levelTerm.term.academicYear')->whereIn('level', $levels)->get()
+            ->mapWithKeys(fn (CurrentLevelTerm $pointer) => [$pointer->level => $pointer->levelTerm->term]);
+        $terms = LevelTerm::with('term.academicYear')
+            ->whereIn('level', $current->keys())
+            ->where('status', 'open')
+            ->get()
+            ->filter(fn (LevelTerm $t) => $t->term->academic_year_id === $current[$t->level]->academic_year_id
+                ? $t->term->sort_order >= $current[$t->level]->sort_order
+                : $t->term->academicYear->start_date > $current[$t->level]->academicYear->start_date)
+            ->sortBy([['level', 'asc'], ['term.academicYear.start_date', 'asc'], ['term.sort_order', 'asc']])
+            ->values();
 
         return Inertia::render('assessment/term-schemes/index', [
             'terms' => $terms,
