@@ -15,7 +15,7 @@ class LevelTermScheme extends Model
     /** @use HasFactory<LevelTermSchemeFactory> */
     use HasFactory;
 
-    protected $fillable = ['level_term_id', 'year_group_id', 'entry_kind', 'scheme_version_id'];
+    protected $fillable = ['level_term_id', 'year_group_id', 'entry_kind', 'scheme_version_id', 'source'];
 
     protected $casts = ['locked_at' => 'datetime'];
 
@@ -48,6 +48,12 @@ class LevelTermScheme extends Model
     public function version(): BelongsTo
     {
         return $this->belongsTo(SchemeVersion::class, 'scheme_version_id');
+    }
+
+    /** @return array<string, mixed> */
+    public function auditRow(): array
+    {
+        return $this->only(['id', 'level_term_id', 'year_group_id', 'entry_kind', 'scheme_version_id']);
     }
 
     public function sectionId(): int

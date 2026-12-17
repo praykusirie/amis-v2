@@ -8,6 +8,7 @@ use App\Modules\Assessment\Models\LevelTermScheme;
 use App\Modules\Assessment\Models\NumericScore;
 use App\Modules\Assessment\Models\RatingScale;
 use App\Modules\Assessment\Models\ResultSnapshot;
+use App\Modules\Assessment\Models\YearGroupSchemeDefault;
 use App\Modules\Assessment\Policies\AssessmentPolicy;
 use App\Modules\Assessment\Policies\NumericScorePolicy;
 use App\Modules\Assessment\Policies\ResultSnapshotPolicy;
@@ -20,8 +21,8 @@ class AssessmentServiceProvider extends ServiceProvider
     {
         $this->loadRoutesFrom(__DIR__.'/routes.php');
 
-        // Child rows (bands, options, versions, components) are reached only through these four.
-        foreach ([AssessmentScheme::class, GradeScale::class, RatingScale::class, LevelTermScheme::class] as $model) {
+        // Child rows (bands, options, versions, components) are reached only through these.
+        foreach ([AssessmentScheme::class, GradeScale::class, RatingScale::class, LevelTermScheme::class, YearGroupSchemeDefault::class] as $model) {
             Gate::policy($model, AssessmentPolicy::class);
         }
         Gate::policy(NumericScore::class, NumericScorePolicy::class);
