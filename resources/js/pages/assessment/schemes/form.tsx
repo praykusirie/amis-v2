@@ -77,12 +77,29 @@ export default function SchemeForm({ scheme, sections, gradeScales, ratingScales
     function submit(e: FormEvent) {
         e.preventDefault();
         // New rows take their key from the name; existing keys never change.
-        // A ratings scheme has no rows: sending the hidden blank one would fail on fields nobody can see.
-        form.transform((d) => ({
-            ...d,
-            components: ratings ? [] : d.components.map((c) => ({ ...c, key: c.key || slug(c.label) })),
-            report_subject_ids: ratings ? [] : d.report_subject_ids,
-        }));
+        // Only what the chosen type shows is sent: hidden values would fail on fields nobody can see.
+        const used = new Set(data.components.map((c) => c.key).filter(Boolean));
+        // New rows take their key from the name, made unique; existing keys never change.
+        const newKey = (label: string) => {
+            const base = slug(label) || 'component';
+            let key = base;
+            for (let n = 2; used.has(key); n++) {
+                key = `${base.slice(0, 26)}_${n}`;
+            }
+            used.add(key);
+
+            return key;
+        };
+        const components = ratings
+            ? []
+            : data.components.map((c) => ({
+                  key: c.key || newKey(c.label),
+                  label: c.label,
+                  group_key: weighted ? c.group_key : '',
+                  weight: weighted ? c.weight : '',
+                  opens_window: weighted ? '' : c.opens_window,
+              }));
+        form.transform((d) => ({ ...d, components, report_subject_ids: ratings ? [] : d.report_subject_ids }));
         form.post(url);
     }
 

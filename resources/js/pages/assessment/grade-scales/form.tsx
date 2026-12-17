@@ -47,17 +47,29 @@ export default function GradeScaleForm({ sections, from }: Props) {
                 form.post('/assessment/grade-scales');
             }}
         >
-            <SelectField
-                id="section_id"
-                label="Section"
-                required
-                placeholder="Select section"
-                value={data.section_id}
-                onChange={(v) => setData('section_id', v)}
-                options={sections.map((s) => ({ value: String(s.id), label: s.name }))}
-                error={errors.section_id}
-            />
-            <TextField id="name" label="Name" required maxLength={50} value={data.name} onChange={(v) => setData('name', v)} error={errors.name} />
+            {!from && (
+                <>
+                    <SelectField
+                        id="section_id"
+                        label="Section"
+                        required
+                        placeholder="Select section"
+                        value={data.section_id}
+                        onChange={(v) => setData('section_id', v)}
+                        options={sections.map((s) => ({ value: String(s.id), label: s.name }))}
+                        error={errors.section_id}
+                    />
+                    <TextField
+                        id="name"
+                        label="Name"
+                        required
+                        maxLength={50}
+                        value={data.name}
+                        onChange={(v) => setData('name', v)}
+                        error={errors.name}
+                    />
+                </>
+            )}
 
             <FormSection title="Grades">
                 <InputError message={errors.bands} />

@@ -47,17 +47,29 @@ export default function RatingScaleForm({ sections, from }: Props) {
                 form.post('/assessment/rating-scales');
             }}
         >
-            <SelectField
-                id="section_id"
-                label="Section"
-                required
-                placeholder="Select section"
-                value={data.section_id}
-                onChange={(v) => setData('section_id', v)}
-                options={sections.map((s) => ({ value: String(s.id), label: s.name }))}
-                error={errors.section_id}
-            />
-            <TextField id="name" label="Name" required maxLength={50} value={data.name} onChange={(v) => setData('name', v)} error={errors.name} />
+            {!from && (
+                <>
+                    <SelectField
+                        id="section_id"
+                        label="Section"
+                        required
+                        placeholder="Select section"
+                        value={data.section_id}
+                        onChange={(v) => setData('section_id', v)}
+                        options={sections.map((s) => ({ value: String(s.id), label: s.name }))}
+                        error={errors.section_id}
+                    />
+                    <TextField
+                        id="name"
+                        label="Name"
+                        required
+                        maxLength={50}
+                        value={data.name}
+                        onChange={(v) => setData('name', v)}
+                        error={errors.name}
+                    />
+                </>
+            )}
 
             <FormSection title="Ratings">
                 <InputError message={errors.options} />

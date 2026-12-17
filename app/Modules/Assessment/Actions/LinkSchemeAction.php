@@ -78,10 +78,12 @@ class LinkSchemeAction
             $this->refuse('level_term_id', 'That term is closed.');
         }
 
-        $current = CurrentLevelTerm::with('levelTerm.term')->where('level', $level)->first()?->levelTerm->term;
-        if (! $current
-            || $levelTerm->term->academic_year_id !== $current->academic_year_id
-            || $levelTerm->term->sort_order < $current->sort_order) {
+        $current = CurrentLevelTerm::with('levelTerm.term.academicYear')->where('level', $level)->first()?->levelTerm->term;
+        $term = $levelTerm->term;
+        $later = $current && ($term->academic_year_id === $current->academic_year_id
+            ? $term->sort_order >= $current->sort_order
+            : $term->academicYear->start_date > $current->academicYear->start_date);
+        if (! $later) {
             $this->refuse('level_term_id', 'Only the current term or a later one can be changed.');
         }
     }

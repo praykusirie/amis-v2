@@ -24,20 +24,24 @@ class TermSchemeController extends Controller
     public function index(Request $request): Response
     {
         $this->authorize('viewAny', LevelTermScheme::class);
-        $ids = VisibleSections::for($request->user())->pluck('id');
+        $sections = VisibleSections::for($request->user());
+        $ids = $sections->pluck('id');
+        $levels = $sections->map(fn ($s) => in_array($s->code, ['early_years', 'primary'], true) ? 'primary' : 'secondary')->unique();
 
-        // The current term and the later ones of the same year, per level. No pickers, no history.
-        $terms = CurrentLevelTerm::with('levelTerm.term')->get()->flatMap(
-            fn (CurrentLevelTerm $pointer) => LevelTerm::with('term.academicYear')
+        // The current term and every later one, per level. No pickers, no history.
+        $terms = CurrentLevelTerm::with('levelTerm.term.academicYear')->whereIn('level', $levels)->get()->flatMap(function (CurrentLevelTerm $pointer) {
+            $current = $pointer->levelTerm->term;
+
+            return LevelTerm::with('term.academicYear')
                 ->where('level', $pointer->level)
                 ->where('status', 'open')
-                ->whereHas('term', fn ($q) => $q
-                    ->where('academic_year_id', $pointer->levelTerm->term->academic_year_id)
-                    ->where('sort_order', '>=', $pointer->levelTerm->term->sort_order))
                 ->get()
-                ->sortBy('term.sort_order')
-                ->values()
-        )->values();
+                ->filter(fn (LevelTerm $t) => $t->term->academic_year_id === $current->academic_year_id
+                    ? $t->term->sort_order >= $current->sort_order
+                    : $t->term->academicYear->start_date > $current->academicYear->start_date)
+                ->sortBy([['term.academicYear.start_date', 'asc'], ['term.sort_order', 'asc']])
+                ->values();
+        })->values();
 
         return Inertia::render('assessment/term-schemes/index', [
             'terms' => $terms,

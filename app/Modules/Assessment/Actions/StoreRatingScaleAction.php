@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Assessment\Models\RatingScale;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Services\AuditService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -28,24 +29,29 @@ class StoreRatingScaleAction
             throw ValidationException::withMessages(['options' => 'Each rating needs its own name.']);
         }
 
-        return DB::transaction(function () use ($data, $options, $section, $actor): RatingScale {
-            // Serialises version numbering for the section.
-            Section::whereKey($section->id)->lockForUpdate()->first();
-            $version = 1 + (int) RatingScale::where('section_id', $section->id)->where('name', $data['name'])->max('version');
+        // The collation can call two labels equal that PHP does not (A and Á).
+        try {
+            return DB::transaction(function () use ($data, $options, $section, $actor): RatingScale {
+                // Serialises version numbering for the section.
+                Section::whereKey($section->id)->lockForUpdate()->first();
+                $version = 1 + (int) RatingScale::where('section_id', $section->id)->where('name', $data['name'])->max('version');
 
-            $scale = RatingScale::create(['section_id' => $section->id, 'name' => $data['name'], 'version' => $version]);
-            foreach ($options as $i => $option) {
-                $scale->options()->create([
-                    'label' => $option['label'],
-                    'description' => $option['description'] ?? null,
-                    'legend' => $option['legend'] ?? null,
-                    'sort' => $i + 1,
-                ]);
-            }
+                $scale = RatingScale::create(['section_id' => $section->id, 'name' => $data['name'], 'version' => $version]);
+                foreach ($options as $i => $option) {
+                    $scale->options()->create([
+                        'label' => $option['label'],
+                        'description' => $option['description'] ?? null,
+                        'legend' => $option['legend'] ?? null,
+                        'sort' => $i + 1,
+                    ]);
+                }
 
-            AuditService::log($actor, 'assessment.rating_scale_created', RatingScale::class, $scale->id, null, $data);
+                AuditService::log($actor, 'assessment.rating_scale_created', RatingScale::class, $scale->id, null, $data);
 
-            return $scale;
-        });
+                return $scale;
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['options' => 'Each rating needs its own name.']);
+        }
     }
 }

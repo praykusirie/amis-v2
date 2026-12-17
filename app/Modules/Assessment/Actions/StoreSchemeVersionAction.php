@@ -52,9 +52,9 @@ class StoreSchemeVersionAction
                 $version->components()->create([
                     'key' => $c['key'],
                     'label' => $c['label'],
-                    'group_key' => $c['group_key'] ?? null,
+                    'group_key' => $weighted ? ($c['group_key'] ?? null) : null,
                     'weight' => $weighted ? $c['weight'] : null,
-                    'opens_window' => $c['opens_window'] ?? null,
+                    'opens_window' => $weighted ? null : ($c['opens_window'] ?? null),
                     'sort' => $i + 1,
                 ]);
             }
@@ -106,9 +106,12 @@ class StoreSchemeVersionAction
         }
 
         $parts = [];
-        foreach ($components as $c) {
+        foreach ($components as $i => $c) {
+            if (! isset($c['weight'])) {
+                throw ValidationException::withMessages(["components.{$i}.weight" => 'Enter a weight for every component.']);
+            }
             // Whole hundredths, so 33.33 + 33.33 + 33.34 compares exactly.
-            $weight = (int) round((float) ($c['weight'] ?? 0) * 100);
+            $weight = (int) round((float) $c['weight'] * 100);
             $part = empty($c['group_key']) ? 'k:'.$c['key'] : 'g:'.$c['group_key'];
             if (($parts[$part] ?? $weight) !== $weight) {
                 throw ValidationException::withMessages(['components' => 'Components in one group must have the same weight (the weight of the whole group).']);

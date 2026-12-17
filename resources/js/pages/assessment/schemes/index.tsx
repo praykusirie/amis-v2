@@ -30,7 +30,8 @@ function details(scheme: AssessmentScheme): string {
     if (scheme.result_type === 'ratings_only') {
         return `Scale: ${v.rating_scale?.name ?? '—'}`;
     }
-    const parts = (v.components ?? [])
+    const parts = [...(v.components ?? [])]
+        .sort((a, b) => a.sort - b.sort)
         .map((c) => (c.weight ? `${c.label} ${Number(c.weight)}%${c.group_key ? ` (${c.group_key})` : ''}` : c.label))
         .join(', ');
     const subjects = [...(v.report_subjects ?? [])]

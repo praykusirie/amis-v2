@@ -13,6 +13,8 @@ use App\Modules\Assessment\Models\GradeScale;
 use App\Modules\Assessment\Models\LevelTermScheme;
 use App\Modules\Assessment\Models\RatingScale;
 use App\Modules\Assessment\Models\SchemeVersion;
+use App\Modules\Core\Actions\DeleteSectionAction;
+use App\Modules\Core\Actions\DeleteYearGroupAction;
 use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\AuditEvent;
 use App\Modules\Core\Models\CurrentLevelTerm;
@@ -467,6 +469,71 @@ class SchemeTest extends TestCase
             $this->get("/assessment/{$path}/create?from={$foreign->id}")->assertOk()
                 ->assertInertia(fn ($page) => $page->where('from', null));
         }
+    }
+
+    public function test_every_row_of_a_weighted_scheme_needs_a_weight(): void
+    {
+        $data = $this->weighted(25, 25, 50);
+        foreach ([null, 'unset'] as $weight) {
+            $rows = $data;
+            $rows['components'][] = ['key' => 'extra', 'label' => 'Extra', 'weight' => null];
+            if ($weight === 'unset') {
+                unset($rows['components'][5]['weight']);
+            }
+            $this->actingAs($this->user('admin'))
+                ->post('/assessment/schemes/'.$this->scheme('IGCSE')->id.'/versions', $rows)
+                ->assertSessionHasErrors('components.5.weight');
+        }
+        $this->assertSame(1, $this->version('IGCSE')->version);
+    }
+
+    public function test_names_the_database_treats_as_equal_give_field_errors(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $igcse = $this->section('igcse')->id;
+
+        $this->post('/assessment/grade-scales', ['section_id' => $igcse, 'name' => 'Accent', 'bands' => [
+            ['label' => 'A', 'min_score' => 50], ['label' => 'Á', 'min_score' => 0],
+        ]])->assertSessionHasErrors('bands');
+        $this->post('/assessment/rating-scales', ['section_id' => $igcse, 'name' => 'Accent', 'options' => [
+            ['label' => 'Secure'], ['label' => 'Sécure'],
+        ]])->assertSessionHasErrors('options');
+
+        $this->assertSame(0, GradeScale::where('name', 'Accent')->count() + RatingScale::where('name', 'Accent')->count());
+    }
+
+    public function test_deleting_a_section_or_year_group_in_use_is_refused_not_a_crash(): void
+    {
+        $admin = $this->user('super_admin');
+        $section = Section::factory()->create(['code' => 'spare', 'name' => 'Spare']);
+        GradeScale::create(['section_id' => $section->id, 'name' => 'Only', 'version' => 1]);
+        $group = YearGroup::factory()->create(['section_id' => $this->section('igcse')->id]);
+        LevelTermScheme::factory()->create(['year_group_id' => $group->id, 'scheme_version_id' => $this->version('IGCSE')->id]);
+
+        foreach ([[DeleteSectionAction::class, $section], [DeleteYearGroupAction::class, $group]] as [$action, $model]) {
+            try {
+                app($action)->execute($model, $admin);
+                $this->fail('deleted');
+            } catch (\InvalidArgumentException $e) {
+                $this->assertStringContainsString('assessment', $e->getMessage());
+            }
+        }
+    }
+
+    public function test_a_first_term_of_a_later_academic_year_can_be_linked(): void
+    {
+        $current = $this->currentLevelTerm('secondary', 3)->term->academicYear;
+        $next = AcademicYear::factory()->create([
+            'is_current' => false,
+            'start_date' => $current->start_date->copy()->addYear(),
+            'end_date' => $current->end_date->copy()->addYear(),
+        ]);
+        $term = Term::factory()->create(['academic_year_id' => $next->id, 'name' => 'Term 1', 'sort_order' => 1]);
+        $levelTerm = LevelTerm::factory()->create(['term_id' => $term->id, 'level' => 'secondary', 'status' => 'open']);
+        $admin = $this->user('admin');
+
+        $this->link($admin, $levelTerm, 'Year 10', 'numeric', $this->version('IGCSE'));
+        $this->actingAs($admin)->get('/assessment/term-schemes')->assertInertia(fn ($page) => $page->has('terms', 2));
     }
 
     // ── HTTP happy path and malformed input ──────────────────────────────────

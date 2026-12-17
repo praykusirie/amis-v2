@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Assessment\Models\GradeScale;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Services\AuditService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -33,23 +34,28 @@ class StoreGradeScaleAction
             throw ValidationException::withMessages(['bands' => 'One grade must start at 0, so every score gets a grade.']);
         }
 
-        return DB::transaction(function () use ($data, $bands, $section, $actor): GradeScale {
-            // Serialises version numbering for the section.
-            Section::whereKey($section->id)->lockForUpdate()->first();
-            $version = 1 + (int) GradeScale::where('section_id', $section->id)->where('name', $data['name'])->max('version');
+        // The collation can call two labels equal that PHP does not (A and Á).
+        try {
+            return DB::transaction(function () use ($data, $bands, $section, $actor): GradeScale {
+                // Serialises version numbering for the section.
+                Section::whereKey($section->id)->lockForUpdate()->first();
+                $version = 1 + (int) GradeScale::where('section_id', $section->id)->where('name', $data['name'])->max('version');
 
-            $scale = GradeScale::create(['section_id' => $section->id, 'name' => $data['name'], 'version' => $version]);
-            foreach ($bands as $band) {
-                $scale->bands()->create([
-                    'label' => $band['label'],
-                    'min_score' => $band['min_score'],
-                    'descriptor' => $band['descriptor'] ?? null,
-                ]);
-            }
+                $scale = GradeScale::create(['section_id' => $section->id, 'name' => $data['name'], 'version' => $version]);
+                foreach ($bands as $band) {
+                    $scale->bands()->create([
+                        'label' => $band['label'],
+                        'min_score' => $band['min_score'],
+                        'descriptor' => $band['descriptor'] ?? null,
+                    ]);
+                }
 
-            AuditService::log($actor, 'assessment.grade_scale_created', GradeScale::class, $scale->id, null, $data);
+                AuditService::log($actor, 'assessment.grade_scale_created', GradeScale::class, $scale->id, null, $data);
 
-            return $scale;
-        });
+                return $scale;
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['bands' => 'Each grade needs its own letter and its own lowest score.']);
+        }
     }
 }
