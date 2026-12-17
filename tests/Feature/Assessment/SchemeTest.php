@@ -507,7 +507,7 @@ class SchemeTest extends TestCase
         $admin = $this->user('super_admin');
         $section = Section::factory()->create(['code' => 'spare', 'name' => 'Spare']);
         GradeScale::create(['section_id' => $section->id, 'name' => 'Only', 'version' => 1]);
-        $group = YearGroup::factory()->create(['section_id' => $this->section('igcse')->id]);
+        $group = YearGroup::factory()->create(['section_id' => $this->section('igcse')->id, 'name' => 'Spare year']);
         LevelTermScheme::factory()->create(['year_group_id' => $group->id, 'scheme_version_id' => $this->version('IGCSE')->id]);
 
         foreach ([[DeleteSectionAction::class, $section], [DeleteYearGroupAction::class, $group]] as [$action, $model]) {
