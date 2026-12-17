@@ -77,7 +77,12 @@ export default function SchemeForm({ scheme, sections, gradeScales, ratingScales
     function submit(e: FormEvent) {
         e.preventDefault();
         // New rows take their key from the name; existing keys never change.
-        form.transform((d) => ({ ...d, components: d.components.map((c) => ({ ...c, key: c.key || slug(c.label) })) }));
+        // A ratings scheme has no rows: sending the hidden blank one would fail on fields nobody can see.
+        form.transform((d) => ({
+            ...d,
+            components: ratings ? [] : d.components.map((c) => ({ ...c, key: c.key || slug(c.label) })),
+            report_subject_ids: ratings ? [] : d.report_subject_ids,
+        }));
         form.post(url);
     }
 
@@ -103,7 +108,15 @@ export default function SchemeForm({ scheme, sections, gradeScales, ratingScales
                         options={sections.map((s) => ({ value: String(s.id), label: s.name }))}
                         error={errors.section_id}
                     />
-                    <TextField id="name" label="Name" required maxLength={50} value={data.name} onChange={(v) => setData('name', v)} error={errors.name} />
+                    <TextField
+                        id="name"
+                        label="Name"
+                        required
+                        maxLength={50}
+                        value={data.name}
+                        onChange={(v) => setData('name', v)}
+                        error={errors.name}
+                    />
                     <SelectField
                         id="result_type"
                         label="How the result is worked out"
@@ -229,7 +242,12 @@ export default function SchemeForm({ scheme, sections, gradeScales, ratingScales
                                 </Button>
                             </div>
                         ))}
-                        <Button type="button" variant="outline" className="max-md:h-11" onClick={() => setData('components', [...data.components, blank])}>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="max-md:h-11"
+                            onClick={() => setData('components', [...data.components, blank])}
+                        >
                             Add component
                         </Button>
                     </FormSection>
