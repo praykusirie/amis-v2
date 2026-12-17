@@ -5,6 +5,7 @@ namespace App\Modules\Assessment\Actions;
 use App\Models\User;
 use App\Modules\Assessment\Models\LevelTermScheme;
 use App\Modules\Assessment\Models\SchemeVersion;
+use App\Modules\Assessment\Support\EntryKinds;
 use App\Modules\Assessment\Support\ResultType;
 use App\Modules\Core\Models\CurrentLevelTerm;
 use App\Modules\Core\Models\LevelTerm;
@@ -30,7 +31,8 @@ class LinkSchemeAction
         $version = SchemeVersion::with('scheme')->findOrFail((int) $data['scheme_version_id']);
         $isRatings = $version->scheme->result_type === ResultType::RATINGS;
 
-        if ($version->scheme->section_id !== $yearGroup->section_id || $isRatings !== ($kind !== 'numeric')) {
+        if ($version->scheme->section_id !== $yearGroup->section_id || $isRatings !== ($kind !== 'numeric')
+            || ! in_array($kind, EntryKinds::for($yearGroup->section->code), true)) {
             $this->refuse('scheme_version_id', 'That scheme does not fit this year group and type.');
         }
 
@@ -55,6 +57,8 @@ class LinkSchemeAction
                 'entry_kind' => $kind,
             ]);
             $link->scheme_version_id = $version->id;
+            // Chosen by a person: a new scheme version leaves it where it is.
+            $link->source = 'manual';
             $link->save();
 
             AuditService::log($actor, 'assessment.scheme_linked', LevelTermScheme::class, $link->id, $before, [
@@ -70,7 +74,7 @@ class LinkSchemeAction
 
     private function checkTerm(LevelTerm $levelTerm, YearGroup $yearGroup): void
     {
-        $level = in_array($yearGroup->section->code, ['early_years', 'primary'], true) ? 'primary' : 'secondary';
+        $level = EntryKinds::level($yearGroup->section->code);
         if ($levelTerm->level !== $level) {
             $this->refuse('level_term_id', 'That term belongs to the other school level.');
         }

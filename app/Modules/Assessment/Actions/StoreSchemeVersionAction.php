@@ -5,6 +5,7 @@ namespace App\Modules\Assessment\Actions;
 use App\Models\User;
 use App\Modules\Assessment\Models\AssessmentScheme;
 use App\Modules\Assessment\Models\GradeScale;
+use App\Modules\Assessment\Models\LevelTermScheme;
 use App\Modules\Assessment\Models\RatingScale;
 use App\Modules\Assessment\Models\SchemeVersion;
 use App\Modules\Assessment\Support\ResultCalculator;
@@ -72,9 +73,33 @@ class StoreSchemeVersionAction
                 'components' => $components,
                 'report_subject_ids' => $subjectIds,
             ]);
+            $this->moveDefaultLinks($version, $actor);
 
             return $version;
         });
+    }
+
+    /**
+     * Links that came from a default and have no marks follow the newest version. Closed terms
+     * and hand-picked links stay. The query update skips the model guard, hence whereNull.
+     */
+    private function moveDefaultLinks(SchemeVersion $version, User $actor): void
+    {
+        $links = LevelTermScheme::whereNull('locked_at')->where('source', 'default')
+            ->whereHas('version', fn ($q) => $q->where('assessment_scheme_id', $version->assessment_scheme_id))
+            ->whereHas('levelTerm', fn ($q) => $q->where('status', 'open'))
+            ->lockForUpdate()->get();
+        if ($links->isEmpty()) {
+            return;
+        }
+
+        LevelTermScheme::whereIn('id', $links->modelKeys())->whereNull('locked_at')->update(['scheme_version_id' => $version->id]);
+
+        AuditService::log(
+            $actor, 'assessment.term_links_moved', AssessmentScheme::class, $version->assessment_scheme_id,
+            ['links' => $links->map(fn (LevelTermScheme $l) => $l->auditRow())->all()],
+            ['links' => $links->map(fn (LevelTermScheme $l) => ['scheme_version_id' => $version->id] + $l->auditRow())->all()],
+        );
     }
 
     /** @param  array<string, mixed>  $data */

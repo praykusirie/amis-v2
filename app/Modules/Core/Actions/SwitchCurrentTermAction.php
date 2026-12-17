@@ -3,6 +3,7 @@
 namespace App\Modules\Core\Actions;
 
 use App\Models\User;
+use App\Modules\Assessment\Services\ResolveTermScheme;
 use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\CurrentLevelTerm;
 use App\Modules\Core\Models\LevelTerm;
@@ -80,5 +81,8 @@ class SwitchCurrentTermAction
                 $ptrBefore, ['level_term_id' => $target->id]
             );
         });
+
+        // After the commit: a failure here must not undo the switch.
+        app(ResolveTermScheme::class)->createForTermQuietly($target, $actor->id);
     }
 }

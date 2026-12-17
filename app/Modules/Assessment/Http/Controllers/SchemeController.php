@@ -11,6 +11,7 @@ use App\Modules\Assessment\Http\Requests\StoreSchemeVersionRequest;
 use App\Modules\Assessment\Models\AssessmentScheme;
 use App\Modules\Assessment\Models\GradeScale;
 use App\Modules\Assessment\Models\RatingScale;
+use App\Modules\Assessment\Models\YearGroupSchemeDefault;
 use App\Modules\Assessment\Support\VisibleSections;
 use App\Modules\Core\Models\Subject;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -31,11 +32,18 @@ class SchemeController extends Controller
         $this->authorize('viewAny', AssessmentScheme::class);
         $sections = VisibleSections::for($request->user());
 
+        $schemes = AssessmentScheme::with(self::VERSION_DETAIL)
+            ->whereIn('section_id', $sections->pluck('id'))
+            ->orderBy('section_id')->orderBy('name')
+            ->get();
+        $usedBy = YearGroupSchemeDefault::with('yearGroup')->whereIn('assessment_scheme_id', $schemes->modelKeys())->get()
+            ->sortBy('yearGroup.sort_order')->groupBy('assessment_scheme_id');
+        foreach ($schemes as $scheme) {
+            $scheme->setAttribute('used_by', $usedBy->get($scheme->id)?->pluck('yearGroup.name')->unique()->values()->all() ?? []);
+        }
+
         return Inertia::render('assessment/schemes/index', [
-            'schemes' => AssessmentScheme::with(self::VERSION_DETAIL)
-                ->whereIn('section_id', $sections->pluck('id'))
-                ->orderBy('section_id')->orderBy('name')
-                ->get(),
+            'schemes' => $schemes,
             'sections' => $sections,
         ]);
     }

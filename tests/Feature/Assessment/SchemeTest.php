@@ -462,7 +462,9 @@ class SchemeTest extends TestCase
         $this->link($admin, $this->currentLevelTerm(), 'Year 10', 'numeric', $this->version('IGCSE'));
         $this->actingAs($this->user('head_of_primary', 'early_years', 'primary'));
 
-        $this->get('/assessment/term-schemes')->assertOk()->assertInertia(fn ($page) => $page->has('links', 0));
+        $this->get('/assessment/term-schemes')->assertOk()->assertInertia(fn ($page) => $page->where(
+            'rows', fn ($rows) => collect($rows)->isNotEmpty() && ! collect($rows)->contains('year_group', 'Year 10'),
+        ));
 
         foreach (['grade-scales' => GradeScale::class, 'rating-scales' => RatingScale::class] as $path => $model) {
             $foreign = $model::create(['section_id' => $this->section('igcse')->id, 'name' => 'Foreign', 'version' => 1]);
@@ -533,7 +535,7 @@ class SchemeTest extends TestCase
         $admin = $this->user('admin');
 
         $this->link($admin, $levelTerm, 'Year 10', 'numeric', $this->version('IGCSE'));
-        $this->actingAs($admin)->get('/assessment/term-schemes')->assertInertia(fn ($page) => $page->has('terms', 2));
+        $this->assertDatabaseHas('level_term_schemes', ['level_term_id' => $levelTerm->id, 'source' => 'manual']);
     }
 
     // ── HTTP happy path and malformed input ──────────────────────────────────

@@ -44,13 +44,20 @@ export interface AssessmentScheme {
     name: string;
     result_type: ResultType;
     versions?: SchemeVersion[];
+    /** Year groups whose default this is. Sent by the schemes list only. */
+    used_by?: string[];
 }
 
-export interface LevelTermScheme {
-    id: number;
-    level_term_id: number;
+export interface TermSchemeRow {
     year_group_id: number;
-    entry_kind: EntryKind;
-    scheme_version_id: number;
-    locked_at: string | null;
+    year_group: string;
+    section_id: number;
+    kind: EntryKind;
+    level_term_id: number | null;
+    term: string | null;
+    state: 'locked' | 'open' | 'unpinned' | 'no_default' | 'no_term';
+    can_change: boolean;
+    scheme: string | null;
+    scheme_version_id: number | null;
+    default_scheme_id: number | null;
 }

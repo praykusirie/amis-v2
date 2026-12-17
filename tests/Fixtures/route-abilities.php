@@ -92,6 +92,7 @@ return [
         'assessment.rating-scales.store' => $any('settings.manage'),
         'assessment.term-schemes.index' => $any('settings.manage'),
         'assessment.term-schemes.store' => $any('settings.manage'),
+        'assessment.term-schemes.defaults.store' => $any('settings.manage'),
         'subjects.index' => $any('subjects.manage'),
         'subjects.create' => $any('subjects.manage'),
         'subjects.edit' => $any('subjects.manage'),
