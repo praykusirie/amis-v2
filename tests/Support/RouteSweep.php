@@ -87,6 +87,7 @@ final class RouteSweep
                 'leaveRequest' => $world->leaveRequest,
                 'import' => $world->import,
                 'subject' => $world->subject,
+                'scheme' => $world->scheme,
                 default => 'x',
             };
         }

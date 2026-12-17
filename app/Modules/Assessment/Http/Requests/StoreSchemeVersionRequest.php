@@ -28,4 +28,15 @@ class StoreSchemeVersionRequest extends FormRequest
             'report_subject_ids.*' => ['integer', 'distinct'],
         ];
     }
+
+    /** @return array<string, string> */
+    public function attributes(): array
+    {
+        return [
+            'components.*.key' => 'component name',
+            'components.*.label' => 'component name',
+            'components.*.weight' => 'weight',
+            'components.*.group_key' => 'group',
+        ];
+    }
 }

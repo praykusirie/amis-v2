@@ -3,6 +3,7 @@
 namespace Tests\Support;
 
 use App\Models\User;
+use App\Modules\Assessment\Models\AssessmentScheme;
 use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\ClassStaff;
 use App\Modules\Core\Models\Enrollment;
@@ -43,6 +44,8 @@ final class World
 
     public Subject $subject;
 
+    public AssessmentScheme $scheme;
+
     public User $teacher;
 
     public User $homeroom;
@@ -80,6 +83,8 @@ final class World
             'class_id' => $this->schoolClass->id,
         ]);
         $this->subject = Subject::factory()->create(['section_id' => $this->section->id]);
+
+        $this->scheme = AssessmentScheme::factory()->create(['section_id' => $this->section->id]);
 
         $this->teacher = User::factory()->create();
         $this->teacher->assignRole('subject_teacher');

@@ -17,7 +17,11 @@ trait Immutable
         static::deleting($refuse);
     }
 
-    /** touch() skips the updating event when nothing is dirty, so refuse it here too. */
+    /**
+     * touch() skips the updating event when nothing is dirty, so refuse it here too.
+     *
+     * @param  string|array<int, string>|null  $attribute
+     */
     public function touch($attribute = null): never
     {
         throw new LogicException(static::class.' rows are immutable: create a new version.');

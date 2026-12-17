@@ -24,4 +24,14 @@ class StoreGradeScaleRequest extends FormRequest
             'bands.*.descriptor' => ['nullable', 'string', 'max:100'],
         ];
     }
+
+    /** @return array<string, string> */
+    public function attributes(): array
+    {
+        return [
+            'bands.*.label' => 'grade',
+            'bands.*.min_score' => 'lowest score',
+            'bands.*.descriptor' => 'description',
+        ];
+    }
 }

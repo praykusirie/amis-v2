@@ -24,4 +24,14 @@ class StoreRatingScaleRequest extends FormRequest
             'options.*.legend' => ['nullable', 'string', 'max:50'],
         ];
     }
+
+    /** @return array<string, string> */
+    public function attributes(): array
+    {
+        return [
+            'options.*.label' => 'rating name',
+            'options.*.description' => 'description',
+            'options.*.legend' => 'legend',
+        ];
+    }
 }
