@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             RolesAndPermissionsSeeder::class,
             AcademicYearSeeder::class,
             YearGroupSeeder::class,
+            AssessmentSchemeSeeder::class,
         ]);
     }
 }

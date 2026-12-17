@@ -1,0 +1,26 @@
+<?php
+
+use App\Modules\Assessment\Http\Controllers\GradeScaleController;
+use App\Modules\Assessment\Http\Controllers\RatingScaleController;
+use App\Modules\Assessment\Http\Controllers\SchemeController;
+use App\Modules\Assessment\Http\Controllers\TermSchemeController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['web', 'auth'])->prefix('assessment')->name('assessment.')->group(function () {
+    Route::get('schemes', [SchemeController::class, 'index'])->name('schemes.index');
+    Route::get('schemes/create', [SchemeController::class, 'create'])->name('schemes.create');
+    Route::post('schemes', [SchemeController::class, 'store'])->name('schemes.store');
+    Route::get('schemes/{scheme}/versions/create', [SchemeController::class, 'createVersion'])->name('schemes.versions.create');
+    Route::post('schemes/{scheme}/versions', [SchemeController::class, 'storeVersion'])->name('schemes.versions.store');
+
+    Route::get('grade-scales', [GradeScaleController::class, 'index'])->name('grade-scales.index');
+    Route::get('grade-scales/create', [GradeScaleController::class, 'create'])->name('grade-scales.create');
+    Route::post('grade-scales', [GradeScaleController::class, 'store'])->name('grade-scales.store');
+
+    Route::get('rating-scales', [RatingScaleController::class, 'index'])->name('rating-scales.index');
+    Route::get('rating-scales/create', [RatingScaleController::class, 'create'])->name('rating-scales.create');
+    Route::post('rating-scales', [RatingScaleController::class, 'store'])->name('rating-scales.store');
+
+    Route::get('term-schemes', [TermSchemeController::class, 'index'])->name('term-schemes.index');
+    Route::post('term-schemes', [TermSchemeController::class, 'store'])->name('term-schemes.store');
+});

@@ -23,6 +23,12 @@ class DeleteYearGroupAction
                 );
             }
 
+            if (DB::table('level_term_schemes')->where('year_group_id', $locked->id)->exists()) {
+                throw new \InvalidArgumentException(
+                    "Cannot delete year group '{$locked->name}' while assessment schemes are set for it."
+                );
+            }
+
             $before = $locked->toArray();
             $locked->delete();
 

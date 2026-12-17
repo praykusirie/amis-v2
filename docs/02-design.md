@@ -77,7 +77,10 @@ Core tables:
 - Structure: `sections` → `year_groups` → `classes`; `academic_years` → `terms` (locked, results_released, edit windows).
 - People: `users`, `staff_profiles`, `students`, `guardians` (user_id, student_id, relation, is_primary, is_fee_payer), `student_enrollments` (student × class × year).
 - Teaching: `subjects` (per section), `teacher_assignments` (teacher × class × subject × year), `class_staff`, `student_subjects`.
-- Assessment: `assessment_schemes`, `scheme_components`, `grade_scales`, `grade_scale_bands`, `scores`, `ratings`, `report_comments`, `comment_rules`, `report_attendance`.
+- Assessment (built): `assessment_schemes` → `scheme_versions` (→ `scheme_components`, `scheme_report_subjects`),
+  `grade_scales`/`grade_scale_bands`, `rating_scales`/`rating_scale_options`, `level_term_schemes` (term × year group × entry kind).
+  Versions and scales are never updated or deleted; a change is a new version. A link locks on the first mark.
+- Assessment (planned): `grade_scales`, `grade_scale_bands`, `scores`, `ratings`, `report_comments`, `comment_rules`, `report_attendance`.
 - Reporting: `report_templates`, `report_cards` (draft/approved/published/sent, pdf_path, data_hash), `report_dispatches`.
 - Carried over from v1: attendance, admissions, SIS (health, SEN, discipline, clearance), planning, homework, examinations, finance, messaging, branding, signatures, audit_events, trash_items.
 

@@ -29,6 +29,14 @@ class DeleteSectionAction
                 );
             }
 
+            foreach (['grade_scales', 'rating_scales', 'assessment_schemes'] as $table) {
+                if (DB::table($table)->where('section_id', $locked->id)->exists()) {
+                    throw new \InvalidArgumentException(
+                        "Cannot delete section '{$locked->name}' while it has assessment schemes or scales."
+                    );
+                }
+            }
+
             $before = $locked->toArray();
             $locked->delete();
 

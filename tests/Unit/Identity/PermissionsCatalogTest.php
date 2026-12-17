@@ -30,6 +30,7 @@ class PermissionsCatalogTest extends TestCase
             'users.edit_others', 'sections.manage', 'rollover.manage', 'stream_transfer.manage', 'files.download',
             'staff.manage', 'staff.roles.assign_limited',
             'students.leave.approve',
+            'settings.manage',
         ], config('permissions_catalog.sensitive'));
         $this->assertSame(
             ['homeroom_teacher', 'assistant_teacher', 'subject_teacher'],

@@ -45,3 +45,7 @@ docs/superpowers/
 # Hook state (stop-check, pre-push-check)
 .claude/.stop-state.json
 .claude/.prepush-pass.json
+
+# Real school data used as local reference. Never commit.
+/resources/database/
+/resources/report_cards/
