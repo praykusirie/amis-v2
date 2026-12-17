@@ -8,6 +8,7 @@ use App\Modules\Core\Models\YearGroup;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use LogicException;
 
 class LevelTermScheme extends Model
 {
@@ -17,6 +18,19 @@ class LevelTermScheme extends Model
     protected $fillable = ['level_term_id', 'year_group_id', 'entry_kind', 'scheme_version_id'];
 
     protected $casts = ['locked_at' => 'datetime'];
+
+    /** Once marks exist the link is fixed for good: nobody may move or remove it. */
+    protected static function booted(): void
+    {
+        $refuse = function (LevelTermScheme $link): void {
+            if ($link->getRawOriginal('locked_at') !== null) {
+                throw new LogicException('This term link is locked: marks have been entered under it.');
+            }
+        };
+
+        static::updating($refuse);
+        static::deleting($refuse);
+    }
 
     /** @return BelongsTo<LevelTerm, $this> */
     public function levelTerm(): BelongsTo

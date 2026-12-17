@@ -5,8 +5,12 @@ namespace App\Modules\Assessment;
 use App\Modules\Assessment\Models\AssessmentScheme;
 use App\Modules\Assessment\Models\GradeScale;
 use App\Modules\Assessment\Models\LevelTermScheme;
+use App\Modules\Assessment\Models\NumericScore;
 use App\Modules\Assessment\Models\RatingScale;
+use App\Modules\Assessment\Models\ResultSnapshot;
 use App\Modules\Assessment\Policies\AssessmentPolicy;
+use App\Modules\Assessment\Policies\NumericScorePolicy;
+use App\Modules\Assessment\Policies\ResultSnapshotPolicy;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -20,5 +24,7 @@ class AssessmentServiceProvider extends ServiceProvider
         foreach ([AssessmentScheme::class, GradeScale::class, RatingScale::class, LevelTermScheme::class] as $model) {
             Gate::policy($model, AssessmentPolicy::class);
         }
+        Gate::policy(NumericScore::class, NumericScorePolicy::class);
+        Gate::policy(ResultSnapshot::class, ResultSnapshotPolicy::class);
     }
 }
