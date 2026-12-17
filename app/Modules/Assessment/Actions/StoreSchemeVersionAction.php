@@ -1,0 +1,124 @@
+<?php
+
+namespace App\Modules\Assessment\Actions;
+
+use App\Models\User;
+use App\Modules\Assessment\Models\AssessmentScheme;
+use App\Modules\Assessment\Models\GradeScale;
+use App\Modules\Assessment\Models\RatingScale;
+use App\Modules\Assessment\Models\SchemeVersion;
+use App\Modules\Assessment\Support\ResultType;
+use App\Modules\Core\Models\Subject;
+use App\Modules\Core\Services\AuditService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+
+class StoreSchemeVersionAction
+{
+    /** @param  array<string, mixed>  $data */
+    public function execute(AssessmentScheme $scheme, array $data, User $actor): SchemeVersion
+    {
+        Gate::forUser($actor)->authorize('update', $scheme);
+
+        $ratings = $scheme->result_type === ResultType::RATINGS;
+        $weighted = $scheme->result_type === ResultType::WEIGHTED;
+        $components = $ratings ? [] : array_values($data['components'] ?? []);
+        $subjectIds = $ratings ? [] : array_values(array_map('intval', $data['report_subject_ids'] ?? []));
+
+        $this->checkScale($scheme, $data, $ratings);
+        if (! $ratings) {
+            $this->checkComponents($components, $weighted);
+        }
+        if (Subject::whereIn('id', $subjectIds)->where('section_id', $scheme->section_id)->count() !== count($subjectIds)) {
+            throw ValidationException::withMessages(['report_subject_ids' => 'Report subjects must be different subjects of this section.']);
+        }
+
+        return DB::transaction(function () use ($scheme, $data, $actor, $ratings, $weighted, $components, $subjectIds): SchemeVersion {
+            AssessmentScheme::whereKey($scheme->id)->lockForUpdate()->first();
+            $previous = $scheme->versions()->orderByDesc('version')->first();
+
+            $version = $scheme->versions()->create([
+                'version' => $previous ? $previous->version + 1 : 1,
+                'grade_scale_id' => $ratings ? null : $data['grade_scale_id'],
+                'rating_scale_id' => $ratings ? $data['rating_scale_id'] : null,
+                'missing_policy' => $ratings ? null : $data['missing_policy'],
+                'rounding_steps' => $previous ? $previous->rounding_steps : ResultType::roundingSteps($scheme->result_type),
+                'window_rule' => $previous ? $previous->window_rule : ResultType::windowRule($scheme->result_type),
+                'created_by' => $actor->id,
+            ]);
+
+            foreach ($components as $i => $c) {
+                $version->components()->create([
+                    'key' => $c['key'],
+                    'label' => $c['label'],
+                    'group_key' => $c['group_key'] ?? null,
+                    'weight' => $weighted ? $c['weight'] : null,
+                    'opens_window' => $c['opens_window'] ?? null,
+                    'sort' => $i + 1,
+                ]);
+            }
+            foreach ($subjectIds as $i => $subjectId) {
+                $version->reportSubjects()->create(['subject_id' => $subjectId, 'sort' => $i + 1]);
+            }
+
+            AuditService::log($actor, 'assessment.scheme_version_created', SchemeVersion::class, $version->id, null, [
+                'assessment_scheme_id' => $scheme->id,
+                'version' => $version->version,
+                'grade_scale_id' => $version->grade_scale_id,
+                'rating_scale_id' => $version->rating_scale_id,
+                'missing_policy' => $version->missing_policy,
+                'components' => $components,
+                'report_subject_ids' => $subjectIds,
+            ]);
+
+            return $version;
+        });
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function checkScale(AssessmentScheme $scheme, array $data, bool $ratings): void
+    {
+        $field = $ratings ? 'rating_scale_id' : 'grade_scale_id';
+        $query = $ratings ? RatingScale::query() : GradeScale::query();
+
+        if (! $query->whereKey($data[$field] ?? 0)->where('section_id', $scheme->section_id)->exists()) {
+            throw ValidationException::withMessages([$field => "Choose a scale from this scheme's section."]);
+        }
+        if (! $ratings && ! in_array($data['missing_policy'] ?? null, ['zero', 'skip'], true)) {
+            throw ValidationException::withMessages(['missing_policy' => 'Choose what a missing score counts as.']);
+        }
+    }
+
+    /**
+     * Weights are per part: a group counts once, and its rows carry the same weight.
+     *
+     * @param  array<int, array<string, mixed>>  $components
+     */
+    private function checkComponents(array $components, bool $weighted): void
+    {
+        $keys = array_column($components, 'key');
+        if ($components === [] || count(array_unique($keys)) !== count($keys)) {
+            throw ValidationException::withMessages(['components' => 'Add at least one component, each with its own key.']);
+        }
+        if (! $weighted) {
+            return;
+        }
+
+        $parts = [];
+        foreach ($components as $c) {
+            // Whole hundredths, so 33.33 + 33.33 + 33.34 compares exactly.
+            $weight = (int) round((float) ($c['weight'] ?? 0) * 100);
+            $part = empty($c['group_key']) ? 'k:'.$c['key'] : 'g:'.$c['group_key'];
+            if (($parts[$part] ?? $weight) !== $weight) {
+                throw ValidationException::withMessages(['components' => 'Components in one group must have the same weight (the weight of the whole group).']);
+            }
+            $parts[$part] = $weight;
+        }
+
+        if (array_sum($parts) !== 10000) {
+            $total = array_sum($parts) / 100;
+            throw ValidationException::withMessages(['components' => "Weights must add up to exactly 100 (now {$total}). A group counts once."]);
+        }
+    }
+}
