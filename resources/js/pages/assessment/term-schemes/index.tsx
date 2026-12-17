@@ -113,7 +113,16 @@ export default function TermSchemesIndex({ rows, schemes, note }: Props) {
         ...(row.can_change ? [{ label: 'Change', onSelect: () => setEditing({ row, mode: 'term' }) }] : []),
         { label: 'Default', onSelect: () => setEditing({ row, mode: 'default' }) },
     ];
-    const status = (row: TermSchemeRow) => <StatusPill variant={states[row.state].variant}>{states[row.state].label}</StatusPill>;
+    const status = (row: TermSchemeRow) => (
+        <div className="space-y-1">
+            <StatusPill variant={states[row.state].variant}>{states[row.state].label}</StatusPill>
+            {row.default_scheme_id === null && (
+                <p className="text-muted-foreground text-sm whitespace-normal">
+                    No default yet. Press Default to choose one, or ask an admin to run setup.
+                </p>
+            )}
+        </div>
+    );
     const label = (row: TermSchemeRow) => `${row.year_group}, ${kinds[row.kind]}`;
 
     const columns: Column<TermSchemeRow>[] = [

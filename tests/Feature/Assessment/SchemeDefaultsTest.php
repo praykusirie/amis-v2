@@ -412,14 +412,48 @@ class SchemeDefaultsTest extends TestCase
     public function test_the_command_creates_what_it_can_and_names_the_year_groups_it_cannot(): void
     {
         $this->levelTerm('secondary');
-        YearGroupSchemeDefault::where('year_group_id', $this->group('Year 9')->id)->delete();
+        YearGroup::factory()->create(['section_id' => Section::where('code', 'igcse')->value('id'), 'name' => 'Spare']);
         $this->group('Year 13')->update(['is_active' => false]);
 
-        $this->artisan('assessment:create-term-links')->expectsOutputToContain('Year 9')->assertSuccessful();
+        $this->artisan('assessment:create-term-links')->expectsOutputToContain('Spare')->assertSuccessful();
 
-        $this->assertSame(self::SECONDARY_LINKS - 2, LevelTermScheme::count());
+        $this->assertSame(self::SECONDARY_LINKS - 1, LevelTermScheme::count());
         $event = AuditEvent::where('action', 'assessment.term_links_created')->firstOrFail();
         $this->assertSame(['system', 'assessment:create-term-links'], [$event->actor_name, $event->after_json['triggered_by']]);
+    }
+
+    public function test_the_command_alone_creates_missing_defaults_and_keeps_edited_ones(): void
+    {
+        $this->levelTerm('primary');
+        $this->levelTerm('secondary');
+        $this->copyOfScheme('IGCSE', 'IGCSE Extended');
+        $this->setDefault($this->user('admin'), 'Year 10', 'numeric', 'IGCSE Extended');
+        YearGroupSchemeDefault::where('year_group_id', '!=', $this->group('Year 10')->id)->delete();
+
+        $this->artisan('assessment:create-term-links')->assertSuccessful();
+
+        $this->assertSame(22, YearGroupSchemeDefault::count());
+        $this->assertSame('IGCSE Extended', YearGroupSchemeDefault::where('year_group_id', $this->group('Year 10')->id)->firstOrFail()->scheme->name);
+        $this->assertSame(self::PRIMARY_LINKS + self::SECONDARY_LINKS, LevelTermScheme::count());
+        $events = fn () => AuditEvent::where('action', 'assessment.scheme_defaults_created')->orderByDesc('id')->get();
+        $event = $events()->firstOrFail();
+        $this->assertSame(['system', 'assessment:create-term-links'], [$event->actor_name, $event->after_json['triggered_by']]);
+        $this->assertCount(21, $event->after_json['defaults']);
+        $count = $events()->count();
+
+        $this->artisan('assessment:create-term-links')->assertSuccessful();
+        $this->assertSame(22, YearGroupSchemeDefault::count());
+        $this->assertCount($count, $events());
+    }
+
+    public function test_the_command_names_a_scheme_that_is_missing(): void
+    {
+        YearGroupSchemeDefault::query()->delete();
+        DB::table('assessment_schemes')->where('name', 'Skill-3')->update(['name' => 'Renamed']);
+
+        $this->artisan('assessment:create-term-links')->expectsOutputToContain('Skill-3')->assertSuccessful();
+
+        $this->assertSame(21, YearGroupSchemeDefault::count());
     }
 
     public function test_the_seeder_creates_links_for_the_term_already_current(): void
