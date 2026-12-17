@@ -17,6 +17,9 @@ class LevelTerm extends Model
     /** @use HasFactory<LevelTermFactory> */
     use HasFactory;
 
+    /** Primary assessment periods in the order they open; each keeps the earlier ones open. */
+    public const ASSESSMENT_PERIODS = ['monthly', 'midterm', 'endterm'];
+
     protected $fillable = [
         'term_id',
         'level',
@@ -25,6 +28,7 @@ class LevelTerm extends Model
         'results_released',
         'allow_edit',
         'unlock_until',
+        'current_assessment',
         'updated_by',
     ];
 
@@ -50,10 +54,10 @@ class LevelTerm extends Model
         return $this->belongsTo(User::class, 'updated_by');
     }
 
+    /** Open strictly before unlock_until (stored in UTC); allow_edit on its own opens nothing. */
     public function isEditWindowOpen(): bool
     {
-        return $this->allow_edit
-            || ($this->unlock_until !== null && $this->unlock_until->isFuture());
+        return $this->unlock_until !== null && $this->unlock_until->isFuture();
     }
 
     public function isEditBlocked(): bool
