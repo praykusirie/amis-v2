@@ -7,6 +7,7 @@ use App\Modules\Assessment\Models\AssessmentScheme;
 use App\Modules\Assessment\Models\GradeScale;
 use App\Modules\Assessment\Models\RatingScale;
 use App\Modules\Assessment\Models\SchemeVersion;
+use App\Modules\Assessment\Support\ResultCalculator;
 use App\Modules\Assessment\Support\ResultType;
 use App\Modules\Core\Models\Subject;
 use App\Modules\Core\Services\AuditService;
@@ -85,8 +86,9 @@ class StoreSchemeVersionAction
         if (! $query->whereKey($data[$field] ?? 0)->where('section_id', $scheme->section_id)->exists()) {
             throw ValidationException::withMessages([$field => "Choose a scale from this scheme's section."]);
         }
-        if (! $ratings && ! in_array($data['missing_policy'] ?? null, ['zero', 'skip'], true)) {
-            throw ValidationException::withMessages(['missing_policy' => 'Choose what a missing score counts as.']);
+        if (! $ratings && ($data['missing_policy'] ?? null) !== ResultCalculator::POLICY[$scheme->result_type]) {
+            $meaning = $scheme->result_type === ResultType::WEIGHTED ? 'count as 0' : 'be left out';
+            throw ValidationException::withMessages(['missing_policy' => "For this kind of result a missing score must {$meaning}."]);
         }
     }
 
@@ -103,6 +105,10 @@ class StoreSchemeVersionAction
         }
         if (! $weighted) {
             return;
+        }
+
+        if (array_intersect(array_filter(array_column($components, 'group_key')), $keys) !== []) {
+            throw ValidationException::withMessages(['components' => 'A group cannot have the same name as a component.']);
         }
 
         $parts = [];

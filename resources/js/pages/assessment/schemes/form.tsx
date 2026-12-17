@@ -34,7 +34,6 @@ export default function SchemeForm({ scheme, sections, gradeScales, ratingScales
         result_type: (scheme?.result_type ?? '') as ResultType | '',
         grade_scale_id: String(previous?.grade_scale_id ?? ''),
         rating_scale_id: String(previous?.rating_scale_id ?? ''),
-        missing_policy: (previous?.missing_policy ?? '') as string,
         components: previous?.components?.length
             ? [...previous.components]
                   .sort((a, b) => a.sort - b.sort)
@@ -59,6 +58,8 @@ export default function SchemeForm({ scheme, sections, gradeScales, ratingScales
 
     const ratings = data.result_type === 'ratings_only';
     const weighted = data.result_type === 'weighted_components';
+    // Follows the result type: each type has one valid setting.
+    const missingPolicy = weighted ? 'zero' : 'skip';
     const inSection = <T extends { section_id: number }>(rows: T[]) => rows.filter((r) => String(r.section_id) === data.section_id);
     const scaleOptions = (rows: (GradeScale | RatingScale)[]) =>
         inSection(rows).map((s) => ({ value: String(s.id), label: `${s.name}, version ${s.version}` }));
@@ -99,7 +100,7 @@ export default function SchemeForm({ scheme, sections, gradeScales, ratingScales
                   weight: weighted ? c.weight : '',
                   opens_window: weighted ? '' : c.opens_window,
               }));
-        form.transform((d) => ({ ...d, components, report_subject_ids: ratings ? [] : d.report_subject_ids }));
+        form.transform((d) => ({ ...d, missing_policy: missingPolicy, components, report_subject_ids: ratings ? [] : d.report_subject_ids }));
         form.post(url);
     }
 
@@ -181,12 +182,9 @@ export default function SchemeForm({ scheme, sections, gradeScales, ratingScales
                         label="A missing score"
                         required
                         placeholder="Select"
-                        value={data.missing_policy}
-                        onChange={(v) => setData('missing_policy', v)}
-                        options={[
-                            { value: 'zero', label: 'Counts as 0' },
-                            { value: 'skip', label: 'Is left out of the result' },
-                        ]}
+                        value={missingPolicy}
+                        onChange={() => undefined}
+                        options={[weighted ? { value: 'zero', label: 'Counts as 0' } : { value: 'skip', label: 'Is left out of the result' }]}
                         error={errors.missing_policy}
                     />
 
