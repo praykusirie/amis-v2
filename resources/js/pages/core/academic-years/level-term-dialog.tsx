@@ -38,7 +38,7 @@ export function LevelTermDialog({ kind, levelTermId, name, period, onClose }: Pr
                 <DialogHeader>
                     <DialogTitle>{isWindow ? `Open an edit window for ${name}?` : `Assessment period for ${name}`}</DialogTitle>
                     <DialogDescription>
-                        {window
+                        {isWindow
                             ? 'Staff who may enter these marks can change them until the window ends.'
                             : 'Teachers can enter this period and the earlier ones. Admins and the Head of Primary are not limited.'}
                     </DialogDescription>
