@@ -122,6 +122,22 @@ class ResultCalculatorTest extends TestCase
         $this->assertSame(19, $result['final']);
     }
 
+    public function test_each_classwork_mark_is_rounded_before_the_average(): void
+    {
+        // As v1: 73, 73, 74 -> 73.33 -> 73 -> x25% = 18.25 -> 18. Unrounded marks give 74 and 19.
+        $marks = ['cl1' => 73.4, 'cl2' => 73.4, 'cl3' => 74.4];
+
+        $this->assertSame(18, (new ResultCalculator)->calculate(self::weighted(self::LS), $marks)['final']);
+    }
+
+    public function test_a_score_left_on_an_absent_component_is_not_counted(): void
+    {
+        // Monthly 60 and Endterm 70 -> 65. Counting the 90 would give 73.3.
+        $result = (new ResultCalculator)->calculate(self::mean(), ['monthly' => 60, 'midterm' => 90, 'endterm' => 70], ['midterm']);
+
+        $this->assertSame(65, $result['final']);
+    }
+
     public function test_band_edges(): void
     {
         $grade = fn (array $scale, float $value) => (new ResultCalculator)->grade($value, self::bands($scale))['grade'];
