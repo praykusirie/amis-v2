@@ -26,8 +26,12 @@ use Throwable;
  */
 class ResolveTermScheme
 {
-    /** @throws ValidationException */
-    public function resolve(LevelTerm $levelTerm, YearGroup $yearGroup, string $kind): LevelTermScheme
+    /**
+     * @param  int|string  $triggeredBy  id of the user whose action caused this, or the console command
+     *
+     * @throws ValidationException
+     */
+    public function resolve(LevelTerm $levelTerm, YearGroup $yearGroup, string $kind, int|string $triggeredBy): LevelTermScheme
     {
         $yearGroup->loadMissing('section');
         $code = $yearGroup->section->code;
@@ -40,7 +44,7 @@ class ResolveTermScheme
             return $link;
         }
 
-        return DB::transaction(function () use ($levelTerm, $yearGroup, $kind, $where): LevelTermScheme {
+        return DB::transaction(function () use ($levelTerm, $yearGroup, $kind, $where, $triggeredBy): LevelTermScheme {
             $plan = $this->plan($levelTerm, collect([$yearGroup]), $kind);
             if ($plan['missing'] !== []) {
                 $this->refuse("No default scheme is set for {$yearGroup->name}. Set one on the Term schemes page.");
@@ -58,7 +62,7 @@ class ResolveTermScheme
             } catch (UniqueConstraintViolationException) {
                 return LevelTermScheme::where($where)->sharedLock()->firstOrFail();
             }
-            $this->auditCreated($levelTerm, collect([$link]));
+            $this->auditCreated($levelTerm, collect([$link]), $triggeredBy);
 
             return $link;
         });
@@ -68,11 +72,12 @@ class ResolveTermScheme
      * Every missing link of one term, in a fixed number of queries. What cannot be created
      * is named, not guessed.
      *
+     * @param  int|string  $triggeredBy  as for resolve()
      * @return array{created: int, missing: list<string>, marked: list<string>}
      */
-    public function createForTerm(LevelTerm $levelTerm): array
+    public function createForTerm(LevelTerm $levelTerm, int|string $triggeredBy): array
     {
-        return DB::transaction(function () use ($levelTerm): array {
+        return DB::transaction(function () use ($levelTerm, $triggeredBy): array {
             $yearGroups = YearGroup::with('section')->where('is_active', true)->get()
                 ->filter(fn (YearGroup $g) => EntryKinds::level($g->section->code) === $levelTerm->level)
                 ->values();
@@ -83,7 +88,7 @@ class ResolveTermScheme
                 LevelTermScheme::insert(array_map(fn (array $row) => $row + ['created_at' => $now, 'updated_at' => $now], $plan['create']));
                 $wanted = array_flip(array_map(fn (array $r) => "{$r['year_group_id']}:{$r['entry_kind']}", $plan['create']));
                 $this->auditCreated($levelTerm, LevelTermScheme::where('level_term_id', $levelTerm->id)->get()
-                    ->filter(fn (LevelTermScheme $l) => isset($wanted["{$l->year_group_id}:{$l->entry_kind}"]))->values());
+                    ->filter(fn (LevelTermScheme $l) => isset($wanted["{$l->year_group_id}:{$l->entry_kind}"]))->values(), $triggeredBy);
             }
 
             return ['created' => count($plan['create']), 'missing' => $plan['missing'], 'marked' => $plan['marked']];
@@ -91,10 +96,10 @@ class ResolveTermScheme
     }
 
     /** For the term switch, which must succeed whatever happens here. resolve() covers any gap. */
-    public function createForTermQuietly(LevelTerm $levelTerm): void
+    public function createForTermQuietly(LevelTerm $levelTerm, int|string $triggeredBy): void
     {
         try {
-            $this->createForTerm($levelTerm);
+            $this->createForTerm($levelTerm, $triggeredBy);
         } catch (Throwable $e) {
             report($e);
         }
@@ -167,12 +172,12 @@ class ResolveTermScheme
     }
 
     /** @param  Collection<int, LevelTermScheme>  $links */
-    private function auditCreated(LevelTerm $levelTerm, Collection $links): void
+    private function auditCreated(LevelTerm $levelTerm, Collection $links, int|string $triggeredBy): void
     {
         AuditService::log(
-            null, 'assessment.term_links_created', LevelTermScheme::class, $levelTerm->id,
+            null, 'assessment.term_links_created', LevelTerm::class, $levelTerm->id,
             ['links' => $links->map(fn (LevelTermScheme $l) => ['scheme_version_id' => null] + $l->auditRow())->values()->all()],
-            ['links' => $links->map(fn (LevelTermScheme $l) => $l->auditRow())->values()->all()],
+            ['triggered_by' => $triggeredBy, 'links' => $links->map(fn (LevelTermScheme $l) => $l->auditRow())->values()->all()],
         );
     }
 

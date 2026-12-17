@@ -96,7 +96,7 @@ class SchemeDefaultsTest extends TestCase
 
     private function resolve(LevelTerm $term, string $group, string $kind = 'numeric'): LevelTermScheme
     {
-        return app(ResolveTermScheme::class)->resolve($term, $this->group($group), $kind);
+        return app(ResolveTermScheme::class)->resolve($term, $this->group($group), $kind, 'test');
     }
 
     private function setDefault(User $actor, string $group, string $kind, string $scheme): YearGroupSchemeDefault
@@ -197,8 +197,13 @@ class SchemeDefaultsTest extends TestCase
             ]);
         }
         $actor = $this->user('super_admin');
+        YearGroupSchemeDefault::create(['year_group_id' => $auto->id, 'entry_kind' => 'numeric', 'assessment_scheme_id' => $this->scheme('IGCSE')->id]);
+        $link = LevelTermScheme::where('year_group_id', $auto->id)->firstOrFail();
 
         app(DeleteYearGroupAction::class)->execute($auto, $actor);
+        $before = AuditEvent::where('action', 'delete')->where('entity_type', 'year_group')->firstOrFail()->before_json;
+        $this->assertSame([$link->auditRow()], $before['removed_links']);
+        $this->assertSame([['entry_kind' => 'numeric', 'assessment_scheme_id' => $this->scheme('IGCSE')->id]], $before['removed_defaults']);
         $this->assertRefused(fn () => app(DeleteYearGroupAction::class)->execute($chosen, $actor), \InvalidArgumentException::class);
 
         $this->assertDatabaseMissing('year_groups', ['id' => $auto->id]);
@@ -250,6 +255,8 @@ class SchemeDefaultsTest extends TestCase
         $events = AuditEvent::where('action', 'assessment.term_links_created')->get();
         $this->assertCount(1, $events);
         $this->assertSame('system', $events[0]->actor_name);
+        $this->assertSame('test', $events[0]->after_json['triggered_by']);
+        $this->assertSame([LevelTerm::class, (string) $term->id], [$events[0]->entity_type, $events[0]->entity_id]);
         $this->assertNull($events[0]->before_json['links'][0]['scheme_version_id']);
         $this->assertSame($v2->id, $events[0]->after_json['links'][0]['scheme_version_id']);
     }
@@ -358,6 +365,7 @@ class SchemeDefaultsTest extends TestCase
         $events = AuditEvent::where('action', 'assessment.term_links_created')->get();
         $this->assertCount(1, $events);
         $this->assertCount(self::PRIMARY_LINKS, $events[0]->after_json['links']);
+        $this->assertSame(['system', $admin->id], [$events[0]->actor_name, $events[0]->after_json['triggered_by']]);
 
         $this->artisan('assessment:create-term-links')->assertSuccessful();
         $this->assertSame(self::PRIMARY_LINKS, LevelTermScheme::count());
@@ -367,14 +375,20 @@ class SchemeDefaultsTest extends TestCase
     {
         $this->levelTerm('primary');
         $this->levelTerm('secondary');
-        $year = AcademicYear::factory()->create(['start_date' => now()->addYear(), 'end_date' => now()->addYears(2), 'is_current' => false]);
+        $start = AcademicYear::where('is_current', true)->firstOrFail()->start_date->copy()->addYear();
+        $year = AcademicYear::factory()->create(['year_label' => 'Next', 'start_date' => $start, 'end_date' => $start->copy()->addYear(), 'is_current' => false]);
         $term = Term::factory()->create(['academic_year_id' => $year->id, 'sort_order' => 1]);
         LevelTerm::factory()->create(['term_id' => $term->id, 'level' => 'primary']);
         LevelTerm::factory()->create(['term_id' => $term->id, 'level' => 'secondary']);
 
-        app(SetCurrentAcademicYearAction::class)->execute($year, $this->user('admin'));
+        $admin = $this->user('admin');
+        app(SetCurrentAcademicYearAction::class)->execute($year, $admin);
 
         $this->assertSame(self::PRIMARY_LINKS + self::SECONDARY_LINKS, LevelTermScheme::count());
+        $this->assertSame(
+            [$admin->id, $admin->id],
+            AuditEvent::where('action', 'assessment.term_links_created')->get()->map(fn ($e) => $e->after_json['triggered_by'])->all(),
+        );
     }
 
     public function test_a_failure_while_creating_links_does_not_undo_the_switch(): void
@@ -404,6 +418,8 @@ class SchemeDefaultsTest extends TestCase
         $this->artisan('assessment:create-term-links')->expectsOutputToContain('Year 9')->assertSuccessful();
 
         $this->assertSame(self::SECONDARY_LINKS - 2, LevelTermScheme::count());
+        $event = AuditEvent::where('action', 'assessment.term_links_created')->firstOrFail();
+        $this->assertSame(['system', 'assessment:create-term-links'], [$event->actor_name, $event->after_json['triggered_by']]);
     }
 
     public function test_the_seeder_creates_links_for_the_term_already_current(): void
@@ -438,6 +454,7 @@ class SchemeDefaultsTest extends TestCase
         $this->assertSame([$v1, $v1, $v1], [$closedLink->fresh()->scheme_version_id, $locked->fresh()->scheme_version_id, $manual->fresh()->scheme_version_id]);
         $events = AuditEvent::where('action', 'assessment.term_links_moved')->get();
         $this->assertCount(1, $events);
+        $this->assertSame([AssessmentScheme::class, (string) $this->scheme('IGCSE')->id], [$events[0]->entity_type, $events[0]->entity_id]);
         $this->assertSame([['id' => $moving->id, 'level_term_id' => $current->id, 'year_group_id' => $moving->year_group_id, 'entry_kind' => 'numeric', 'scheme_version_id' => $v1]], $events[0]->before_json['links']);
         $this->assertSame($v2, $events[0]->after_json['links'][0]['scheme_version_id']);
     }
@@ -564,12 +581,12 @@ class SchemeDefaultsTest extends TestCase
         $secondary = $this->levelTerm('secondary');
         YearGroup::whereNotIn('id', [$this->group('Year 10')->id])->update(['is_active' => false]);
         $this->actingAs($admin)->get('/assessment/term-schemes'); // warm the permission cache
-        $oneCreate = $count(fn () => app(ResolveTermScheme::class)->createForTerm($secondary));
+        $oneCreate = $count(fn () => app(ResolveTermScheme::class)->createForTerm($secondary, 'test'));
         $oneRead = $count(fn () => $this->actingAs($admin)->get('/assessment/term-schemes')->assertOk());
 
         YearGroup::query()->update(['is_active' => true]);
         DB::table('level_term_schemes')->delete();
-        $manyCreate = $count(fn () => app(ResolveTermScheme::class)->createForTerm($secondary));
+        $manyCreate = $count(fn () => app(ResolveTermScheme::class)->createForTerm($secondary, 'test'));
         $manyRead = $count(fn () => $this->actingAs($admin)->get('/assessment/term-schemes')->assertOk());
 
         $this->assertSame($oneCreate, $manyCreate);

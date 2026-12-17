@@ -83,6 +83,6 @@ class SwitchCurrentTermAction
         });
 
         // After the commit: a failure here must not undo the switch.
-        app(ResolveTermScheme::class)->createForTermQuietly($target);
+        app(ResolveTermScheme::class)->createForTermQuietly($target, $actor->id);
     }
 }

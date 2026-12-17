@@ -15,7 +15,7 @@ class CreateTermLinksCommand extends Command
     public function handle(ResolveTermScheme $service): int
     {
         foreach (CurrentLevelTerm::with('levelTerm')->get() as $pointer) {
-            $result = $service->createForTerm($pointer->levelTerm);
+            $result = $service->createForTerm($pointer->levelTerm, (string) $this->getName());
             $this->info("{$pointer->level}: {$result['created']} link(s) created.");
             foreach (['missing' => 'No default scheme', 'marked' => 'Has marks but no link'] as $key => $why) {
                 if ($result[$key] !== []) {

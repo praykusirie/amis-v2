@@ -96,7 +96,7 @@ class StoreSchemeVersionAction
         LevelTermScheme::whereIn('id', $links->modelKeys())->whereNull('locked_at')->update(['scheme_version_id' => $version->id]);
 
         AuditService::log(
-            $actor, 'assessment.term_links_moved', LevelTermScheme::class, $version->assessment_scheme_id,
+            $actor, 'assessment.term_links_moved', AssessmentScheme::class, $version->assessment_scheme_id,
             ['links' => $links->map(fn (LevelTermScheme $l) => $l->auditRow())->all()],
             ['links' => $links->map(fn (LevelTermScheme $l) => ['scheme_version_id' => $version->id] + $l->auditRow())->all()],
         );

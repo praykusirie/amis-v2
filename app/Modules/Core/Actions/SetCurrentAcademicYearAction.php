@@ -104,7 +104,7 @@ class SetCurrentAcademicYearAction
 
         // After the commit: a failure here must not undo the switch.
         foreach (CurrentLevelTerm::with('levelTerm')->get() as $pointer) {
-            app(ResolveTermScheme::class)->createForTermQuietly($pointer->levelTerm);
+            app(ResolveTermScheme::class)->createForTermQuietly($pointer->levelTerm, $actor->id);
         }
     }
 }
