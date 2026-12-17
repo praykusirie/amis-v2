@@ -36,6 +36,11 @@ class ResultCalculator
             throw new InvalidArgumentException('Only a primary scheme has absences.');
         }
 
+        // A group is its own part: sharing a component's key would merge the two.
+        if (array_intersect(array_filter(array_column($definition['components'], 'group_key')), $keys) !== []) {
+            throw new InvalidArgumentException('A group cannot have the same name as a component.');
+        }
+
         $scores = [];
         foreach ($keys as $key) {
             $value = $values[$key] ?? null;

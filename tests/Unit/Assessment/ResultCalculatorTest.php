@@ -138,6 +138,16 @@ class ResultCalculatorTest extends TestCase
         $this->assertSame(65, $result['final']);
     }
 
+    public function test_a_group_named_like_a_component_is_refused(): void
+    {
+        // Merged into one part, 100 and 100 would give 50.
+        $definition = self::weighted(self::LS);
+        $definition['components'] = [['key' => 'cl1', 'group_key' => 'endterm', 'weight' => 50], ['key' => 'endterm', 'group_key' => null, 'weight' => 50]];
+
+        $this->expectException(InvalidArgumentException::class);
+        (new ResultCalculator)->calculate($definition, ['cl1' => 100, 'endterm' => 100]);
+    }
+
     public function test_band_edges(): void
     {
         $grade = fn (array $scale, float $value) => (new ResultCalculator)->grade($value, self::bands($scale))['grade'];

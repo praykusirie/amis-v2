@@ -107,6 +107,10 @@ class StoreSchemeVersionAction
             return;
         }
 
+        if (array_intersect(array_filter(array_column($components, 'group_key')), $keys) !== []) {
+            throw ValidationException::withMessages(['components' => 'A group cannot have the same name as a component.']);
+        }
+
         $parts = [];
         foreach ($components as $i => $c) {
             if (! isset($c['weight'])) {

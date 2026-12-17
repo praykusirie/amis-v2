@@ -181,6 +181,36 @@ class CalculationServiceTest extends TestCase
         $this->assertSame([40, false], [$overall['final'], $overall['mixed_versions']]);
     }
 
+    public function test_a_row_that_cannot_be_calculated_is_flagged_without_breaking_the_others(): void
+    {
+        $other = Student::factory()->create();
+        $this->marks(['cl1' => 'absent']);
+        $this->marks(['endterm' => 80], subject: $this->subject('igcse', 'Science'));
+        $this->marks(['endterm' => 80], $other);
+
+        $results = app(CalculationService::class)->results($this->term->id, [$this->student->id, $other->id]);
+        $bad = $results[$this->student->id][$this->maths->id];
+        $this->assertSame([null, true], [$bad['final'], $bad['not_calculable']]);
+        $this->assertSame(40, $results[$other->id][$this->maths->id]['final']);
+
+        $overalls = app(CalculationService::class)->overalls($this->term->id, [$this->student->id, $other->id]);
+        $this->assertNull($overalls[$this->student->id]['final'], 'an overall without the flagged subject would be wrong');
+        $this->assertTrue($overalls[$this->student->id]['not_calculable']);
+        $this->assertSame(40, $overalls[$other->id]['final']);
+    }
+
+    public function test_a_flagged_subject_that_does_not_count_keeps_the_primary_overall(): void
+    {
+        $this->marks(['monthly' => 70], subject: $this->subject('primary', 'Mathematics'), scheme: 'Primary Numeric');
+        $clubs = $this->subject('primary', 'Clubs', 'Activity');
+        $this->marks(['monthly' => 10], subject: $clubs, scheme: 'Primary Numeric');
+        $this->marks(['cl1' => 50], subject: $clubs);
+
+        $overall = app(CalculationService::class)->overalls($this->term->id, [$this->student->id])[$this->student->id];
+
+        $this->assertSame([70, false], [$overall['final'], $overall['mixed_versions']]);
+    }
+
     public function test_the_latest_snapshot_wins_over_the_scores(): void
     {
         $this->marks(['endterm' => 80]);
@@ -341,6 +371,18 @@ class CalculationServiceTest extends TestCase
         $gone = $user('admin');
         $gone->update(['is_active' => false]);
         $this->assertFalse(Gate::forUser($gone)->allows('view', $snapshot));
+    }
+
+    public function test_the_screens_refuse_a_group_named_like_a_component(): void
+    {
+        $this->actingAs(tap(User::factory()->withConfirmedTwoFactor()->create())->assignRole('admin'));
+        $version = $this->version('IGCSE');
+        $row = fn (string $key, ?string $group) => ['key' => $key, 'label' => $key, 'group_key' => $group, 'weight' => 50, 'opens_window' => null];
+
+        $this->post("/assessment/schemes/{$version->assessment_scheme_id}/versions", [
+            'grade_scale_id' => $version->grade_scale_id, 'missing_policy' => 'zero', 'components' => [$row('cl1', 'endterm'), $row('endterm', null)],
+        ])->assertSessionHasErrors('components');
+        $this->assertSame(1, $this->version('IGCSE')->version);
     }
 
     public function test_the_screens_refuse_a_missing_score_setting_the_result_type_does_not_have(): void

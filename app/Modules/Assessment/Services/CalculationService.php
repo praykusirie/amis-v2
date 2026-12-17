@@ -10,6 +10,7 @@ use App\Modules\Assessment\Support\ResultType;
 use App\Modules\Core\Models\Subject;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use InvalidArgumentException;
 
 /**
  * The one way to read a result: the latest snapshot if there is one, otherwise computed from
@@ -50,7 +51,7 @@ class CalculationService
      * Primary: mean of the Academic subjects' averages.
      *
      * @param  list<int>  $studentIds
-     * @return array<int, array<string, mixed>> student id => final, grade, descriptor, mixed_versions
+     * @return array<int, array<string, mixed>> student id => final, grade, descriptor, mixed_versions, not_calculable
      */
     public function overalls(int $levelTermId, array $studentIds): array
     {
@@ -62,20 +63,21 @@ class CalculationService
 
         $overalls = [];
         foreach ($results as $studentId => $subjects) {
-            $mixed = collect($subjects)->contains('mixed_versions', true);
             $primary = collect($subjects)->contains('result_type', ResultType::MEAN);
             $counted = $primary ? array_intersect_key($subjects, $academic->all()) : $subjects;
+            $mixed = collect($counted)->contains('mixed_versions', true);
+            $broken = collect($counted)->contains('not_calculable', true);
             $versionId = collect($counted)->pluck('scheme_version_id')->filter()->max();
 
             $overall = ['final' => null, 'grade' => null, 'descriptor' => null];
-            if (! $mixed && $versionId !== null) {
+            if (! $mixed && ! $broken && $versionId !== null) {
                 $bands = $this->bands($versions->find($versionId));
                 $finals = array_column($counted, 'final');
                 $overall = $primary
                     ? $this->calculator->primaryOverall($finals, $bands)
                     : $this->calculator->secondaryOverall($finals, $bands);
             }
-            $overalls[$studentId] = $overall + ['mixed_versions' => $mixed];
+            $overalls[$studentId] = $overall + ['mixed_versions' => $mixed, 'not_calculable' => $broken];
         }
 
         return $overalls;
@@ -120,12 +122,14 @@ class CalculationService
             'scheme_version_id' => $snapshot->scheme_version_id,
             'source' => 'snapshot',
             'mixed_versions' => false,
+            'not_calculable' => false,
         ];
     }
 
     /**
      * The scheme version comes from the components the scores point at, not from the
      * student's current class. Marks under two versions are flagged, never added together.
+     * A row the calculator refuses is flagged too, so one bad row cannot fail a whole class.
      *
      * @param  Collection<int, NumericScore>  $rows
      * @return array<string, mixed>
@@ -138,11 +142,12 @@ class CalculationService
         $version = $live->first()->component->version;
         $type = $version->scheme->result_type;
 
+        $none = [
+            'result_type' => $type, 'final' => null, 'card_value' => null, 'grade' => null, 'descriptor' => null,
+            'scheme_version_id' => null, 'source' => 'computed', 'mixed_versions' => false, 'not_calculable' => false,
+        ];
         if ($live->unique('component.scheme_version_id')->count() > 1) {
-            return [
-                'result_type' => $type, 'final' => null, 'card_value' => null, 'grade' => null, 'descriptor' => null,
-                'scheme_version_id' => null, 'source' => 'computed', 'mixed_versions' => true,
-            ];
+            return ['mixed_versions' => true] + $none;
         }
 
         $values = [];
@@ -155,15 +160,21 @@ class CalculationService
             }
         }
 
-        $result = $this->calculator->calculate([
-            'result_type' => $type,
-            'missing_policy' => $version->missing_policy,
-            'rounding_steps' => $version->rounding_steps,
-            'components' => $version->components->sortBy('sort')->values()->toArray(),
-            'bands' => $this->bands($version),
-        ], $values, $absent);
+        try {
+            $result = $this->calculator->calculate([
+                'result_type' => $type,
+                'missing_policy' => $version->missing_policy,
+                'rounding_steps' => $version->rounding_steps,
+                'components' => $version->components->sortBy('sort')->values()->toArray(),
+                'bands' => $this->bands($version),
+            ], $values, $absent);
+        } catch (InvalidArgumentException $e) {
+            report($e);
 
-        return $result + ['scheme_version_id' => $version->id, 'source' => 'computed', 'mixed_versions' => false];
+            return ['not_calculable' => true] + $none;
+        }
+
+        return $result + ['scheme_version_id' => $version->id, 'source' => 'computed', 'mixed_versions' => false, 'not_calculable' => false];
     }
 
     /** @return list<array<string, mixed>> */
