@@ -3,6 +3,7 @@
 namespace App\Modules\Core\Policies;
 
 use App\Models\User;
+use App\Modules\Core\Models\CurrentLevelTerm;
 use App\Modules\Core\Models\LevelTerm;
 
 class LevelTermPolicy
@@ -30,6 +31,30 @@ class LevelTermPolicy
     public function manageLevel(User $user, string $level): bool
     {
         return $this->canManageLevel($user, $level);
+    }
+
+    /** Reopening has no time limit, so it is for admins only. */
+    public function reopen(User $user, LevelTerm $levelTerm): bool
+    {
+        return $this->canManageLevel($user, $levelTerm->level) && $user->hasRole(['super_admin', 'admin']);
+    }
+
+    /** Open or close an edit window. */
+    public function manageWindow(User $user, LevelTerm $levelTerm): bool
+    {
+        return $this->canManageLevel($user, $levelTerm->level) && $user->hasRole(['super_admin', 'admin']);
+    }
+
+    /** head_of_primary on the current term only; admins on any primary term. */
+    public function setAssessmentPeriod(User $user, LevelTerm $levelTerm): bool
+    {
+        if ($levelTerm->level !== 'primary' || ! $this->canManageLevel($user, $levelTerm->level)) {
+            return false;
+        }
+
+        return $user->hasRole(['super_admin', 'admin'])
+            || ($user->hasRole('head_of_primary')
+                && CurrentLevelTerm::where('level', $levelTerm->level)->value('level_term_id') === $levelTerm->id);
     }
 
     private function canManageLevel(User $user, string $level): bool

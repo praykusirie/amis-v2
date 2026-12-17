@@ -79,6 +79,7 @@ Core tables:
 - Teaching: `subjects` (per section), `teacher_assignments` (teacher × class × subject × year), `class_staff`, `student_subjects`.
 - Assessment (built): `assessment_schemes` → `scheme_versions` (→ `scheme_components`, `scheme_report_subjects`),
   `grade_scales`/`grade_scale_bands`, `rating_scales`/`rating_scale_options`, `level_term_schemes` (term × year group × entry kind).
+  Entry is open in the current open term of a level, or in a timed edit window (`EntryWindow`); primary also has a per-term assessment period.
   Versions and scales are never updated or deleted; a change is a new version. A link locks on the first mark.
 - Assessment results (built): `numeric_scores` (one row per cell, with a version), `result_snapshots` (frozen, immutable).
   `CalculationService` is the only read path: snapshot first, otherwise `ResultCalculator` over the score rows.

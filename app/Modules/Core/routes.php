@@ -52,6 +52,7 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::post('level-terms/{levelTerm}/unrelease-results', [LevelTermController::class, 'unreleaseResults'])->name('level-terms.unrelease-results');
     Route::post('level-terms/{levelTerm}/open-edit-window', [LevelTermController::class, 'openEditWindow'])->name('level-terms.open-edit-window');
     Route::post('level-terms/{levelTerm}/close-edit-window', [LevelTermController::class, 'closeEditWindow'])->name('level-terms.close-edit-window');
+    Route::post('level-terms/{levelTerm}/assessment-period', [LevelTermController::class, 'setAssessmentPeriod'])->name('level-terms.assessment-period');
 
     // Students — static routes first to avoid {student} matching literal segments
     Route::get('students', [StudentController::class, 'index'])->name('students.index');

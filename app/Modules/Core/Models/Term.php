@@ -42,6 +42,16 @@ class Term extends Model
         return $this->hasMany(LevelTerm::class);
     }
 
+    /**
+     * Sorts terms across academic years.
+     *
+     * @return array{string, int}
+     */
+    public function calendarKey(AcademicYear $year): array
+    {
+        return [$year->start_date->toDateString(), (int) $this->sort_order];
+    }
+
     protected static function newFactory(): TermFactory
     {
         return TermFactory::new();

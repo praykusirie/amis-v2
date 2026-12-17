@@ -52,13 +52,14 @@ return [
         'academic-years.set-current' => $any('academic_years.manage'),
         'terms.store' => $any('terms.manage', ['body' => ['name' => 'Term 9', 'sort_order' => 9, 'start_date' => '2090-09-01', 'end_date' => '2090-12-01']]),
         'terms.update' => $any('terms.manage', ['body' => ['name' => 'Term 8', 'sort_order' => 8, 'start_date' => '2090-09-01', 'end_date' => '2090-12-01']]),
-        'level-terms.open' => $any('level_terms.manage'),
+        'level-terms.open' => $ability('roles', ['super_admin', 'admin']),
         'level-terms.close' => $any('level_terms.manage'),
+        'level-terms.assessment-period' => $ability('roles', ['super_admin', 'admin', 'head_of_primary'], ['body' => ['period' => 'midterm']]),
         'level-terms.switch-current' => $any('level_terms.manage'),
         'level-terms.release-results' => $any('level_terms.manage'),
         'level-terms.unrelease-results' => $any('level_terms.manage'),
-        'level-terms.open-edit-window' => $any('level_terms.manage'),
-        'level-terms.close-edit-window' => $any('level_terms.manage'),
+        'level-terms.open-edit-window' => $ability('roles', ['super_admin', 'admin']),
+        'level-terms.close-edit-window' => $ability('roles', ['super_admin', 'admin']),
 
         // sections, year groups, classes, subjects
         'sections.index' => $any('sections.view'),
