@@ -32,6 +32,25 @@ class LevelTermPolicy
         return $this->canManageLevel($user, $level);
     }
 
+    /** Reopening has no time limit, so it is for admins only. */
+    public function reopen(User $user, LevelTerm $levelTerm): bool
+    {
+        return $this->canManageLevel($user, $levelTerm->level) && $user->hasRole(['super_admin', 'admin']);
+    }
+
+    /** Open or close an edit window. */
+    public function manageWindow(User $user, LevelTerm $levelTerm): bool
+    {
+        return $this->canManageLevel($user, $levelTerm->level) && $user->hasRole(['super_admin', 'admin']);
+    }
+
+    public function setAssessmentPeriod(User $user, LevelTerm $levelTerm): bool
+    {
+        return $levelTerm->level === 'primary'
+            && $this->canManageLevel($user, $levelTerm->level)
+            && $user->hasRole(['super_admin', 'admin', 'head_of_primary']);
+    }
+
     private function canManageLevel(User $user, string $level): bool
     {
         if (! $user->can('level_terms.manage')) {

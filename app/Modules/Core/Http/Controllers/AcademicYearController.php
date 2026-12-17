@@ -42,13 +42,28 @@ class AcademicYearController extends Controller
 
         // One query for the current-term pointer; the level check runs once per level, not per row.
         $user = request()->user();
-        $currentIds = CurrentLevelTerm::pluck('level_term_id')->all();
-        $canSwitch = [];
+        $current = CurrentLevelTerm::with('levelTerm.term.academicYear')->get()->keyBy('level');
+        $can = [];
         foreach ($academicYear->terms as $term) {
             foreach ($term->levelTerms as $levelTerm) {
-                $canSwitch[$levelTerm->level] ??= $user->can('manageLevel', [LevelTerm::class, $levelTerm->level]);
-                $levelTerm->setAttribute('is_current', in_array($levelTerm->id, $currentIds, true));
-                $levelTerm->setAttribute('can_switch', $canSwitch[$levelTerm->level]);
+                $level = $levelTerm->level;
+                $can[$level] ??= [
+                    'switch' => $user->can('manageLevel', [LevelTerm::class, $level]),
+                    'reopen' => $user->can('reopen', $levelTerm),
+                    'window' => $user->can('manageWindow', $levelTerm),
+                    'period' => $user->can('setAssessmentPeriod', $levelTerm),
+                ];
+                $now = $current->get($level)?->levelTerm;
+                $isCurrent = $now?->id === $levelTerm->id;
+                $notLater = $now && $term->calendarKey($academicYear) <= $now->term->calendarKey($now->term->academicYear);
+                $closed = $levelTerm->status === 'closed';
+
+                $levelTerm->setAttribute('is_current', $isCurrent);
+                $levelTerm->setAttribute('can_switch', $can[$level]['switch']);
+                $levelTerm->setAttribute('edit_window_open', $levelTerm->isEditWindowOpen());
+                $levelTerm->setAttribute('can_reopen', $can[$level]['reopen'] && $closed && $isCurrent);
+                $levelTerm->setAttribute('can_window', $can[$level]['window'] && $closed && $notLater);
+                $levelTerm->setAttribute('can_set_period', $can[$level]['period']);
             }
         }
 

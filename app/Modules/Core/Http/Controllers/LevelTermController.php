@@ -8,9 +8,11 @@ use App\Modules\Core\Actions\CloseTermAction;
 use App\Modules\Core\Actions\OpenEditWindowAction;
 use App\Modules\Core\Actions\OpenTermAction;
 use App\Modules\Core\Actions\ReleaseResultsAction;
+use App\Modules\Core\Actions\SetAssessmentPeriodAction;
 use App\Modules\Core\Actions\SwitchCurrentTermAction;
 use App\Modules\Core\Actions\UnreleaseResultsAction;
 use App\Modules\Core\Http\Requests\LevelTermActionRequest;
+use App\Modules\Core\Http\Requests\SetAssessmentPeriodRequest;
 use App\Modules\Core\Models\LevelTerm;
 use Illuminate\Http\RedirectResponse;
 
@@ -24,7 +26,7 @@ class LevelTermController extends Controller
             return redirect()->back()->withErrors(['level_term' => $e->getMessage()]);
         }
 
-        return back();
+        return back()->with('message', 'Term reopened.');
     }
 
     public function close(LevelTermActionRequest $request, LevelTerm $levelTerm, CloseTermAction $action): RedirectResponse
@@ -35,7 +37,7 @@ class LevelTermController extends Controller
             return redirect()->back()->withErrors(['level_term' => $e->getMessage()]);
         }
 
-        return back();
+        return back()->with('message', 'Term closed.');
     }
 
     public function switchCurrent(LevelTermActionRequest $request, LevelTerm $levelTerm, SwitchCurrentTermAction $action): RedirectResponse
@@ -81,7 +83,7 @@ class LevelTermController extends Controller
             return redirect()->back()->withErrors(['minutes' => $e->getMessage()]);
         }
 
-        return back();
+        return back()->with('message', 'Edit window opened.');
     }
 
     public function closeEditWindow(LevelTermActionRequest $request, LevelTerm $levelTerm, CloseEditWindowAction $action): RedirectResponse
@@ -92,6 +94,13 @@ class LevelTermController extends Controller
             return redirect()->back()->withErrors(['level_term' => $e->getMessage()]);
         }
 
-        return back();
+        return back()->with('message', 'Edit window closed.');
+    }
+
+    public function setAssessmentPeriod(SetAssessmentPeriodRequest $request, LevelTerm $levelTerm, SetAssessmentPeriodAction $action): RedirectResponse
+    {
+        $action->execute($levelTerm, $request->validated('period'), $request->user());
+
+        return back()->with('message', 'Assessment period saved.');
     }
 }

@@ -9,10 +9,13 @@ class LevelTermActionRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('manageLevel', [
-            LevelTerm::class,
-            $this->route('levelTerm')?->level,
-        ]);
+        $levelTerm = $this->route('levelTerm');
+
+        return match ($this->route()?->getName()) {
+            'level-terms.open' => $this->user()->can('reopen', $levelTerm),
+            'level-terms.open-edit-window', 'level-terms.close-edit-window' => $this->user()->can('manageWindow', $levelTerm),
+            default => $this->user()->can('manageLevel', [LevelTerm::class, $levelTerm?->level]),
+        };
     }
 
     /**

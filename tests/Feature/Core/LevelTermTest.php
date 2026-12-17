@@ -12,6 +12,7 @@ use App\Modules\Core\Models\Term;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
@@ -42,6 +43,15 @@ class LevelTermTest extends TestCase
             $section = Section::firstOrCreate(['code' => $code], ['name' => $code, 'sort_order' => 0]);
             $user->sections()->attach($section);
         }
+
+        return $user;
+    }
+
+    private function adminUser(): User
+    {
+        $user = User::factory()->withConfirmedTwoFactor()->create();
+        $user->assignRole(Role::firstOrCreate(['name' => 'admin']));
+        $this->grantPermissions($user, 'level_terms.manage');
 
         return $user;
     }
@@ -176,11 +186,10 @@ class LevelTermTest extends TestCase
 
     public function test_edit_window_minutes_below_1_is_rejected(): void
     {
-        $user = $this->userWithSections('primary');
-        $this->grantPermissions($user, 'level_terms.manage');
-        $this->actingAs($user);
+        $this->actingAs($this->adminUser());
 
         $lt = $this->makeLevelTerm('primary', 'closed', true);
+        CurrentLevelTerm::create(['level' => 'primary', 'level_term_id' => $lt->id]);
 
         $this->post(route('level-terms.open-edit-window', $lt), ['minutes' => 0])
             ->assertSessionHasErrors('minutes');
@@ -188,11 +197,10 @@ class LevelTermTest extends TestCase
 
     public function test_edit_window_minutes_above_4320_is_rejected(): void
     {
-        $user = $this->userWithSections('primary');
-        $this->grantPermissions($user, 'level_terms.manage');
-        $this->actingAs($user);
+        $this->actingAs($this->adminUser());
 
         $lt = $this->makeLevelTerm('primary', 'closed', true);
+        CurrentLevelTerm::create(['level' => 'primary', 'level_term_id' => $lt->id]);
 
         $this->post(route('level-terms.open-edit-window', $lt), ['minutes' => 4321])
             ->assertSessionHasErrors('minutes');
@@ -200,11 +208,10 @@ class LevelTermTest extends TestCase
 
     public function test_open_edit_window_sets_allow_edit_and_unlock_until(): void
     {
-        $user = $this->userWithSections('primary');
-        $this->grantPermissions($user, 'level_terms.manage');
-        $this->actingAs($user);
+        $this->actingAs($this->adminUser());
 
         $lt = $this->makeLevelTerm('primary', 'closed', true);
+        CurrentLevelTerm::create(['level' => 'primary', 'level_term_id' => $lt->id]);
 
         $this->post(route('level-terms.open-edit-window', $lt), ['minutes' => 60])->assertRedirect();
 
