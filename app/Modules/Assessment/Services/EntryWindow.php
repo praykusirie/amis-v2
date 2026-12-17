@@ -33,7 +33,9 @@ class EntryWindow
             throw new EntryLockedException('Marks entry is closed for this term. Ask an administrator to open an edit window.');
         }
 
-        if ($component === null || $component->loadMissing('version')->version->window_rule !== self::CUMULATIVE
+        // A component set to "Any time" (null) has no period, and only primary has periods.
+        if ($component?->opens_window === null || $levelTerm->level !== 'primary'
+            || $component->loadMissing('version')->version->window_rule !== self::CUMULATIVE
             || $actor->hasRole(['super_admin', 'admin', 'head_of_primary'])) {
             return;
         }
@@ -41,7 +43,7 @@ class EntryWindow
         $periods = LevelTerm::ASSESSMENT_PERIODS;
         $opens = array_search($component->opens_window, $periods, true);
         $now = array_search($levelTerm->current_assessment, $periods, true);
-        // An unset period is the first one; a component with no period stays closed.
+        // An unset period is the first one.
         if ($opens === false || $opens > (int) $now) {
             throw new EntryLockedException('These marks are not open yet. They open when the school moves to that assessment period.');
         }

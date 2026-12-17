@@ -114,10 +114,43 @@ class TermLifecycleTest extends TestCase
         $this->assertSame('open', $this->primary['current']->fresh()->status);
     }
 
-    public function test_heads_still_close_and_closing_ends_a_window(): void
+    public function test_heads_still_close_an_open_term(): void
     {
-        $this->send($this->user('admin'), 'open-edit-window', 'current', ['minutes' => 60]);
+        $this->primary['current']->update(['status' => 'open']);
         $this->send($this->user('head_of_primary', 'primary'), 'close', 'current')->assertSessionHasNoErrors();
+
+        $this->assertSame('closed', $this->primary['current']->fresh()->status);
+    }
+
+    public function test_closing_an_already_closed_term_cannot_end_an_admins_window(): void
+    {
+        $this->send($this->user('admin'), 'open-edit-window', 'past', ['minutes' => 60]);
+        $this->send($this->user('head_of_primary', 'primary'), 'close', 'past')->assertSessionHasErrors('level_term');
+
+        $this->assertNotNull($this->primary['past']->fresh()->unlock_until);
+    }
+
+    public function test_the_current_year_cannot_be_set_current_again(): void
+    {
+        LevelTerm::factory()->create(['term_id' => $this->primary['past']->term_id, 'level' => 'secondary']);
+
+        $this->actingAs($this->user('admin'))->post(route('academic-years.set-current', $this->year))->assertSessionHasErrors();
+
+        $this->assertSame($this->primary['current']->id, CurrentLevelTerm::where('level', 'primary')->value('level_term_id'));
+    }
+
+    public function test_a_new_year_ends_windows_left_on_the_old_one(): void
+    {
+        $next = AcademicYear::factory()->create([
+            'start_date' => $this->year->start_date->addYear(), 'end_date' => $this->year->end_date->addYear(),
+        ]);
+        $term = Term::factory()->create(['academic_year_id' => $next->id, 'sort_order' => 1]);
+        foreach (['primary', 'secondary'] as $level) {
+            LevelTerm::factory()->create(['term_id' => $term->id, 'level' => $level]);
+        }
+        $this->send($this->user('admin'), 'open-edit-window', 'current', ['minutes' => 60]);
+
+        $this->actingAs($this->user('admin'))->post(route('academic-years.set-current', $next))->assertSessionHasNoErrors();
 
         $this->assertNull($this->primary['current']->fresh()->unlock_until);
     }

@@ -156,7 +156,7 @@ class EntryWindowTest extends TestCase
         yield 'midterm, midterm' => ['midterm', 'midterm', 'subject_teacher', true];
         yield 'midterm, endterm' => ['midterm', 'endterm', 'subject_teacher', false];
         yield 'endterm, all open' => ['endterm', 'endterm', 'homeroom_teacher', true];
-        yield 'unknown component window' => ['endterm', null, 'subject_teacher', false];
+        yield 'component set to any time' => [null, null, 'subject_teacher', true];
         yield 'admin never blocked' => ['monthly', 'endterm', 'admin', true];
         yield 'super_admin never blocked' => ['monthly', 'endterm', 'super_admin', true];
         yield 'head_of_primary never blocked' => ['monthly', 'endterm', 'head_of_primary', true];
@@ -169,6 +169,15 @@ class EntryWindowTest extends TestCase
         $levelTerm = $this->levelTerm(true, 'open', period: $period);
 
         $this->assertSame($allowed, $this->allowed($levelTerm, $this->user($role), $this->scored('cumulative_assessment', $opens)));
+    }
+
+    public function test_secondary_terms_have_no_period(): void
+    {
+        $levelTerm = $this->levelTerm(true, 'open');
+        $levelTerm->update(['level' => 'secondary']);
+        CurrentLevelTerm::query()->update(['level' => 'secondary']);
+
+        $this->assertTrue($this->allowed($levelTerm, $this->user('subject_teacher'), $this->scored('cumulative_assessment', 'endterm')));
     }
 
     public function test_other_window_rules_have_no_period(): void

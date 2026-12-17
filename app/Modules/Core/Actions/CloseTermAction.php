@@ -7,6 +7,7 @@ use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Services\AuditService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use InvalidArgumentException;
 
 class CloseTermAction
 {
@@ -16,6 +17,10 @@ class CloseTermAction
 
         DB::transaction(function () use ($levelTerm, $actor): void {
             $term = LevelTerm::whereKey($levelTerm->id)->lockForUpdate()->firstOrFail();
+            // Closing again would end an admin's edit window.
+            if ($term->status === 'closed') {
+                throw new InvalidArgumentException('This term is already closed.');
+            }
             $before = $term->toArray();
             $term->update([
                 'status' => 'closed',

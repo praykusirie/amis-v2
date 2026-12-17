@@ -26,6 +26,11 @@ class SetCurrentAcademicYearAction
             );
         }
 
+        // Setting it again would send both levels back to Term 1 with no time limit.
+        if ($currentYear && $target->is($currentYear)) {
+            throw new InvalidArgumentException("{$target->year_label} is already the current year.");
+        }
+
         // Verify sort_order=1 term / both levels exist in the target year before touching anything.
         foreach (['primary', 'secondary'] as $level) {
             $term1 = Term::where('academic_year_id', $target->id)
@@ -48,11 +53,14 @@ class SetCurrentAcademicYearAction
         }
 
         DB::transaction(function () use ($target, $actor) {
+            // Pointers first, the order mark saves lock them, so a switch cannot deadlock one.
+            CurrentLevelTerm::query()->lockForUpdate()->get();
+
             // Close and lock each level's current term.
             foreach (['primary', 'secondary'] as $level) {
                 $curr = CurrentLevelTerm::where('level', $level)->with('levelTerm')->first();
 
-                if ($curr && $curr->levelTerm && $curr->levelTerm->status === 'open') {
+                if ($curr && $curr->levelTerm && ($curr->levelTerm->status === 'open' || $curr->levelTerm->unlock_until !== null)) {
                     $before = $curr->levelTerm->toArray();
                     $curr->levelTerm->update([
                         'status' => 'closed',
