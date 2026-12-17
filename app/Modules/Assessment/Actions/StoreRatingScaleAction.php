@@ -24,12 +24,8 @@ class StoreRatingScaleAction
         Gate::forUser($actor)->authorize('create', [RatingScale::class, $section]);
 
         $options = array_values($data['options']);
-        $labels = array_map(fn ($o) => mb_strtolower((string) $o['label']), $options);
-        if (count(array_unique($labels)) !== count($labels)) {
-            throw ValidationException::withMessages(['options' => 'Each rating needs its own name.']);
-        }
 
-        // The collation can call two labels equal that PHP does not (A and Á).
+        // The unique index is the duplicate check: its collation also treats accented spellings as equal.
         try {
             return DB::transaction(function () use ($data, $options, $section, $actor): RatingScale {
                 // Serialises version numbering for the section.
