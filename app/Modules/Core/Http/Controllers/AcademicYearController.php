@@ -51,7 +51,6 @@ class AcademicYearController extends Controller
                     'switch' => $user->can('manageLevel', [LevelTerm::class, $level]),
                     'reopen' => $user->can('reopen', $levelTerm),
                     'window' => $user->can('manageWindow', $levelTerm),
-                    'period' => $user->can('setAssessmentPeriod', $levelTerm),
                 ];
                 $now = $current->get($level)?->levelTerm;
                 $isCurrent = $now?->id === $levelTerm->id;
@@ -63,7 +62,8 @@ class AcademicYearController extends Controller
                 $levelTerm->setAttribute('edit_window_open', $levelTerm->isEditWindowOpen());
                 $levelTerm->setAttribute('can_reopen', $can[$level]['reopen'] && $closed && $isCurrent);
                 $levelTerm->setAttribute('can_window', $can[$level]['window'] && $closed && $notLater);
-                $levelTerm->setAttribute('can_set_period', $can[$level]['period']);
+                // Asked only where it can be true (current term, or an admin), so no query per row.
+                $levelTerm->setAttribute('can_set_period', ($isCurrent || $can[$level]['window']) && $user->can('setAssessmentPeriod', $levelTerm));
             }
         }
 

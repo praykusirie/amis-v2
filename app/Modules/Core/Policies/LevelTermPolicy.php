@@ -3,6 +3,7 @@
 namespace App\Modules\Core\Policies;
 
 use App\Models\User;
+use App\Modules\Core\Models\CurrentLevelTerm;
 use App\Modules\Core\Models\LevelTerm;
 
 class LevelTermPolicy
@@ -44,11 +45,16 @@ class LevelTermPolicy
         return $this->canManageLevel($user, $levelTerm->level) && $user->hasRole(['super_admin', 'admin']);
     }
 
+    /** head_of_primary on the current term only; admins on any primary term. */
     public function setAssessmentPeriod(User $user, LevelTerm $levelTerm): bool
     {
-        return $levelTerm->level === 'primary'
-            && $this->canManageLevel($user, $levelTerm->level)
-            && $user->hasRole(['super_admin', 'admin', 'head_of_primary']);
+        if ($levelTerm->level !== 'primary' || ! $this->canManageLevel($user, $levelTerm->level)) {
+            return false;
+        }
+
+        return $user->hasRole(['super_admin', 'admin'])
+            || ($user->hasRole('head_of_primary')
+                && CurrentLevelTerm::where('level', $levelTerm->level)->value('level_term_id') === $levelTerm->id);
     }
 
     private function canManageLevel(User $user, string $level): bool

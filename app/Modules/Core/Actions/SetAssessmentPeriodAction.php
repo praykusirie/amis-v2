@@ -3,6 +3,7 @@
 namespace App\Modules\Core\Actions;
 
 use App\Models\User;
+use App\Modules\Core\Models\CurrentLevelTerm;
 use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Services\AuditService;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,9 @@ class SetAssessmentPeriodAction
         }
 
         DB::transaction(function () use ($levelTerm, $period, $actor): void {
+            // Checked again with the pointer held, so a term switch cannot slip in between.
+            CurrentLevelTerm::where('level', $levelTerm->level)->sharedLock()->get();
+            Gate::forUser($actor)->authorize('setAssessmentPeriod', $levelTerm);
             $term = LevelTerm::whereKey($levelTerm->id)->lockForUpdate()->firstOrFail();
             $before = $term->toArray();
             $term->update([

@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Assessment\Models\AssessmentScheme;
 use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\ClassStaff;
+use App\Modules\Core\Models\CurrentLevelTerm;
 use App\Modules\Core\Models\Enrollment;
 use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Models\SchoolClass;
@@ -74,6 +75,7 @@ final class World
             ?? AcademicYear::factory()->create(['is_current' => true]);
         $this->term = Term::factory()->create(['academic_year_id' => $this->academicYear->id]);
         $this->levelTerm = LevelTerm::factory()->forLevel($level)->create(['term_id' => $this->term->id]);
+        CurrentLevelTerm::firstOrCreate(['level' => $level], ['level_term_id' => $this->levelTerm->id]);
         $this->yearGroup = YearGroup::factory()->create(['section_id' => $this->section->id]);
         $this->schoolClass = SchoolClass::factory()->create(['year_group_id' => $this->yearGroup->id]);
         $this->student = Student::factory()->create();

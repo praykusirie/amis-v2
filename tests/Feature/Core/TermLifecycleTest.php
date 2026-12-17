@@ -4,6 +4,7 @@ namespace Tests\Feature\Core;
 
 use App\Models\User;
 use App\Modules\Core\Actions\OpenEditWindowAction;
+use App\Modules\Core\Actions\SetAssessmentPeriodAction;
 use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\CurrentLevelTerm;
 use App\Modules\Core\Models\LevelTerm;
@@ -170,6 +171,28 @@ class TermLifecycleTest extends TestCase
 
         $secondary = LevelTerm::factory()->create(['term_id' => $this->primary['current']->term_id, 'level' => 'secondary']);
         $this->actingAs($this->user('admin'))->post(route('level-terms.assessment-period', $secondary), ['period' => 'midterm'])->assertForbidden();
+    }
+
+    public function test_head_of_primary_sets_the_period_on_the_current_term_only(): void
+    {
+        $head = $this->user('head_of_primary', 'primary');
+        foreach (['past', 'future'] as $which) {
+            $this->send($head, 'assessment-period', $which, ['period' => 'endterm'])->assertForbidden();
+            $this->assertNull($this->primary[$which]->fresh()->current_assessment);
+        }
+        foreach (['admin' => 'past', 'super_admin' => 'future'] as $role => $which) {
+            $this->send($this->user($role), 'assessment-period', $which, ['period' => 'endterm'])->assertSessionHasNoErrors();
+            $this->assertSame('endterm', $this->primary[$which]->fresh()->current_assessment);
+        }
+
+        $flags = fn (User $actor) => collect($this->actingAs($actor)->get(route('academic-years.show', $this->year))->viewData('page')['props']['academicYear']['terms'])
+            ->pluck('level_terms.0')->pluck('can_set_period')->all();
+        // Terms in order: past, current, future.
+        $this->assertSame([false, true, false], $flags($head));
+        $this->assertSame([true, true, true], $flags($this->user('admin')));
+
+        $this->expectException(AuthorizationException::class);
+        app(SetAssessmentPeriodAction::class)->execute($this->primary['past'], 'monthly', $head);
     }
 
     public function test_the_year_page_says_what_each_person_can_do_and_drops_expired_windows(): void
