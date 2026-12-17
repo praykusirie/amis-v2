@@ -14,7 +14,7 @@ class LevelTermScheme extends Model
     /** @use HasFactory<LevelTermSchemeFactory> */
     use HasFactory;
 
-    protected $fillable = ['level_term_id', 'year_group_id', 'entry_kind', 'scheme_version_id', 'locked_at'];
+    protected $fillable = ['level_term_id', 'year_group_id', 'entry_kind', 'scheme_version_id'];
 
     protected $casts = ['locked_at' => 'datetime'];
 

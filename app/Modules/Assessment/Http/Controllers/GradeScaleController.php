@@ -35,13 +35,14 @@ class GradeScaleController extends Controller
     {
         $this->authorize('create', GradeScale::class);
 
-        $from = GradeScale::with(['bands' => fn ($q) => $q->orderByDesc('min_score')])->find($request->integer('from'));
-        if ($from) {
-            $this->authorize('update', $from);
-        }
+        // Looked up only among the visible sections, so another section's id looks the same as a missing one.
+        $sections = VisibleSections::for($request->user());
+        $from = GradeScale::with(['bands' => fn ($q) => $q->orderByDesc('min_score')])
+            ->whereIn('section_id', $sections->pluck('id'))
+            ->find($request->integer('from'));
 
         return Inertia::render('assessment/grade-scales/form', [
-            'sections' => VisibleSections::for($request->user()),
+            'sections' => $sections,
             'from' => $from,
         ]);
     }

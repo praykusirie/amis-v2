@@ -339,7 +339,7 @@ class SchemeTest extends TestCase
         $levelTerm = $this->currentLevelTerm();
         $first = $this->version('IGCSE');
         $second = app(StoreSchemeVersionAction::class)->execute($first->scheme, $this->weighted(20, 30, 50), $admin);
-        $this->link($admin, $levelTerm, 'Year 10', 'numeric', $first)->update(['locked_at' => now()]);
+        $this->link($admin, $levelTerm, 'Year 10', 'numeric', $first)->forceFill(['locked_at' => now()])->save();
 
         try {
             $this->link($admin, $levelTerm, 'Year 10', 'numeric', $second);
@@ -452,6 +452,21 @@ class SchemeTest extends TestCase
         $this->get('/assessment/schemes')->assertOk()->assertInertia(fn ($page) => $page
             ->component('assessment/schemes/index')
             ->has('schemes', 4));
+    }
+
+    public function test_a_head_sees_no_other_sections_links_and_cannot_probe_scale_ids(): void
+    {
+        $admin = $this->user('admin');
+        $this->link($admin, $this->currentLevelTerm(), 'Year 10', 'numeric', $this->version('IGCSE'));
+        $this->actingAs($this->user('head_of_primary', 'early_years', 'primary'));
+
+        $this->get('/assessment/term-schemes')->assertOk()->assertInertia(fn ($page) => $page->has('links', 0));
+
+        foreach (['grade-scales' => GradeScale::class, 'rating-scales' => RatingScale::class] as $path => $model) {
+            $foreign = $model::create(['section_id' => $this->section('igcse')->id, 'name' => 'Foreign', 'version' => 1]);
+            $this->get("/assessment/{$path}/create?from={$foreign->id}")->assertOk()
+                ->assertInertia(fn ($page) => $page->where('from', null));
+        }
     }
 
     // ── HTTP happy path and malformed input ──────────────────────────────────

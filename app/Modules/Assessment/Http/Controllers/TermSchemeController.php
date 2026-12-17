@@ -46,7 +46,9 @@ class TermSchemeController extends Controller
             'versions' => SchemeVersion::with('scheme')
                 ->whereHas('scheme', fn ($q) => $q->whereIn('section_id', $ids))
                 ->orderBy('assessment_scheme_id')->orderByDesc('version')->get(),
-            'links' => LevelTermScheme::whereIn('level_term_id', $terms->pluck('id'))->get(),
+            'links' => LevelTermScheme::whereIn('level_term_id', $terms->pluck('id'))
+                ->whereHas('yearGroup', fn ($q) => $q->whereIn('section_id', $ids))
+                ->get(),
         ]);
     }
 
