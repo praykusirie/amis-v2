@@ -64,11 +64,11 @@ class TermLifecycleTest extends TestCase
         $this->assertNull($this->primary['current']->fresh()->unlock_until);
 
         $this->travelTo('2026-12-17 12:00:00.750000');
-        foreach (['admin', 'super_admin'] as $role) {
-            $this->send($this->user($role), 'open-edit-window', 'current', ['minutes' => 60])->assertSessionHasNoErrors()->assertSessionHas('message');
+        foreach (['admin' => 60, 'super_admin' => 120] as $role => $minutes) {
+            $this->send($this->user($role), 'open-edit-window', 'current', ['minutes' => $minutes])->assertSessionHasNoErrors()->assertSessionHas('message');
         }
         // Whole seconds, UTC; opening again replaced the end time.
-        $this->assertSame('2026-12-17 13:00:00', $this->primary['current']->fresh()->unlock_until->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-17 14:00:00', $this->primary['current']->fresh()->unlock_until->format('Y-m-d H:i:s'));
         $this->assertDatabaseHas('audit_events', ['action' => 'open_edit_window', 'entity_id' => (string) $this->primary['current']->id]);
     }
 

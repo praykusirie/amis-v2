@@ -113,6 +113,19 @@ class EntryWindowTest extends TestCase
         $this->assertFalse($this->allowed($levelTerm, $teacher));
     }
 
+    public function test_a_window_opens_only_its_own_level_and_term(): void
+    {
+        $this->travelTo('2026-12-17 12:00:00');
+        $withWindow = $this->levelTerm(false, 'closed', self::ENDS);
+        $otherLevel = LevelTerm::factory()->closed()->create(['term_id' => $withWindow->term_id, 'level' => 'secondary']);
+        $otherTerm = LevelTerm::factory()->closed()->create(['term_id' => Term::factory(), 'level' => 'primary']);
+        $teacher = $this->user('subject_teacher');
+
+        $this->assertTrue($this->allowed($withWindow, $teacher));
+        $this->assertFalse($this->allowed($otherLevel, $teacher));
+        $this->assertFalse($this->allowed($otherTerm, $teacher));
+    }
+
     public function test_the_old_flag_alone_opens_nothing(): void
     {
         $levelTerm = $this->levelTerm(true, 'closed');
