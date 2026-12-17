@@ -431,6 +431,39 @@ class SchemeDefaultsTest extends TestCase
         $this->assertSame(self::SECONDARY_LINKS, LevelTermScheme::count());
     }
 
+    public function test_a_link_saved_while_the_batch_runs_does_not_lose_the_others(): void
+    {
+        $term = $this->levelTerm();
+        $version = $this->latest('IGCSE')->id;
+        $raced = false;
+        DB::connection()->beforeExecuting(function (string $sql) use (&$raced, $term, $version): void {
+            if (! $raced && str_starts_with($sql, 'insert into `level_term_schemes`')) {
+                $raced = true;
+                DB::table('level_term_schemes')->insert([
+                    'level_term_id' => $term->id, 'year_group_id' => $this->group('Year 10')->id,
+                    'entry_kind' => 'numeric', 'scheme_version_id' => $version,
+                ]);
+            }
+        });
+
+        app(ResolveTermScheme::class)->createForTerm($term, 'test');
+
+        $this->assertTrue($raced);
+        $this->assertSame(self::SECONDARY_LINKS, LevelTermScheme::count());
+    }
+
+    public function test_a_section_added_later_can_still_be_given_a_marks_scheme(): void
+    {
+        $section = Section::create(['code' => 'sixth_form', 'name' => 'Sixth Form', 'sort_order' => 9, 'is_active' => true]);
+        $group = YearGroup::factory()->create(['section_id' => $section->id, 'name' => 'Upper Sixth']);
+        $scheme = AssessmentScheme::create(['section_id' => $section->id, 'name' => 'Sixth', 'result_type' => 'weighted_components']);
+        $this->latest('A-Level')->replicate()->fill(['assessment_scheme_id' => $scheme->id])->save();
+
+        $this->setDefault($this->user('admin'), 'Upper Sixth', 'numeric', 'Sixth');
+
+        $this->assertSame($group->id, $this->resolve($this->levelTerm(), 'Upper Sixth')->year_group_id);
+    }
+
     // ── R5, R6 versions and default changes ──────────────────────────────────
 
     public function test_a_new_version_moves_only_unlocked_default_links_of_open_terms(): void
@@ -553,6 +586,22 @@ class SchemeDefaultsTest extends TestCase
         $this->newVersion('IGCSE');
         $this->actingAs($admin)->get('/assessment/term-schemes')
             ->assertInertia(fn (AssertableInertia $p) => $p->where('note.action', 'moved')->where('note.count', 2));
+    }
+
+    public function test_the_note_counts_both_levels_and_skips_other_sections_changes(): void
+    {
+        $this->levelTerm('primary');
+        $this->levelTerm('secondary');
+        $head = $this->user('head_of_primary', 'primary');
+        $this->artisan('assessment:create-term-links');
+
+        $this->actingAs($this->user('admin'))->get('/assessment/term-schemes')
+            ->assertInertia(fn (AssertableInertia $p) => $p->where('note.count', self::PRIMARY_LINKS + self::SECONDARY_LINKS));
+
+        // A later secondary change must not hide the head's own note.
+        $this->newVersion('IGCSE');
+        $this->actingAs($head)->get('/assessment/term-schemes')
+            ->assertInertia(fn (AssertableInertia $p) => $p->where('note.action', 'created')->where('note.count', 12));
     }
 
     public function test_the_schemes_screen_says_which_year_groups_use_each_scheme(): void

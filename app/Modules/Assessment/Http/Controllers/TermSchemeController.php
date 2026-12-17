@@ -84,7 +84,7 @@ class TermSchemeController extends Controller
         return Inertia::render('assessment/term-schemes/index', [
             'rows' => $rows,
             'schemes' => $schemes,
-            'note' => $this->lastAutomaticChange($yearGroups->pluck('id')),
+            'note' => $this->lastAutomaticChange($yearGroups->pluck('id'), $terms->pluck('level_term_id')),
         ]);
     }
 
@@ -103,26 +103,37 @@ class TermSchemeController extends Controller
     }
 
     /**
-     * The latest batch of links the system created or moved, counted in the sections shown.
+     * What the system last did to links in the sections shown: the links it created for the
+     * current terms (both levels together), or the latest move to a new scheme version.
      *
      * @param  Collection<int, mixed>  $yearGroupIds
+     * @param  Collection<int, mixed>  $currentTermIds
      * @return array{action: string, count: int, at: string|null}|null
      */
-    private function lastAutomaticChange(Collection $yearGroupIds): ?array
+    private function lastAutomaticChange(Collection $yearGroupIds, Collection $currentTermIds): ?array
     {
-        $event = AuditEvent::whereIn('action', ['assessment.term_links_created', 'assessment.term_links_moved'])
-            ->orderByDesc('id')->first();
-        if ($event === null) {
-            return null;
-        }
-        /** @var list<array{year_group_id: int}> $links */
-        $links = $event->after_json['links'] ?? [];
-        $count = count(array_filter($links, fn (array $link) => $yearGroupIds->contains($link['year_group_id'])));
+        $visible = function (AuditEvent $event) use ($yearGroupIds): int {
+            /** @var list<array{year_group_id: int}> $links */
+            $links = $event->after_json['links'] ?? [];
 
-        return $count === 0 ? null : [
-            'action' => str_ends_with($event->action, 'moved') ? 'moved' : 'created',
-            'count' => $count,
-            'at' => $event->created_at?->toIso8601String(),
+            return count(array_filter($links, fn (array $link) => $yearGroupIds->contains($link['year_group_id'])));
+        };
+        $created = AuditEvent::where('action', 'assessment.term_links_created')
+            ->whereIn('entity_id', $currentTermIds->map(fn ($id) => (string) $id))->orderByDesc('id')->get()
+            ->filter(fn (AuditEvent $e) => $visible($e) > 0);
+        // shortcut: the last 50 moves; page further back if one section's move is ever buried deeper.
+        $moved = AuditEvent::where('action', 'assessment.term_links_moved')->orderByDesc('id')->limit(50)->get()
+            ->first(fn (AuditEvent $e) => $visible($e) > 0);
+
+        $latest = $created->first();
+        if ($moved !== null && ($latest === null || $moved->id > $latest->id)) {
+            return ['action' => 'moved', 'count' => $visible($moved), 'at' => $moved->created_at?->toIso8601String()];
+        }
+
+        return $latest === null ? null : [
+            'action' => 'created',
+            'count' => (int) $created->sum($visible),
+            'at' => $latest->created_at?->toIso8601String(),
         ];
     }
 }

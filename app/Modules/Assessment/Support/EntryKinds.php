@@ -13,10 +13,10 @@ class EntryKinds
         'a_level' => ['numeric'],
     ];
 
-    /** @return list<string> */
+    /** @return list<string> A section added later enters marks, the one kind that is safe to assume. */
     public static function for(string $sectionCode): array
     {
-        return self::BY_SECTION[$sectionCode] ?? [];
+        return self::BY_SECTION[$sectionCode] ?? ['numeric'];
     }
 
     /** The level_terms.level a section belongs to. */

@@ -77,6 +77,17 @@ class ResolveTermScheme
      */
     public function createForTerm(LevelTerm $levelTerm, int|string $triggeredBy): array
     {
+        try {
+            return $this->createMissing($levelTerm, $triggeredBy);
+        } catch (UniqueConstraintViolationException) {
+            // A link saved meanwhile rolled the whole batch back; a second pass sees it and skips it.
+            return $this->createMissing($levelTerm, $triggeredBy);
+        }
+    }
+
+    /** @return array{created: int, missing: list<string>, marked: list<string>} */
+    private function createMissing(LevelTerm $levelTerm, int|string $triggeredBy): array
+    {
         return DB::transaction(function () use ($levelTerm, $triggeredBy): array {
             $yearGroups = YearGroup::with('section')->where('is_active', true)->get()
                 ->filter(fn (YearGroup $g) => EntryKinds::level($g->section->code) === $levelTerm->level)
@@ -106,7 +117,8 @@ class ResolveTermScheme
     }
 
     /**
-     * What is missing for these year groups. Locks the default rows, so two creators queue.
+     * What is missing for these year groups. Locks the default rows against a change meanwhile.
+     * A link saved by someone else can still collide; both callers handle the duplicate.
      *
      * @param  Collection<int, YearGroup>  $yearGroups  with section loaded
      * @return array{create: list<array<string, mixed>>, missing: list<string>, marked: list<string>}
