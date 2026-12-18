@@ -110,6 +110,18 @@ class Text
         return [implode(' ', $parts), $last];
     }
 
+    /** d digit, a letter, _ space, - dash, x anything else; cut at $max. Safe to print: it never shows the value. */
+    public static function shape(string $value, int $max = 30): string
+    {
+        return mb_substr((string) preg_replace_callback('/./us', fn ($m) => match (true) {
+            ctype_digit($m[0]) => 'd',
+            preg_match('/^\p{L}$/u', $m[0]) === 1 => 'a',
+            $m[0] === ' ' => '_',
+            $m[0] === '-' => '-',
+            default => 'x',
+        }, $value), 0, $max);
+    }
+
     public static function wordCount(string $full): int
     {
         return count(preg_split('/\s+/u', self::clean($full), -1, PREG_SPLIT_NO_EMPTY) ?: []);
