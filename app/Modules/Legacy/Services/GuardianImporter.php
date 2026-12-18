@@ -53,11 +53,10 @@ class GuardianImporter
 
                 continue;
             }
-            $e164 = $phone !== '' ? GuardianMatcher::normalisePhone($phone) : '';
-            if ($e164 !== '' && ! preg_match('/^\+\d{8,15}$/', $e164)) {
+            $e164 = $phone !== '' ? self::firstUsable($phone) : '';
+            if ($phone !== '' && $e164 === '') {
                 // Only the shape is reported (d digit, a letter, _ space, x anything else), never the number. The raw value is still kept for display.
                 $r->count('phone_shapes', self::shape($phone));
-                $e164 = '';
             }
             $hits = array_values(array_unique(array_filter([$byPhone[$e164] ?? null, $byEmail[$email] ?? null], fn ($v) => $v !== null)));
             if (count($hits) > 1) {
@@ -125,6 +124,19 @@ class GuardianImporter
                 AuditService::log($c->actor, 'legacy.guardians_imported', 'guardian', 'chunk', null, ['links' => count($chunk), 'new_guardians' => count($fresh)]);
             });
         }
+    }
+
+    /** One field may hold several numbers ("0712.. / 0713..", "a and b"): the first one that normalises wins. '' if none does. */
+    private static function firstUsable(string $phone): string
+    {
+        foreach (preg_split('/[\/,;&\r\n]|\b(?:and|or)\b/iu', $phone) ?: [] as $part) {
+            $e164 = GuardianMatcher::normalisePhone($part);
+            if (preg_match('/^\+\d{8,15}$/', $e164)) {
+                return $e164;
+            }
+        }
+
+        return '';
     }
 
     /** d digit, a letter, _ space, - dash, x anything else; cut at 30. */
