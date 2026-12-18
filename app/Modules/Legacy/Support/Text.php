@@ -115,7 +115,11 @@ class Text
         return count(preg_split('/\s+/u', self::clean($full), -1, PREG_SPLIT_NO_EMPTY) ?: []);
     }
 
-    /** [PRIMARY:Migrationdata.js:702-705] @return list<string> */
+    /**
+     * [PRIMARY:Migrationdata.js:702-705]
+     *
+     * @return list<string>
+     */
     public static function tokens(string $s): array
     {
         $s = mb_strtoupper(str_replace(["'", '’', '`'], '', $s));

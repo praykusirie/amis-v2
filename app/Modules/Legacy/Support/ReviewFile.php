@@ -33,7 +33,10 @@ class ReviewFile
         return $real;
     }
 
-    /** @param  list<array<string, string>>  $rows */
+    /**
+     * @param  list<array<string, string>>  $rows
+     * @param  list<string>  $columns
+     */
     public static function write(string $dir, string $name, string $hash, array $rows, array $columns): string
     {
         $path = rtrim($dir, '\\/').DIRECTORY_SEPARATOR.$name;

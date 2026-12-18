@@ -109,7 +109,7 @@ class V1StaffStep
      * @param  array<int, array<string, mixed>>  $people
      * @return list<array{key: string, keep: int, drop: int, strength: string}>
      */
-    private function pairs(array $people, $homerooms): array
+    private function pairs(array $people, mixed $homerooms): array
     {
         $groups = [];
         foreach ($people as $p) {
@@ -137,7 +137,11 @@ class V1StaffStep
         return $out;
     }
 
-    /** @return list<array<string, string>> */
+    /**
+     * @param  array<int|string, mixed>  $people
+     * @param  array<int|string, mixed>  $pairs
+     * @return list<array<string, string>>
+     */
     private function reviewRows(ImportContext $c, array $people, array $pairs): array
     {
         $rows = [];
@@ -197,7 +201,11 @@ class V1StaffStep
         return $rows;
     }
 
-    /** The hash covers what the dry run proposed, never what a person typed. */
+    /**
+     * The hash covers what the dry run proposed, never what a person typed.
+     *
+     * @param  array<int|string, mixed>  $rows
+     */
     private function planHash(array $rows): string
     {
         $parts = array_map(fn ($r) => $r['kind'].'|'.$r['key'].'|'.$r['proposal'], $rows);
@@ -206,7 +214,10 @@ class V1StaffStep
         return sha1(implode("\n", $parts));
     }
 
-    /** @return array<string, string> "KIND|key" => lowercase decision */
+    /**
+     * @param  array<int|string, mixed>  $rows
+     * @return array<string, string> "KIND|key" => lowercase decision
+     */
     private function signOff(ImportContext $c, string $hash, array $rows): array
     {
         if ($c->signOff === null) {
@@ -229,6 +240,11 @@ class V1StaffStep
         return $out;
     }
 
+    /**
+     * @param  array<int|string, mixed>  $people
+     * @param  array<int|string, mixed>  $drops
+     * @param  array<int|string, mixed>  $decisions
+     */
     private function create(ImportContext $c, IdMap $map, array $people, array $drops, array $decisions): void
     {
         $r = $c->report;
@@ -298,6 +314,10 @@ class V1StaffStep
         }
     }
 
+    /**
+     * @param  array<int|string, mixed>  $rows
+     * @param  array<int|string, mixed>  $decisions
+     */
     private function grants(ImportContext $c, IdMap $map, array $rows, array $decisions): void
     {
         $r = $c->report;

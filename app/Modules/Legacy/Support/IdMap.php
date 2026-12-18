@@ -49,6 +49,7 @@ class IdMap
         }
     }
 
+    /** @param  array<int|string, mixed>  $payload */
     public static function checksum(array $payload): string
     {
         return sha1((string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));

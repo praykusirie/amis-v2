@@ -58,7 +58,11 @@ class XlsxTabs
         return $this->tabs[$tab]['rows'] ?? [];
     }
 
-    /** Header names found per tab, flagged missing or unknown. Header names are not personal data. */
+    /**
+     * Header names found per tab, flagged missing or unknown. Header names are not personal data.
+     *
+     * @param  list<string>  $tabs
+     */
     public function reportHeaders(Reporter $r, array $tabs): void
     {
         foreach ($tabs as $tab) {
@@ -85,7 +89,7 @@ class XlsxTabs
     }
 
     /** @return array{headers: list<string>, rows: list<array<string, string>>} */
-    private function readSheet($sheet): array
+    private function readSheet(mixed $sheet): array
     {
         $headers = null;
         $rows = [];

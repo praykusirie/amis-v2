@@ -214,9 +214,9 @@ grid; mobile-first parent portal; WCAG 2.2 AA; text in translation files (Swahil
 
 ## 11. Migration
 - v1 → v2: `php artisan legacy:import-v1` reads a second DB connection `legacy`, de-duplicates, maps
-  text years/terms to IDs, merges parents into users (bcrypt hashes kept), copies files; re-runnable;
+  text years/terms to IDs, merges parents into guardians (no parent logins before Phase 7; staff get an unusable password and must reset it), copies files; re-runnable;
   prints a reconciliation report.
-- Primary Sheet → v2: `php artisan legacy:import-primary <xlsx>`; day-first DOB parsing; Parent2Email.
+- Primary Sheet → v2: `php artisan legacy:import-primary --file=<xlsx>` (dry run unless `--apply`, needs `--confirm-target` and `--actor`); day-first DOB parsing; Parent2Email.
 - Matching by admission number, then email/phone, so siblings share one parent.
 - Cut-over: parallel run, freeze old systems, final import, switch domain.
 

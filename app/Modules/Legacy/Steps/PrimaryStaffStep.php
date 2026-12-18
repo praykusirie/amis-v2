@@ -87,6 +87,10 @@ class PrimaryStaffStep
         $this->write($c, $map, $people, $decisions);
     }
 
+    /**
+     * @param  array<int|string, mixed>  $people
+     * @param  array<int|string, mixed>  $decisions
+     */
     private function write(ImportContext $c, IdMap $map, array $people, array $decisions): void
     {
         $r = $c->report;

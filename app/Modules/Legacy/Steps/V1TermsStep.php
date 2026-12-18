@@ -92,7 +92,7 @@ class V1TermsStep
     }
 
     /** The current secondary term is the lowest open term of the current year. */
-    private function current(ImportContext $c, object $currentYear, $terms): void
+    private function current(ImportContext $c, object $currentYear, mixed $terms): void
     {
         $r = $c->report;
         $open = $terms->where('status', 'open')->sortBy('term')->values();

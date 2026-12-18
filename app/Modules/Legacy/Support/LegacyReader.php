@@ -16,7 +16,7 @@ class LegacyReader
 
     public function has(string $table): bool
     {
-        return $this->connection()->getSchemaBuilder()->hasTable($table);
+        return DB::connection('legacy')->getSchemaBuilder()->hasTable($table);
     }
 
     /** @param  list<string>  $columns
