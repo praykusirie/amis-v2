@@ -7,6 +7,8 @@ use App\Modules\Assessment\Models\AssessmentScheme;
 use App\Modules\Assessment\Models\GradeScale;
 use App\Modules\Assessment\Models\LevelTermScheme;
 use App\Modules\Assessment\Models\RatingScale;
+use App\Modules\Assessment\Models\SchemeCpaCriterion;
+use App\Modules\Assessment\Models\SchemeSubjectYearGroup;
 use App\Modules\Assessment\Models\SchemeVersion;
 use App\Modules\Assessment\Support\ResultCalculator;
 use App\Modules\Assessment\Support\ResultType;
@@ -63,6 +65,9 @@ class StoreSchemeVersionAction
             foreach ($subjectIds as $i => $subjectId) {
                 $version->reportSubjects()->create(['subject_id' => $subjectId, 'sort' => $i + 1]);
             }
+            if ($ratings && $previous) {
+                $this->carryRatingsContent($previous, $version);
+            }
 
             AuditService::log($actor, 'assessment.scheme_version_created', SchemeVersion::class, $version->id, null, [
                 'assessment_scheme_id' => $scheme->id,
@@ -77,6 +82,18 @@ class StoreSchemeVersionAction
 
             return $version;
         });
+    }
+
+    /** A ratings version is never created empty: what the previous one rates and where it is offered comes with it. */
+    private function carryRatingsContent(SchemeVersion $from, SchemeVersion $to): void
+    {
+        $now = now();
+        $criteria = SchemeCpaCriterion::where('scheme_version_id', $from->id)->orderBy('id')->get()
+            ->map(fn (SchemeCpaCriterion $c) => ['scheme_version_id' => $to->id, 'subject_id' => $c->subject_id, 'name' => $c->name, 'description' => $c->description, 'sort' => $c->sort, 'created_at' => $now, 'updated_at' => $now])->all();
+        $offered = SchemeSubjectYearGroup::where('scheme_version_id', $from->id)->orderBy('id')->get()
+            ->map(fn (SchemeSubjectYearGroup $o) => ['scheme_version_id' => $to->id, 'subject_id' => $o->subject_id, 'year_group_id' => $o->year_group_id, 'created_at' => $now, 'updated_at' => $now])->all();
+        SchemeCpaCriterion::insert($criteria);
+        SchemeSubjectYearGroup::insert($offered);
     }
 
     /**
