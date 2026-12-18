@@ -38,7 +38,7 @@ class ClassStaffController extends Controller
         return Inertia::render('teaching/class-staff/overview', [
             'sections' => Section::visibleTo($user)->orderBy('sort_order')->get(['id', 'name']),
             'filters' => ['section_id' => $request->integer('section_id') ?: null],
-            'classes' => $query->get()->map(fn ($c) => array_merge($c->toArray(), ['display_name' => $c->display_name])),
+            'classes' => $query->get(),
             'canAssign' => $user->can('homeroom.assign'),
         ]);
     }

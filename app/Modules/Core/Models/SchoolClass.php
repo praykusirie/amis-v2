@@ -53,6 +53,22 @@ class SchoolClass extends Model
         return $this->hasMany(ClassStaff::class, 'class_id');
     }
 
+    /**
+     * Pages read display_name on every nested class. It is added whenever the year group is
+     * loaded; it never lazy-loads it, so serializing a bare class cannot throw or query.
+     *
+     * @return array<string, mixed>
+     */
+    public function attributesToArray(): array
+    {
+        $attributes = parent::attributesToArray();
+        if ($this->relationLoaded('yearGroup')) {
+            $attributes['display_name'] = $this->display_name;
+        }
+
+        return $attributes;
+    }
+
     public function getDisplayNameAttribute(): string
     {
         $yg = $this->yearGroup;
