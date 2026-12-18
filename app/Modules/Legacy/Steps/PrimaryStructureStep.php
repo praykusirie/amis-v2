@@ -96,6 +96,11 @@ class PrimaryStructureStep
 
             return;
         }
+        if ($lt->status !== 'open') {
+            $r->count('current', 'TERM_NOT_OPEN');
+
+            return;
+        }
         $currentYear = AcademicYear::where('is_current', true)->first();
         if ($currentYear !== null && $currentYear->id !== $year->id) {
             $r->count('current', 'PRIMARY_YEAR_NOT_CURRENT');

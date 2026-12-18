@@ -77,6 +77,12 @@ class PrimaryStudentsStep
 
             $key = Text::nameKey($first, $last);
             $tokens = Text::tokens("{$first} {$last}");
+            if (isset($byKey[$key]) && $dob['iso'] !== null && $live[$byKey[$key]]['dob'] !== null && substr((string) $live[$byKey[$key]]['dob'], 0, 10) !== $dob['iso']) {
+                $r->count('students', 'HOLD_REVIEW', 1, $id);
+                $r->count('hold_reason', 'SAME_NAME_DIFFERENT_DOB');
+
+                continue;
+            }
             if (isset($byKey[$key])) {
                 $r->count('students', $live[$byKey[$key]]['tab'] ? 'SKIP_DUPLICATE_ROW' : 'SKIP_EXISTS', 1, $id);
 

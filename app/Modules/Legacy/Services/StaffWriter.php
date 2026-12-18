@@ -32,14 +32,16 @@ class StaffWriter
             });
         }
 
-        $user = (new CreateStaffAction)->execute(
-            $actor, ['name' => $name, 'email' => $email, 'is_active' => $active], [], $roles[0], $sectionIds, false,
-        );
-        foreach (array_slice($roles, 1) as $role) {
-            (new AssignRoleAction)->execute($actor, $user, $role);
-        }
+        return DB::transaction(function () use ($actor, $name, $email, $active, $roles, $sectionIds): User {
+            $user = (new CreateStaffAction)->execute(
+                $actor, ['name' => $name, 'email' => $email, 'is_active' => $active], [], $roles[0], $sectionIds, false,
+            );
+            foreach (array_slice($roles, 1) as $role) {
+                (new AssignRoleAction)->execute($actor, $user, $role);
+            }
 
-        return $user;
+            return $user;
+        });
     }
 
     /** @param  list<string>  $roles */

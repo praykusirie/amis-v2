@@ -48,6 +48,11 @@ class PrimaryStaffStep
             if ($this->yes($row['IsCPA'] ?? '') || $teaching->has($email)) {
                 $roles[] = 'subject_teacher';
             }
+            if (isset($people[$email])) {
+                $r->count('staff', 'STAFF_DUPLICATE_EMAIL', 1, $id);
+
+                continue;
+            }
             $people[$email] = ['id' => $id, 'name' => $name, 'email' => $email, 'roles' => $roles, 'admin' => $this->yes($row['IsAdmin'] ?? ''), 'active' => $this->yes($row['Active'] ?? '')];
             if ($people[$email]['admin']) {
                 $rows[] = ['kind' => 'PRIMARY_ISADMIN', 'key' => $id, 'legacy_id' => $id, 'name' => $name, 'email' => $email, 'proposal' => 'choose admin|head_of_primary|skip', 'flags' => '', 'decision' => ''];

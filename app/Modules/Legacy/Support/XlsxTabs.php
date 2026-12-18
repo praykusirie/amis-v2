@@ -76,9 +76,11 @@ class XlsxTabs
             $expected = self::EXPECTED[$tab] ?? [];
             $missing = array_values(array_diff($expected, $found));
             $unknown = array_values(array_diff($found, $expected));
-            $r->line("tab {$tab}: headers=[".implode(',', $found).']'
-                .($missing ? ' MISSING=['.implode(',', $missing).']' : '')
-                .($unknown ? ' UNKNOWN=['.implode(',', $unknown).']' : ''));
+            // A sheet with no real header row would print its first data row, so unknown names are shown only when most expected headers were found.
+            $suspect = count($found) - count($unknown) < count($expected) / 2;
+            $r->line("tab {$tab}: ".($suspect ? 'HEADER_ROW_SUSPECT (names withheld)' : 'headers=['.implode(',', $found).']')
+                .($missing && ! $suspect ? ' MISSING=['.implode(',', $missing).']' : '')
+                .($unknown && ! $suspect ? ' UNKNOWN=['.implode(',', $unknown).']' : ''));
             foreach ($missing as $m) {
                 $r->count('headers', 'HEADER_MISSING');
             }

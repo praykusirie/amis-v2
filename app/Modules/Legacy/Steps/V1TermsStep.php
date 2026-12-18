@@ -76,7 +76,13 @@ class V1TermsStep
         $map->put('term', [['legacy_id' => $t->id, 'new_id' => $term->id, 'checksum' => IdMap::checksum([$name])]]);
 
         foreach (['primary', 'secondary'] as $level) {
-            if (LevelTerm::where('term_id', $term->id)->where('level', $level)->exists()) {
+            $existing = LevelTerm::where('term_id', $term->id)->where('level', $level)->first();
+            if ($existing !== null) {
+                if ($past && $existing->status !== 'closed') {
+                    $existing->update(['status' => 'closed', 'is_locked' => true, 'allow_edit' => false, 'unlock_until' => null]);
+                    $r->count('terms', 'PAST_TERM_CLOSED', 1, "term:{$t->id}");
+                }
+
                 continue;
             }
             $state = match (true) {

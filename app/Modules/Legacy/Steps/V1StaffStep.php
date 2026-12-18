@@ -73,6 +73,11 @@ class V1StaffStep
         foreach ($decisions as $k => $d) {
             if (str_starts_with($k, 'MERGE_MANUAL|') && $d === 'yes') {
                 [$keep, $drop] = array_map('intval', explode(':', substr($k, 13)));
+                if ($keep === $drop || isset($drops[$keep]) || in_array($drop, $drops, true)) {
+                    $c->report->count('staff', 'SIGNOFF_MANUAL_MERGE_REFUSED', 1, "user:{$drop}");
+
+                    continue;
+                }
                 if (isset($people[$keep], $people[$drop])) {
                     $drops[$drop] = $keep;
                 }

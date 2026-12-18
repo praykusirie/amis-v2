@@ -40,7 +40,7 @@ class V1StudentsStep
         $considered = 0;
         $badData = 0;
 
-        $c->reader->chunk('students', 'id', max(1, $c->chunk), ['*'], function ($students) use (&$ready, &$considered, &$badData, &$seen, $c, $r, $v1Year, $classMap, $className, $trashed, $known, $taken, $mappedNew) {
+        $c->reader->chunk('students', 'id', max(1, $c->chunk), ['*'], function ($students) use (&$ready, &$considered, &$badData, &$seen, $c, $r, $v1Year, $classMap, $className, $trashed, $known, $taken) {
             $enrol = $c->reader->connection()->table('student_enrollments')->where('academic_year_id', $v1Year)->whereIn('student_id', $students->pluck('id'))->get()
                 ->groupBy('student_id');
             foreach ($students as $s) {
@@ -94,7 +94,7 @@ class V1StudentsStep
                 }
                 $hold = match (true) {
                     $adm === '' => 'NO_ADMISSION',
-                    isset($seen[mb_strtolower($adm)]) || (isset($taken[mb_strtolower($adm)]) && ! isset($mappedNew[$taken[mb_strtolower($adm)]])) => 'ADMISSION_CLASH',
+                    isset($seen[mb_strtolower($adm)]) || isset($taken[mb_strtolower($adm)]) => 'ADMISSION_CLASH',
                     $classId === null => 'CLASS_UNMAPPED',
                     $split === null => 'NAME_NOT_SPLITTABLE',
                     mb_strlen($split[0]) > 100 || mb_strlen($split[1]) > 100 => 'NAME_TOO_LONG',

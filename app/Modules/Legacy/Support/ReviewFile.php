@@ -20,7 +20,7 @@ class ReviewFile
         }
         $real = realpath($dir);
         if ($real === false) {
-            if (! @mkdir($dir, 0775, true) && ! is_dir($dir)) {
+            if (! @mkdir($dir, 0700, true) && ! is_dir($dir)) {
                 throw new LegacyRefused('REVIEW_DIR_UNWRITABLE');
             }
             $real = realpath($dir);
@@ -44,11 +44,18 @@ class ReviewFile
         fwrite($h, "# plan-hash={$hash}\n");
         fputcsv($h, $columns);
         foreach ($rows as $row) {
-            fputcsv($h, array_map(fn ($c) => $row[$c] ?? '', $columns));
+            fputcsv($h, array_map(fn ($c) => in_array($c, ['kind', 'key', 'decision'], true) ? ($row[$c] ?? '') : self::safeCell($row[$c] ?? ''), $columns));
         }
         fclose($h);
+        @chmod($path, 0600);
 
         return $path;
+    }
+
+    /** A spreadsheet runs a cell that starts with = + - @ as a formula, so those cells get a leading quote. */
+    private static function safeCell(string $v): string
+    {
+        return $v !== '' && strpbrk($v[0], "=+-@\t\r") !== false ? "'".$v : $v;
     }
 
     /** @return array{hash: string, rows: list<array<string, string>>} */

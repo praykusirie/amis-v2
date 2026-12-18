@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Legacy;
 
+use App\Models\User;
 use App\Modules\Core\Models\Student;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\LegacyFixture;
@@ -201,5 +202,107 @@ class SafetyAndScaleTest extends LegacyImportTestCase
         [$code] = $this->v1('students', true);
         $this->assertNotSame(0, $code);
         $this->assertSame($before, $this->snapshot());
+    }
+
+    public function test_review_findings_a_past_year_is_closed_even_when_its_level_terms_already_exist(): void
+    {
+        $this->v1Foundation();
+        $past = DB::table('academic_years')->where('year_label', '2025-2026')->value('id');
+        $termIds = DB::table('terms')->where('academic_year_id', $past)->pluck('id');
+        DB::table('level_terms')->whereIn('term_id', $termIds)->update(['status' => 'open', 'is_locked' => false]);
+
+        [, $out] = $this->v1('terms', true);
+
+        $this->assertSame(0, DB::table('level_terms')->whereIn('term_id', $termIds)->where('status', '!=', 'closed')->count());
+        $this->assertStringContainsString('PAST_TERM_CLOSED', $out);
+    }
+
+    public function test_review_findings_a_second_v1_student_with_a_taken_admission_number_is_held_on_a_rerun(): void
+    {
+        $this->v1Foundation();
+        $this->v1('students', true);
+        LegacyFixture::insert('students', ['id' => 3100, 'admission_no' => 'ADM001', 'full_name' => 'Late Comer', 'class_id' => 1, 'dob' => '2012-01-01', 'gender' => 'F']);
+        LegacyFixture::insert('student_enrollments', ['id' => 3100, 'student_id' => 3100, 'academic_year_id' => 2, 'class_id' => 1, 'status' => 'Active']);
+        $before = Student::count();
+
+        [$code, $out] = $this->v1('students', true);
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('ADMISSION_CLASH 1', $out);
+        $this->assertSame($before, Student::count());
+    }
+
+    public function test_review_findings_two_primary_children_with_one_name_and_different_birthdays_go_to_review(): void
+    {
+        $this->v1Foundation();
+        $this->v1('students', true);
+        $this->primary('structure', true);
+        $tabs = LegacyFixture::primaryTabs();
+        $tabs['Students'][] = ['AMISSTD00050', 'Zed', 'Alpha', '01/01/2015', 'M', 'Tanzanian', '', '', '', '', '', '', '', 'Year 1A', 'Numeric', 'Active', ''];
+        LegacyFixture::workbook($this->xlsx, $tabs);
+
+        [, $out] = $this->primary('students', true);
+
+        $this->assertStringContainsString('SAME_NAME_DIFFERENT_DOB 1', $out);
+        $this->assertNull(Student::where('admission_number', 'AMISSTD00050')->first());
+    }
+
+    public function test_review_findings_spreadsheet_formulas_in_review_cells_are_neutralised(): void
+    {
+        LegacyFixture::insert('users', ['id' => 20, 'full_name' => '=HYPERLINK("http://x")', 'email' => 'formula@school.test', 'role' => 'admission_officer', 'is_active' => 1]);
+        LegacyFixture::insert('user_permissions', ['user_id' => 20, 'perm' => 'students.delete']);
+        $this->v1Foundation();
+        $this->v1('staff');
+
+        $csv = file_get_contents($this->reviewDir.'/staff-review.csv');
+        $this->assertStringContainsString("'=HYPERLINK", $csv);
+        $this->assertStringNotContainsString(',"=HYPERLINK', $csv);
+        $this->assertStringNotContainsString(',=HYPERLINK', $csv);
+    }
+
+    public function test_review_findings_a_sheet_without_a_header_row_prints_no_cell_values(): void
+    {
+        $tabs = LegacyFixture::primaryTabs();
+        $tabs['Students'][0] = ['Ann', 'Mushi', 'ann.mushi@example.test'];
+        LegacyFixture::workbook($this->xlsx, $tabs);
+
+        [, $out] = $this->primary('structure');
+
+        $this->assertStringContainsString('HEADER_ROW_SUSPECT', $out);
+        $this->assertStringNotContainsString('Mushi', $out);
+        $this->assertStringNotContainsString('example.test', $out);
+    }
+
+    public function test_review_findings_a_forged_manual_merge_cannot_drop_an_account_into_itself(): void
+    {
+        $this->v1Foundation();
+        $path = $this->signedStaffFile(['MERGE' => 'yes']);
+        $h = fopen($path, 'rb');
+        fgets($h);
+        $cols = fgetcsv($h);
+        fclose($h);
+        $o = fopen($path, 'ab');
+        fputcsv($o, array_map(fn ($c) => match ($c) {
+            'kind' => 'MERGE_MANUAL', 'key' => '4:4', 'decision' => 'yes', default => ''
+        }, $cols));
+        fclose($o);
+
+        [, $out] = $this->v1('staff', true, ['--sign-off' => $path]);
+
+        $this->assertStringContainsString('SIGNOFF_MANUAL_MERGE_REFUSED 1', $out);
+        $this->assertNotNull(User::where('email', 'head@school.test')->first());
+    }
+
+    public function test_review_findings_a_staff_email_listed_twice_in_the_primary_tab_is_reported(): void
+    {
+        $this->v1Foundation();
+        $tabs = LegacyFixture::primaryTabs();
+        $tabs['Staff'][] = ['alice@school.test', 'Alice Again', 'TRUE', 'FALSE', '', '', 'FALSE', 'TRUE'];
+        LegacyFixture::workbook($this->xlsx, $tabs);
+
+        [, $out] = $this->primary('staff');
+
+        $this->assertStringContainsString('STAFF_DUPLICATE_EMAIL 1', $out);
+        $this->assertStringNotContainsString('alice@school.test', $out);
     }
 }
