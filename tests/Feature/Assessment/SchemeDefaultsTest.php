@@ -348,10 +348,10 @@ class SchemeDefaultsTest extends TestCase
             ->filter(fn ($f) => str_contains($f->getContents(), 'ResolveTermScheme') && $f->getFilename() !== 'ResolveTermScheme.php')
             ->map(fn ($f) => $f->getFilename())->sort()->values()->all();
 
-        // MarkWriteAction is the base of the save and clear actions and authorizes before the service (checked below). 3.5 adds its own.
-        $this->assertSame(['CreateTermLinksCommand.php', 'MarkWriteAction.php', 'SetCurrentAcademicYearAction.php', 'SwitchCurrentTermAction.php'], $callers);
+        // MarkWriteAction and RatingWriteAction are the bases of the save and clear actions and authorize before the service (checked below).
+        $this->assertSame(['CreateTermLinksCommand.php', 'MarkWriteAction.php', 'RatingWriteAction.php', 'SetCurrentAcademicYearAction.php', 'SwitchCurrentTermAction.php'], $callers);
 
-        foreach (['Core/Actions/SetCurrentAcademicYearAction', 'Core/Actions/SwitchCurrentTermAction', 'Assessment/Actions/MarkWriteAction'] as $action) {
+        foreach (['Core/Actions/SetCurrentAcademicYearAction', 'Core/Actions/SwitchCurrentTermAction', 'Assessment/Actions/MarkWriteAction', 'Assessment/Actions/RatingWriteAction'] as $action) {
             $source = File::get(app_path("Modules/{$action}.php"));
             $this->assertLessThan(
                 strpos($source, str_contains($source, 'ResolveTermScheme::class') ? 'ResolveTermScheme::class' : '->schemes->resolve('),

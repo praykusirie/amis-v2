@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Assessment\Http\Controllers\CpaController;
 use App\Modules\Assessment\Http\Controllers\GradeScaleController;
 use App\Modules\Assessment\Http\Controllers\MarkController;
 use App\Modules\Assessment\Http\Controllers\RatingScaleController;
@@ -30,5 +31,8 @@ Route::middleware(['web', 'auth'])->prefix('assessment')->name('assessment.')->g
     Route::get('absences', [MarkController::class, 'absences'])->name('absences.index');
     Route::post('marks', [MarkController::class, 'store'])->middleware('throttle:120,1')->name('marks.store');
     Route::post('marks/absence', [MarkController::class, 'absence'])->middleware('throttle:60,1')->name('marks.absence');
+    Route::get('cpa', [CpaController::class, 'index'])->name('cpa.index');
+    Route::post('cpa', [CpaController::class, 'store'])->middleware('throttle:120,1')->name('cpa.store');
+    Route::post('cpa/clear', [CpaController::class, 'clear'])->middleware('throttle:30,1')->name('cpa.clear');
     Route::post('marks/clear', [MarkController::class, 'clear'])->middleware('throttle:30,1')->name('marks.clear');
 });

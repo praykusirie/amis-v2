@@ -75,8 +75,8 @@ class MarkAccess
     /** @param  SchoolClass  $class  with yearGroup.section loaded */
     public function canEnter(SchoolClass $class, Subject $subject): bool
     {
-        if ($this->permitted && $this->isPrimary($class)) {
-            return $this->primaryLeader || isset($this->assigned["{$class->id}:{$subject->id}"]);
+        if ($this->isPrimary($class)) {
+            return $this->canEnterPrimary($class, $subject);
         }
 
         return $this->permitted && (
@@ -85,6 +85,13 @@ class MarkAccess
             || isset($this->homeroom[$class->id])
             || isset($this->assigned["{$class->id}:{$subject->id}"])
         );
+    }
+
+    /** Primary numeric marks and CPA ratings: the primary leaders, or the assigned class and subject pair. @param  SchoolClass  $class  with yearGroup.section loaded */
+    public function canEnterPrimary(SchoolClass $class, Subject $subject): bool
+    {
+        return $this->permitted && $this->isPrimary($class)
+            && ($this->primaryLeader || isset($this->assigned["{$class->id}:{$subject->id}"]));
     }
 
     /** @param  SchoolClass  $class  with yearGroup.section loaded */

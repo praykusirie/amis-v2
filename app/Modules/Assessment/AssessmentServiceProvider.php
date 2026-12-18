@@ -3,6 +3,7 @@
 namespace App\Modules\Assessment;
 
 use App\Modules\Assessment\Models\AssessmentScheme;
+use App\Modules\Assessment\Models\CpaRating;
 use App\Modules\Assessment\Models\GradeScale;
 use App\Modules\Assessment\Models\LevelTermScheme;
 use App\Modules\Assessment\Models\NumericScore;
@@ -10,6 +11,7 @@ use App\Modules\Assessment\Models\RatingScale;
 use App\Modules\Assessment\Models\ResultSnapshot;
 use App\Modules\Assessment\Models\YearGroupSchemeDefault;
 use App\Modules\Assessment\Policies\AssessmentPolicy;
+use App\Modules\Assessment\Policies\CpaRatingPolicy;
 use App\Modules\Assessment\Policies\NumericScorePolicy;
 use App\Modules\Assessment\Policies\ResultSnapshotPolicy;
 use Illuminate\Support\Facades\Gate;
@@ -26,6 +28,7 @@ class AssessmentServiceProvider extends ServiceProvider
             Gate::policy($model, AssessmentPolicy::class);
         }
         Gate::policy(NumericScore::class, NumericScorePolicy::class);
+        Gate::policy(CpaRating::class, CpaRatingPolicy::class);
         Gate::policy(ResultSnapshot::class, ResultSnapshotPolicy::class);
     }
 }
