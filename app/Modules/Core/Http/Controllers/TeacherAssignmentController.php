@@ -40,7 +40,7 @@ class TeacherAssignmentController extends Controller
         return Inertia::render('teaching/teacher-assignments/overview', [
             'sections' => Section::visibleTo($user)->orderBy('sort_order')->get(['id', 'name']),
             'filters' => ['section_id' => $request->integer('section_id') ?: null],
-            'classes' => $query->get()->map(fn ($c) => array_merge($c->toArray(), ['display_name' => $c->display_name])),
+            'classes' => $query->get(),
             'canManage' => $user->can('teaching_load.manage'),
         ]);
     }
