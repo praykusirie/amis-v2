@@ -17,6 +17,8 @@ export interface CellState {
     draft: string;
     stored: number | null;
     version: number;
+    /** Marked absent by the class teacher; no typed value. Any saved or cleared answer ends it. */
+    absent: boolean;
     status: CellStatus;
     message?: string;
     theirs?: Theirs;
@@ -76,12 +78,15 @@ export function parseMark(draft: string): { ok: true; value: number | null } | {
     return { ok: true, value: Math.round(number) };
 }
 
-export function initGrid(cells: { studentId: number; componentId: number; value: number | null; version: number }[], editable: boolean): GridState {
+export function initGrid(
+    cells: { studentId: number; componentId: number; value: number | null; version: number; absent?: boolean }[],
+    editable: boolean,
+): GridState {
     return {
         cells: Object.fromEntries(
             cells.map((c) => [
                 cellKey(c.studentId, c.componentId),
-                { draft: display(c.value), stored: c.value, version: c.version, status: 'idle' as CellStatus },
+                { draft: display(c.value), stored: c.value, version: c.version, absent: c.absent ?? false, status: 'idle' as CellStatus },
             ]),
         ),
         inFlight: null,
@@ -107,7 +112,7 @@ function result(state: GridState, r: ServerCell): GridState {
     const retyped = cell.status === 'editing' || cell.status === 'dirty';
 
     if (r.status === 'saved') {
-        const next = { stored: r.value, version: r.version, message: undefined, theirs: undefined };
+        const next = { stored: r.value, version: r.version, absent: false, message: undefined, theirs: undefined };
 
         return patch(
             state,
@@ -186,8 +191,16 @@ export function gridReducer(state: GridState, action: GridAction): GridState {
                     next,
                     key,
                     typed
-                        ? { stored: r.value, version: r.version }
-                        : { draft: display(r.value), stored: r.value, version: r.version, status: 'idle', message: undefined, theirs: undefined },
+                        ? { stored: r.value, version: r.version, absent: false }
+                        : {
+                              draft: display(r.value),
+                              stored: r.value,
+                              version: r.version,
+                              absent: false,
+                              status: 'idle',
+                              message: undefined,
+                              theirs: undefined,
+                          },
                 );
             }
 

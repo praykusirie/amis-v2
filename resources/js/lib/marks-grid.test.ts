@@ -259,3 +259,39 @@ describe('clearing', () => {
         expect(state.cells[A]).toMatchObject({ draft: '90', stored: 90, version: 2, status: 'idle' });
     });
 });
+
+describe('absent cells', () => {
+    const absentGrid = () => initGrid([{ studentId: 1, componentId: 10, value: null, version: 2, absent: true }], true);
+
+    it('starts absent with an empty draft', () => {
+        expect(absentGrid().cells[A]).toMatchObject({ absent: true, draft: '', stored: null });
+    });
+
+    it('a saved score ends the absence', () => {
+        const state = run(
+            absentGrid(),
+            ...typed(A, '70'),
+            { type: 'commit', key: A },
+            { type: 'sendStart', keys: [A] },
+            {
+                type: 'sendResult',
+                results: [{ student_id: 1, component_id: 10, status: 'saved', value: 70, version: 3 }],
+            },
+        );
+        expect(state.cells[A]).toMatchObject({ absent: false, stored: 70 });
+    });
+
+    it('a rejected score keeps the absence and the typed text', () => {
+        const state = run(
+            absentGrid(),
+            ...typed(A, '70'),
+            { type: 'commit', key: A },
+            { type: 'sendStart', keys: [A] },
+            {
+                type: 'sendResult',
+                results: [{ student_id: 1, component_id: 10, status: 'rejected', value: null, version: 2, message: 'no' }],
+            },
+        );
+        expect(state.cells[A]).toMatchObject({ absent: true, draft: '70' });
+    });
+});
