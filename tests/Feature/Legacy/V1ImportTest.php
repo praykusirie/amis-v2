@@ -156,7 +156,7 @@ class V1ImportTest extends LegacyImportTestCase
         $cara = Student::where('first_name', 'Cara')->firstOrFail();
         $this->assertSame('', $cara->nationality);
         $this->assertSame('Year 8C', DB::table('student_enrollments')->join('classes', 'classes.id', '=', 'student_enrollments.class_id')
-            ->join('year_groups', 'year_groups.id', '=', 'classes.year_group_id')->where('student_id', $cara->id)->selectRaw("CONCAT(year_groups.name, classes.stream) as n")->value('n'));
+            ->join('year_groups', 'year_groups.id', '=', 'classes.year_group_id')->where('student_id', $cara->id)->selectRaw('CONCAT(year_groups.name, classes.stream) as n')->value('n'));
         $this->assertSame(0, Student::whereIn('first_name', ['Dan', 'Eve', 'Fay'])->count());
         $this->assertSame(2012, (int) Student::where('first_name', 'Ann')->first()->date_of_birth->format('Y'));
         $this->assertGreaterThan(0, DB::table('audit_events')->where('action', 'legacy.students_imported')->count());
