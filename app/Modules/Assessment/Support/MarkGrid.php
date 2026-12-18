@@ -37,7 +37,7 @@ class MarkGrid
         ])->values()->all();
 
         if ($term === null) {
-            return ['terms' => $terms, 'term' => null, 'classes' => [], 'grid' => $this->empty('no_term', 'There is no secondary term yet.')];
+            return ['terms' => $terms, 'term' => null, 'classes' => [], 'classes_note' => null, 'grid' => $this->empty('no_term', 'There is no secondary term yet.')];
         }
 
         $access = new MarkAccess($user, (int) $term->term->academic_year_id);
@@ -47,6 +47,7 @@ class MarkGrid
             'terms' => $terms,
             'term' => ['id' => $term->id, 'current' => $term->id === $currentId],
             'classes' => $classes['list'],
+            'classes_note' => $classes['note'],
             'grid' => $classId === null || $subjectId === null
                 ? $this->empty('no_selection', 'Choose a class and a subject.')
                 : $this->sheet($user, $access, $term, $classes['models'][$classId] ?? null, $subjectId),
@@ -66,7 +67,7 @@ class MarkGrid
             && EntryKinds::level($class->yearGroup->section->code) === 'secondary';
     }
 
-    /** @return array{list: list<array<string, mixed>>, models: array<int, SchoolClass>} */
+    /** @return array{list: list<array<string, mixed>>, models: array<int, SchoolClass>, note: string|null} */
     private function classList(MarkAccess $access): array
     {
         $classes = SchoolClass::with('yearGroup.section')->where('is_active', true)->get()
@@ -85,7 +86,17 @@ class MarkGrid
             }
         }
 
-        return ['list' => $list, 'models' => $classes->keyBy('id')->all()];
+        return ['list' => $list, 'models' => $classes->keyBy('id')->all(), 'note' => $list === [] ? $this->whyEmpty($classes->isEmpty(), $subjects->isEmpty()) : null];
+    }
+
+    /** The cause, so the page can say what to do instead of showing empty lists. */
+    private function whyEmpty(bool $noClasses, bool $noSubjects): string
+    {
+        return match (true) {
+            $noClasses => 'No secondary classes have been created yet. An administrator can add them under Classes.',
+            $noSubjects => 'No subjects have been set up for this section yet.',
+            default => 'You have no classes or subjects assigned for this academic year. Ask an administrator.',
+        };
     }
 
     /** @return array<string, mixed> */
