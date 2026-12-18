@@ -24,6 +24,7 @@ class TeachingWriter
      */
     public function assignments(ImportContext $c, IdMap $map, array $items, int $yearId): array
     {
+        self::requireRows(['users' => array_column($items, 'user_id'), 'classes' => array_column($items, 'class_id'), 'subjects' => array_column($items, 'subject_id')]);
         $ids = [];
         foreach (array_chunk($items, max(1, $c->chunk)) as $chunk) {
             DB::transaction(function () use ($c, $map, $chunk, $yearId, &$ids): void {
@@ -57,6 +58,7 @@ class TeachingWriter
      */
     public function classStaff(ImportContext $c, IdMap $map, array $items): array
     {
+        self::requireRows(['users' => array_column($items, 'user_id'), 'classes' => array_column($items, 'class_id')]);
         $ids = [];
         foreach (array_chunk($items, max(1, $c->chunk)) as $chunk) {
             DB::transaction(function () use ($c, $map, $chunk, &$ids): void {
@@ -79,6 +81,26 @@ class TeachingWriter
         }
 
         return $ids;
+    }
+
+    /**
+     * A map row can point at a v2 row that was deleted or reset since (a rebuilt target with an old map). Writing would stop on a foreign key
+     * error (1452) halfway; this stops first, before any row of the step is written, and names only the table and how many ids are gone.
+     *
+     * @param  array<string, list<int>>  $refs  table => ids the rows will point at
+     */
+    public static function requireRows(array $refs): void
+    {
+        foreach ($refs as $table => $ids) {
+            $ids = array_values(array_unique(array_map('intval', $ids)));
+            if ($ids === []) {
+                continue;
+            }
+            $missing = count($ids) - DB::table($table)->whereIn('id', $ids)->count();
+            if ($missing > 0) {
+                throw new LegacyRefused("MAP_POINTS_AT_MISSING_ROW {$table} {$missing} (the id map is older than this database: tell me before rerunning)");
+            }
+        }
     }
 
     /**

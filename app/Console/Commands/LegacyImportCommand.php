@@ -8,6 +8,7 @@ use App\Modules\Legacy\Support\LegacyReader;
 use App\Modules\Legacy\Support\LegacyRefused;
 use App\Modules\Legacy\Support\Reporter;
 use App\Modules\Legacy\Support\ReviewFile;
+use App\Modules\Legacy\Support\SafeError;
 use App\Modules\Legacy\Support\TargetGuard;
 use App\Modules\Legacy\Support\XlsxTabs;
 use Illuminate\Console\Command;
@@ -68,7 +69,7 @@ abstract class LegacyImportCommand extends Command
                 $status = self::FAILURE;
             } catch (Throwable $e) {
                 // Never print or log the message: a database error can hold the value that failed.
-                $report->line('ERROR '.class_basename($e));
+                $report->line(SafeError::describe($e));
                 $status = self::FAILURE;
             }
             foreach ($report->render() as $line) {

@@ -7,6 +7,7 @@ use App\Modules\Legacy\Services\PrimaryProbe;
 use App\Modules\Legacy\Services\V1Probe;
 use App\Modules\Legacy\Support\LegacyReader;
 use App\Modules\Legacy\Support\LegacyRefused;
+use App\Modules\Legacy\Support\SafeError;
 use App\Modules\Legacy\Support\TargetGuard;
 use App\Modules\Legacy\Support\XlsxTabs;
 use Illuminate\Console\Command;
@@ -44,7 +45,7 @@ class LegacyProbeCommand extends Command
             return self::FAILURE;
         } catch (Throwable $e) {
             // Never print the message: a database error can hold the value that failed.
-            $this->error('ERROR '.class_basename($e));
+            $this->error(SafeError::describe($e));
 
             return self::FAILURE;
         }

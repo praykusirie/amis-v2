@@ -4,6 +4,7 @@ namespace App\Modules\Legacy\Steps;
 
 use App\Modules\Core\Services\AuditService;
 use App\Modules\Legacy\Services\TeachingSetup;
+use App\Modules\Legacy\Services\TeachingWriter;
 use App\Modules\Legacy\Support\IdMap;
 use App\Modules\Legacy\Support\ImportContext;
 use Illuminate\Support\Carbon;
@@ -101,6 +102,7 @@ class V1OptionalStep
             return;
         }
 
+        TeachingWriter::requireRows(['students' => array_column($insert, 'student_id'), 'subjects' => array_column($insert, 'subject_id'), 'classes' => array_column($insert, 'class_id')]);
         foreach (array_chunk($insert, max(1, $c->chunk)) as $chunk) {
             DB::transaction(function () use ($c, $map, $chunk, $setup): void {
                 $now = now();
