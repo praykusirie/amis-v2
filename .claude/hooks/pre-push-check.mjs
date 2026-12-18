@@ -4,13 +4,13 @@
 //  - Only fires when a command segment starts with `git push` or `gh pr create` (text inside echo/commit messages does not).
 //  - Skips the suite when nothing PHP-relevant differs from the base branch (docs, skills, hook scripts only).
 //  - A pass is cached against HEAD plus the content of dirty files, so a repeated push right after a green run is free.
-//  - Suite time is about 250 to 320 s on the dev PC (933 tests); the limit is 420 s (user-approved 2026-12-16). The settings.json hook timeout (450 s) must stay above it.
+//  - Suite time is about 350 to 480 s on the dev PC (1,288 tests, 2026-12-18); the limit is 600 s (user-approved 2026-12-18, was 420 s). The settings.json hook timeout (630 s) must stay above it.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { run, tail, dirtyFiles, isIgnoredDir, contentHash, loadOverride, argValue } from './lib/run.mjs';
 
-export const SUITE_TIMEOUT_MS = 420000;
+export const SUITE_TIMEOUT_MS = 600000;
 const CACHE = '.claude/.prepush-pass.json';
 
 let input = {};
