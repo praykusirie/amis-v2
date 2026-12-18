@@ -133,4 +133,25 @@ abstract class LegacyImportTestCase extends TestCase
 
         return $path;
     }
+
+    /**
+     * Writes a signed copy of a review file the dry run made. $decisions: display key => decision, or KIND => decision for every row of that kind.
+     *
+     * @param  array<string, string>  $decisions
+     */
+    protected function sign(string $name, array $decisions): string
+    {
+        $file = ReviewFile::read($this->reviewDir.'/'.$name);
+        $path = $this->reviewDir.'/signed-'.$name;
+        $h = fopen($path, 'wb');
+        fwrite($h, "# plan-hash={$file['hash']}\n");
+        fputcsv($h, array_keys($file['rows'][0] ?? array_fill_keys(['kind', 'key', 'legacy_id', 'name', 'email', 'proposal', 'flags', 'decision'], '')));
+        foreach ($file['rows'] as $row) {
+            $row['decision'] = $decisions[$row['key']] ?? $decisions[$row['kind']] ?? $row['decision'];
+            fputcsv($h, $row);
+        }
+        fclose($h);
+
+        return $path;
+    }
 }

@@ -2,10 +2,12 @@
 
 namespace App\Console\Commands;
 
+use App\Modules\Legacy\Steps\PrimaryAssignmentsStep;
 use App\Modules\Legacy\Steps\PrimaryGuardiansStep;
 use App\Modules\Legacy\Steps\PrimaryStaffStep;
 use App\Modules\Legacy\Steps\PrimaryStructureStep;
 use App\Modules\Legacy\Steps\PrimaryStudentsStep;
+use App\Modules\Legacy\Steps\PrimarySubjectsStep;
 use App\Modules\Legacy\Support\LegacyRefused;
 use App\Modules\Legacy\Support\XlsxTabs;
 
@@ -13,7 +15,7 @@ class LegacyImportPrimaryCommand extends LegacyImportCommand
 {
     protected $signature = 'legacy:import-primary
         {--file= : path to the primary workbook (.xlsx)}
-        {--step= : structure,staff,students,guardians (comma list, run in this order)}
+        {--step= : structure,staff,students,guardians,subjects,assignments (comma list, run in this order)}
         {--actor= : email of the active super_admin in the target}
         {--confirm-target= : the exact target database name}
         {--apply : write (default is a dry run)}
@@ -32,7 +34,8 @@ class LegacyImportPrimaryCommand extends LegacyImportCommand
     protected function steps(): array
     {
         return ['structure' => PrimaryStructureStep::class, 'staff' => PrimaryStaffStep::class,
-            'students' => PrimaryStudentsStep::class, 'guardians' => PrimaryGuardiansStep::class];
+            'students' => PrimaryStudentsStep::class, 'guardians' => PrimaryGuardiansStep::class,
+            'subjects' => PrimarySubjectsStep::class, 'assignments' => PrimaryAssignmentsStep::class];
     }
 
     protected function sheet(): ?XlsxTabs
