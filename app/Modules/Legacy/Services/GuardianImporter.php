@@ -77,11 +77,13 @@ class GuardianImporter
             }
             if (isset($linked["{$cand['student_id']}:{$ref}"])) {
                 $r->count('guardians', 'SAME_CONTACT_TWO_PARENTS', 1, $cand['id']);
+                // [13b L4] Still recorded in the map (no second link), or the next run would look at it again and write again.
+                $links[] = $cand + ['ref' => $ref, 'same' => true];
 
                 continue;
             }
             $linked["{$cand['student_id']}:{$ref}"] = true;
-            $links[] = $cand + ['ref' => $ref];
+            $links[] = $cand + ['ref' => $ref, 'same' => false];
         }
         if (! $c->apply) {
             return;
@@ -116,12 +118,17 @@ class GuardianImporter
                 $put = [];
                 foreach ($chunk as $l) {
                     $gid = $l['ref'] < 0 ? $resolved[$l['ref']] : $l['ref'];
-                    $pivots[] = ['guardian_id' => $gid, 'student_id' => $l['student_id'], 'relation' => $l['relation'] ?: 'Parent/Guardian', 'is_primary' => $l['is_primary'], 'receive_reports' => true];
+                    if (! $l['same']) {
+                        $pivots[] = ['guardian_id' => $gid, 'student_id' => $l['student_id'], 'relation' => $l['relation'] ?: 'Parent/Guardian', 'is_primary' => $l['is_primary'], 'receive_reports' => true];
+                    }
                     $put[] = ['legacy_id' => $l['key'], 'new_id' => $gid, 'checksum' => IdMap::checksum([$gid, $l['student_id']])];
                 }
-                DB::table('guardian_student')->insertOrIgnore($pivots);
+                $linkedNow = $pivots === [] ? 0 : DB::table('guardian_student')->insertOrIgnore($pivots);
                 $map->put('guardian_link', $put);
-                AuditService::log($c->actor, 'legacy.guardians_imported', 'guardian', 'chunk', null, ['links' => count($chunk), 'new_guardians' => count($fresh)]);
+                // A run that adds nothing (it only records what an older run left unrecorded) writes no audit row.
+                if ($fresh !== [] || $linkedNow > 0) {
+                    AuditService::log($c->actor, 'legacy.guardians_imported', 'guardian', 'chunk', null, ['links' => $linkedNow, 'new_guardians' => count($fresh)]);
+                }
             });
         }
     }

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Legacy;
 
 use App\Models\User;
+use App\Modules\Legacy\Support\ReviewFile;
 use App\Modules\Legacy\Support\TargetGuard;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\SectionSeeder;
@@ -111,6 +112,15 @@ abstract class LegacyImportTestCase extends TestCase
             $rows[] = array_combine($cols, $r);
         }
         fclose($h);
+        // Tests name a row by the key the step builds; the file shows the display key.
+        $byDisplay = [];
+        foreach ($decisions as $k => $v) {
+            if (str_contains($k, '|')) {
+                [$kind, $key] = explode('|', $k, 2);
+                $byDisplay[$kind.'|'.ReviewFile::displayKey($kind, $key)] = $v;
+            }
+        }
+        $decisions += $byDisplay;
         $path = $this->reviewDir.'/signed.csv';
         $o = fopen($path, 'wb');
         fwrite($o, $lines[0]."\n");
