@@ -61,3 +61,42 @@ export interface TermSchemeRow {
     scheme_version_id: number | null;
     default_scheme_id: number | null;
 }
+
+export interface MarkColumn {
+    id: number;
+    key: string;
+    label: string;
+    group: string | null;
+}
+
+export interface MarkResult {
+    final: number | null;
+    grade: string | null;
+    parts: Record<string, number>;
+}
+
+export interface MarkStudent {
+    id: number;
+    name: string;
+    admission_number: string;
+    /** Marks already saved, by column id. A column with no entry has no mark yet. */
+    cells: Record<string, { value: number | null; version: number }>;
+    result: MarkResult;
+}
+
+export interface MarkGridData {
+    state: 'ready' | 'no_students' | 'no_scheme' | 'no_selection' | 'no_term';
+    message: string | null;
+    editable: boolean;
+    columns: MarkColumn[];
+    parts: { key: string; label: string }[];
+    students: MarkStudent[];
+}
+
+export interface MarksPageProps {
+    terms: { id: number; name: string; current: boolean }[];
+    term: { id: number; current: boolean } | null;
+    classes: { id: number; name: string; subjects: { id: number; name: string }[] }[];
+    grid: MarkGridData;
+    selection: { class_id: number | null; subject_id: number | null };
+}

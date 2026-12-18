@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Assessment\Http\Controllers\GradeScaleController;
+use App\Modules\Assessment\Http\Controllers\MarkController;
 use App\Modules\Assessment\Http\Controllers\RatingScaleController;
 use App\Modules\Assessment\Http\Controllers\SchemeController;
 use App\Modules\Assessment\Http\Controllers\TermSchemeController;
@@ -24,4 +25,8 @@ Route::middleware(['web', 'auth'])->prefix('assessment')->name('assessment.')->g
     Route::get('term-schemes', [TermSchemeController::class, 'index'])->name('term-schemes.index');
     Route::post('term-schemes', [TermSchemeController::class, 'store'])->name('term-schemes.store');
     Route::post('term-schemes/defaults', [TermSchemeController::class, 'storeDefault'])->name('term-schemes.defaults.store');
+
+    Route::get('marks', [MarkController::class, 'index'])->name('marks.index');
+    Route::post('marks', [MarkController::class, 'store'])->middleware('throttle:120,1')->name('marks.store');
+    Route::post('marks/clear', [MarkController::class, 'clear'])->middleware('throttle:30,1')->name('marks.clear');
 });

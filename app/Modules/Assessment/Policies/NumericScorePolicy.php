@@ -4,8 +4,11 @@ namespace App\Modules\Assessment\Policies;
 
 use App\Models\User;
 use App\Modules\Assessment\Models\NumericScore;
+use App\Modules\Assessment\Support\MarkAccess;
+use App\Modules\Core\Models\SchoolClass;
+use App\Modules\Core\Models\Subject;
 
-/** Admin-level only until the marks grid (3.4) brings the class and subject rules. No deletes. */
+/** Single rows: admin-level only. The grid works per class and subject (enterMarks, viewMarks). No deletes. */
 class NumericScorePolicy
 {
     public function viewAny(User $user): bool
@@ -26,6 +29,20 @@ class NumericScorePolicy
     public function update(User $user, NumericScore $score): bool
     {
         return $this->adminLevel($user);
+    }
+
+    public function enterMarks(User $user, SchoolClass $class, Subject $subject, int $academicYearId): bool
+    {
+        $class->loadMissing('yearGroup.section');
+
+        return (new MarkAccess($user, $academicYearId))->canEnter($class, $subject);
+    }
+
+    public function viewMarks(User $user, SchoolClass $class, Subject $subject, int $academicYearId): bool
+    {
+        $class->loadMissing('yearGroup.section');
+
+        return (new MarkAccess($user, $academicYearId))->canView($class, $subject);
     }
 
     private function adminLevel(User $user): bool

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Assessment\Models;
 
+use App\Models\User;
 use App\Modules\Assessment\Factories\NumericScoreFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +21,12 @@ class NumericScore extends Model
     public function component(): BelongsTo
     {
         return $this->belongsTo(SchemeComponent::class, 'scheme_component_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function enteredBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'entered_by');
     }
 
     protected static function newFactory(): NumericScoreFactory

@@ -1,0 +1,390 @@
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { EmptyState } from '@/components/empty-state';
+import { SelectField } from '@/components/form/select-field';
+import { useUnsavedChanges } from '@/components/form/use-unsaved-changes';
+import { PageHeader } from '@/components/page-header';
+import { TableSkeleton } from '@/components/skeletons';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import AppLayout from '@/layouts/app-layout';
+import { formatDateTime } from '@/lib/dates';
+import { postMarks, type MarksResponse } from '@/lib/marks-api';
+import {
+    cellKey,
+    cellsToSend,
+    gridReducer,
+    hasUnsaved,
+    initGrid,
+    pendingKeys,
+    type CellStatus,
+    type GridState,
+    type ServerCell,
+} from '@/lib/marks-grid';
+import { type BreadcrumbItem } from '@/types';
+import { type MarkResult, type MarksPageProps } from '@/types/assessment';
+import { Head, router } from '@inertiajs/react';
+import { AlertTriangle, Check, CircleAlert, Loader2, Lock, WifiOff } from 'lucide-react';
+import { useEffect, useReducer, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Marks entry', href: '/assessment/marks' }];
+
+/** The most cells one request carries; the server refuses more. */
+const CHUNK = 500;
+
+const indicators: Partial<Record<CellStatus, { label: string; icon: ReactNode; tone: string }>> = {
+    dirty: { label: 'Waiting to save', icon: <Loader2 className="size-4" aria-hidden />, tone: 'text-muted-foreground' },
+    saving: { label: 'Saving', icon: <Loader2 className="size-4 animate-spin" aria-hidden />, tone: 'text-muted-foreground' },
+    saved: { label: 'Saved', icon: <Check className="size-4" aria-hidden />, tone: 'text-primary' },
+    error: { label: 'Not saved, see the note below the grid', icon: <CircleAlert className="size-4" aria-hidden />, tone: 'text-destructive' },
+    conflict: { label: 'Changed by someone else', icon: <AlertTriangle className="size-4" aria-hidden />, tone: 'text-destructive' },
+    locked: { label: 'Entry closed, not saved', icon: <Lock className="size-4" aria-hidden />, tone: 'text-destructive' },
+    offline: { label: 'Offline, not saved', icon: <WifiOff className="size-4" aria-hidden />, tone: 'text-destructive' },
+    signin: { label: 'Signed out, not saved', icon: <WifiOff className="size-4" aria-hidden />, tone: 'text-destructive' },
+};
+
+const emptyTitle: Record<string, string> = {
+    no_selection: 'Choose a class and a subject',
+    no_students: 'No students to enter marks for',
+    no_scheme: 'No scheme for this class yet',
+    no_term: 'No term yet',
+};
+
+const go = (query: Record<string, string | number | null | undefined>) =>
+    router.get('/assessment/marks', Object.fromEntries(Object.entries(query).filter(([, v]) => v !== null && v !== undefined && v !== '')), {
+        preserveScroll: true,
+    });
+
+export default function MarksIndex(props: MarksPageProps) {
+    const { terms, term, classes, grid, selection } = props;
+    const [loading, setLoading] = useState(false);
+    useEffect(() => router.on('start', () => setLoading(true)), []);
+    useEffect(() => router.on('finish', () => setLoading(false)), []);
+
+    const subjects = classes.find((c) => c.id === selection.class_id)?.subjects ?? [];
+
+    return (
+        <AppLayout breadcrumbs={breadcrumbs}>
+            <Head title="Marks entry" />
+            <div className="p-4 md:p-6">
+                <PageHeader title="Marks entry" description="Type a mark and move on. It saves by itself." />
+
+                <div className="mb-4 grid gap-3 sm:grid-cols-3">
+                    <SelectField
+                        id="class_id"
+                        label="Class"
+                        value={String(selection.class_id ?? '')}
+                        placeholder="Choose a class"
+                        options={classes.map((c) => ({ value: String(c.id), label: c.name }))}
+                        onChange={(v) => go({ class_id: v, term: term?.id })}
+                    />
+                    <SelectField
+                        id="subject_id"
+                        label="Subject"
+                        value={String(selection.subject_id ?? '')}
+                        placeholder="Choose a subject"
+                        options={subjects.map((s) => ({ value: String(s.id), label: s.name }))}
+                        onChange={(v) => go({ class_id: selection.class_id, subject_id: v, term: term?.id })}
+                    />
+                    <SelectField
+                        id="term"
+                        label="Term"
+                        value={String(term?.id ?? '')}
+                        placeholder="Choose a term"
+                        options={terms.map((t) => ({ value: String(t.id), label: t.current ? `${t.name} (current)` : t.name }))}
+                        onChange={(v) => go({ class_id: selection.class_id, subject_id: selection.subject_id, term: v })}
+                    />
+                </div>
+
+                {loading ? (
+                    <TableSkeleton columns={['Student', 'Mark', 'Mark', 'Mark']} label="Loading marks" />
+                ) : grid.state === 'ready' && term ? (
+                    <Sheet key={`${term.id}-${selection.class_id}-${selection.subject_id}`} props={props} />
+                ) : (
+                    <EmptyState title={emptyTitle[grid.state] ?? 'Nothing to show'} description={grid.message ?? undefined} />
+                )}
+            </div>
+        </AppLayout>
+    );
+}
+
+function Sheet({ props }: { props: MarksPageProps }) {
+    const { grid, term, selection } = props;
+    const columns = grid.columns;
+    const [state, dispatch] = useReducer(gridReducer, undefined, (): GridState =>
+        initGrid(
+            grid.students.flatMap((s) =>
+                columns.map((c) => ({
+                    studentId: s.id,
+                    componentId: c.id,
+                    value: s.cells[c.id]?.value ?? null,
+                    version: s.cells[c.id]?.version ?? 0,
+                })),
+            ),
+            grid.editable,
+        ),
+    );
+    const [results, setResults] = useState<Record<number, MarkResult>>(() => Object.fromEntries(grid.students.map((s) => [s.id, s.result])));
+    const [note, setNote] = useState<{ kind: string; message: string } | null>(null);
+    const [selected, setSelected] = useState<string | null>(null);
+    const [confirm, setConfirm] = useState<'cell' | 'grid' | null>(null);
+    const inputs = useRef<Record<string, HTMLInputElement | null>>({});
+    const { dialog } = useUnsavedChanges(hasUnsaved(state));
+
+    const target = { level_term_id: term?.id, class_id: selection.class_id, subject_id: selection.subject_id };
+    const merge = (data: MarksResponse) => setResults((r) => ({ ...r, ...Object.fromEntries(data.rows.map((row) => [row.student_id, row])) }));
+
+    // One request at a time: edits made while it is on its way go out in the next one.
+    useEffect(() => {
+        const keys = pendingKeys(state).slice(0, CHUNK);
+        if (keys.length === 0) {
+            return;
+        }
+        dispatch({ type: 'sendStart', keys });
+        void postMarks('marks', { ...target, cells: cellsToSend(state, keys) }).then((out) => {
+            if (out.ok) {
+                setNote(null);
+                merge(out.data);
+                dispatch({ type: 'sendResult', results: out.data.cells });
+            } else if (out.kind === 'conflict') {
+                dispatch({ type: 'sendResult', results: out.cells });
+            } else {
+                setNote({ kind: out.kind, message: out.message });
+                dispatch({ type: 'sendFailed', kind: out.kind, message: out.message });
+            }
+        });
+        // The effect reads the latest state itself; only a change of cells, request or lock should run it.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [state.cells, state.inFlight, state.locked]);
+
+    async function clear(keys: string[]) {
+        const cells = keys.map((k) => ({
+            student_id: Number(k.split(':')[0]),
+            component_id: Number(k.split(':')[1]),
+            version: state.cells[k].version,
+        }));
+        dispatch({ type: 'sendStart', keys });
+        const out = await postMarks('marks/clear', { ...target, cells });
+        if (out.ok) {
+            setNote(null);
+            merge(out.data);
+            dispatch({ type: 'cleared', results: out.data.cells });
+        } else if (out.kind === 'conflict') {
+            setNote({ kind: 'conflict', message: out.message });
+            dispatch({ type: 'sendResult', results: out.cells.map((c: ServerCell) => ({ ...c, status: 'conflict' as const })) });
+        } else if (out.kind === 'locked') {
+            setNote({ kind: 'locked', message: out.message });
+            dispatch({ type: 'sendFailed', kind: 'locked', message: out.message });
+        } else {
+            // "Try again" is for saves; a clear is started again by pressing Clear.
+            setNote({ kind: 'refused', message: out.message });
+            dispatch({ type: 'clearFailed' });
+        }
+    }
+
+    function move(e: KeyboardEvent<HTMLInputElement>, row: number, col: number, key: string) {
+        if (e.key !== 'Enter' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') {
+            return;
+        }
+        e.preventDefault();
+        dispatch({ type: 'commit', key });
+        const next = grid.students[row + (e.key === 'ArrowUp' ? -1 : 1)];
+        if (next) {
+            inputs.current[cellKey(next.id, columns[col].id)]?.focus();
+        }
+    }
+
+    const readOnly = state.locked;
+    const names = Object.fromEntries(grid.students.map((s) => [s.id, s.name]));
+    const labels = Object.fromEntries(columns.map((c) => [c.id, c.label]));
+    const attention = Object.entries(state.cells).filter(([, c]) => c.status === 'error' || c.status === 'conflict');
+    const unsaved = hasUnsaved(state);
+    const busy = state.inFlight !== null || unsaved;
+    const canClearCell = selected !== null && state.cells[selected]?.stored !== null && !readOnly && !busy;
+    const filled = Object.entries(state.cells)
+        .filter(([, c]) => c.stored !== null)
+        .map(([k]) => k);
+    const selectedName = selected ? `${names[Number(selected.split(':')[0])]}, ${labels[Number(selected.split(':')[1])]}` : '';
+
+    return (
+        <div className="space-y-4">
+            {(grid.message || readOnly) && (
+                <Alert>
+                    <Lock className="size-4" aria-hidden />
+                    <AlertTitle>{readOnly ? 'Marks are read only' : 'Note'}</AlertTitle>
+                    <AlertDescription>
+                        {note?.kind === 'locked'
+                            ? `${note.message} Marks you typed are still shown below but were not saved.`
+                            : (grid.message ?? 'Entry is closed.')}
+                    </AlertDescription>
+                </Alert>
+            )}
+            {note && note.kind !== 'locked' && (
+                <Alert variant="destructive" role="alert">
+                    <CircleAlert className="size-4" aria-hidden />
+                    <AlertTitle>Some marks are not saved</AlertTitle>
+                    <AlertDescription>
+                        <p>{note.message}</p>
+                        {(note.kind === 'offline' || note.kind === 'signin') && (
+                            <Button variant="outline" size="sm" className="mt-3 max-md:h-11" onClick={() => dispatch({ type: 'retry' })}>
+                                Try again
+                            </Button>
+                        )}
+                    </AlertDescription>
+                </Alert>
+            )}
+
+            {grid.editable && (
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="outline" className="max-md:h-11" disabled={!canClearCell} onClick={() => setConfirm('cell')}>
+                        Clear this mark
+                    </Button>
+                    <Button
+                        variant="outline"
+                        className="max-md:h-11"
+                        disabled={readOnly || busy || filled.length === 0}
+                        onClick={() => setConfirm('grid')}
+                    >
+                        Clear grid
+                    </Button>
+                    <p className="text-muted-foreground text-sm" role="status" aria-live="polite">
+                        {state.inFlight ? 'Saving…' : unsaved ? 'Not saved yet' : 'All saved'}
+                    </p>
+                </div>
+            )}
+
+            <div className="overflow-x-auto rounded-lg border">
+                <table className="w-full min-w-max border-collapse text-sm">
+                    <thead>
+                        <tr className="bg-muted/50">
+                            <th scope="col" className="bg-muted sticky left-0 z-10 min-w-36 px-3 py-2 text-left font-medium">
+                                Student
+                            </th>
+                            {columns.map((c) => (
+                                <th key={c.id} scope="col" className="px-2 py-2 text-center font-medium">
+                                    {c.label}
+                                </th>
+                            ))}
+                            {grid.parts.map((p) => (
+                                <th key={p.key} scope="col" className="text-muted-foreground px-2 py-2 text-center font-medium">
+                                    {p.label}
+                                </th>
+                            ))}
+                            <th scope="col" className="px-2 py-2 text-center font-medium">
+                                Average
+                            </th>
+                            <th scope="col" className="px-2 py-2 text-center font-medium">
+                                Grade
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {grid.students.map((s, row) => (
+                            <tr key={s.id} className="border-t">
+                                <th scope="row" className="bg-background sticky left-0 z-10 px-3 py-1 text-left font-normal">
+                                    <span className="block">{s.name}</span>
+                                    <span className="text-muted-foreground text-xs">{s.admission_number}</span>
+                                </th>
+                                {columns.map((c, col) => {
+                                    const key = cellKey(s.id, c.id);
+                                    const cell = state.cells[key];
+                                    const ind = indicators[cell.status];
+
+                                    return (
+                                        <td key={c.id} className="px-1 py-1 text-center">
+                                            <div className="flex items-center justify-center gap-1">
+                                                <Input
+                                                    ref={(el) => {
+                                                        inputs.current[key] = el;
+                                                    }}
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    autoComplete="off"
+                                                    aria-label={`${s.name}, ${c.label}`}
+                                                    aria-invalid={cell.status === 'error' || cell.status === 'conflict'}
+                                                    className="h-11 w-16 text-center"
+                                                    value={cell.draft}
+                                                    readOnly={readOnly}
+                                                    onFocus={() => setSelected(key)}
+                                                    onChange={(e) => dispatch({ type: 'edit', key, draft: e.target.value })}
+                                                    onBlur={() => dispatch({ type: 'commit', key })}
+                                                    onKeyDown={(e) => move(e, row, col, key)}
+                                                />
+                                                <span className={`inline-flex w-5 justify-center ${ind?.tone ?? ''}`} title={ind?.label}>
+                                                    {ind?.icon}
+                                                    <span className="sr-only">{ind?.label}</span>
+                                                </span>
+                                            </div>
+                                        </td>
+                                    );
+                                })}
+                                {grid.parts.map((p) => (
+                                    <td key={p.key} className="text-muted-foreground px-2 py-1 text-center tabular-nums">
+                                        {results[s.id]?.parts?.[p.key] ?? '–'}
+                                    </td>
+                                ))}
+                                <td className="px-2 py-1 text-center font-medium tabular-nums">{results[s.id]?.final ?? '–'}</td>
+                                <td className="px-2 py-1 text-center font-medium">{results[s.id]?.grade ?? '–'}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+
+            {attention.length > 0 && (
+                <ul className="space-y-2" aria-live="polite">
+                    {attention.map(([key, cell]) => {
+                        const [studentId, componentId] = key.split(':').map(Number);
+                        const who = `${names[studentId]}, ${labels[componentId]}`;
+
+                        return (
+                            <li key={key} className="rounded-md border p-3 text-sm">
+                                {cell.status === 'conflict' && cell.theirs ? (
+                                    <>
+                                        <p>
+                                            <strong>{who}:</strong> {cell.theirs.by ?? 'Someone'} saved {cell.theirs.value ?? 'a cleared mark'}
+                                            {cell.theirs.at ? ` at ${formatDateTime(cell.theirs.at)}` : ''}. You typed {cell.draft}.
+                                        </p>
+                                        <div className="mt-2 flex gap-2">
+                                            <Button size="sm" className="max-md:h-11" onClick={() => dispatch({ type: 'keepMine', key })}>
+                                                Keep mine
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                className="max-md:h-11"
+                                                onClick={() => dispatch({ type: 'takeTheirs', key })}
+                                            >
+                                                Take theirs
+                                            </Button>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <p className="text-destructive">
+                                        <strong>{who}:</strong> {cell.message}
+                                    </p>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+
+            <ConfirmDialog
+                open={confirm !== null}
+                onOpenChange={(open) => !open && setConfirm(null)}
+                title={confirm === 'grid' ? 'Clear every mark in this grid?' : `Clear ${selectedName}?`}
+                description={
+                    confirm === 'grid'
+                        ? 'Every mark shown becomes "not entered", not 0. The old values stay in the audit log.'
+                        : 'This mark becomes "not entered", not 0. The old value stays in the audit log.'
+                }
+                confirmLabel={confirm === 'grid' ? 'Clear grid' : 'Clear mark'}
+                cancelLabel="Keep marks"
+                destructive
+                onConfirm={() => clear(confirm === 'grid' ? filled : selected ? [selected] : [])}
+            />
+            {dialog}
+        </div>
+    );
+}

@@ -159,6 +159,7 @@ class AppShellTest extends TestCase
             'imports.staff.create',
             'imports.teaching-load.create',
             'identity.role-permissions.index',
+            'assessment.marks.index',
             'assessment.schemes.index',
             'assessment.term-schemes.index',
             'assessment.grade-scales.index',

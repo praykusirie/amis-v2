@@ -86,6 +86,13 @@ export const navigation: AppNavGroup[] = [
         title: 'Assessment',
         items: [
             {
+                title: 'Marks Entry',
+                routeName: 'assessment.marks.index',
+                icon: ClipboardList,
+                permission: 'results.save',
+                keywords: ['marks', 'grades', 'scores', 'gradebook'],
+            },
+            {
                 title: 'Assessment Schemes',
                 routeName: 'assessment.schemes.index',
                 icon: Calculator,
