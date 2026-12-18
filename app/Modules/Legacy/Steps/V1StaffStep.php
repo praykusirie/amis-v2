@@ -298,11 +298,14 @@ class V1StaffStep
                 continue;
             }
             $r->count('staff', 'STAFF_CREATE', 1, $id);
+            if ($p['active'] && ! $c->activate) {
+                $r->count('staff', 'CREATED_INACTIVE_UNTIL_ACTIVATED', 1, $id);
+            }
             if (! $c->apply) {
                 continue;
             }
             try {
-                $user = $writer->create($c->actor, $p['name'], $p['email'], $p['active'], $roles, self::SECTIONS[$p['v1role']] ?? []);
+                $user = $writer->create($c->actor, $p['name'], $p['email'], $p['active'] && $c->activate, $roles, self::SECTIONS[$p['v1role']] ?? []);
             } catch (Throwable $e) {
                 $r->count('staff', 'STAFF_ERROR', 1, $id);
 

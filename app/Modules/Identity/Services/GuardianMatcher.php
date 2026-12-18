@@ -9,14 +9,14 @@ class GuardianMatcher
 {
     /**
      * Normalise a phone number to Tanzania +255 format.
-     * A 10-digit number starting with 0 is treated as a Tanzanian local number.
-     * All other numbers are returned unchanged.
+     * Spaces, dashes, dots and brackets are ignored. A leading 0, 255, +255 or 00255
+     * followed by 9 digits becomes +255 and those 9 digits. Anything else is returned trimmed, unchanged.
      */
     public static function normalisePhone(string $raw): string
     {
         $raw = trim($raw);
 
-        if (preg_match('/^0(\d{9})$/', $raw, $m)) {
+        if (preg_match('/^(?:\+255|00255|255|0)(\d{9})$/', preg_replace('/[\s\-.()\[\]]/', '', $raw), $m)) {
             return '+255'.$m[1];
         }
 

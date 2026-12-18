@@ -63,3 +63,23 @@ test('findMatches matches by phone OR email', function () {
     expect($matches->pluck('id')->sort()->values())
         ->toMatchArray(collect([$g1->id, $g2->id])->sort()->values()->all());
 });
+
+test('writes of one number all give the same canonical form', function (string $written) {
+    expect(GuardianMatcher::normalisePhone($written))->toBe('+255712345678');
+})->with([
+    '0712 345 678', '0712-345-678', '0712.345.678', '(0712) 345 678', '[0712]345678', '+255 712 345 678', '+255-712-345-678',
+    '255712345678', '255 712 345 678', '00255712345678', '00255 (712) 345-678', '  0712345678  ',
+]);
+
+test('different numbers stay different and unusable values come back trimmed, unchanged', function () {
+    expect(GuardianMatcher::normalisePhone('0713 000 111'))->not->toBe(GuardianMatcher::normalisePhone('0712 345 678'));
+    expect(GuardianMatcher::normalisePhone(' call office '))->toBe('call office');
+    expect(GuardianMatcher::normalisePhone('0712 345'))->toBe('0712 345');
+    expect(GuardianMatcher::normalisePhone('+447911 123 456'))->toBe('+447911 123 456');
+});
+
+test('findMatches finds a guardian whichever way the number is written', function () {
+    $g = Guardian::factory()->create(['phone' => '0712 345 678', 'phone_e164' => '+255712345678', 'email' => null]);
+
+    expect(GuardianMatcher::findMatches('00255-712-345-678')->pluck('id')->all())->toBe([$g->id]);
+});

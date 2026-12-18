@@ -16,5 +16,6 @@ class ImportContext
         public readonly ?string $reviewDir = null,
         public readonly ?string $signOff = null,
         public readonly ?XlsxTabs $sheet = null,
+        public readonly bool $activate = false,
     ) {}
 }

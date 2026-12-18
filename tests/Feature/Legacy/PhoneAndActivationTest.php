@@ -1,0 +1,125 @@
+<?php
+
+namespace Tests\Feature\Legacy;
+
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\LegacyFixture;
+
+class PhoneAndActivationTest extends LegacyImportTestCase
+{
+    private function phones(): void
+    {
+        $this->v1Foundation();
+        $this->v1('students', true);
+        $v1 = DB::connection('legacy');
+        // Four students, one number written four ways. Emails removed so only the phone can match.
+        foreach ([1 => '0712 345 678', 2 => '+255 712-345-678', 3 => '255712345678', 9 => '00255 (712) 345 678'] as $id => $phone) {
+            $v1->table('students')->where('id', $id)->update(['parent_1_name' => "Parent {$id}", 'parent_1_phone' => $phone, 'parent_1_email' => null]);
+        }
+        $v1->table('students')->where('id', 1000)->update(['parent_1_name' => 'Other Parent', 'parent_1_phone' => '0713 000 111', 'parent_1_email' => null]);
+        $v1->table('students')->where('id', 1001)->update(['parent_1_name' => 'Odd Parent', 'parent_1_phone' => 'call office', 'parent_1_email' => null]);
+    }
+
+    public function test_one_number_in_four_written_forms_is_one_guardian_and_two_numbers_stay_two(): void
+    {
+        $this->phones();
+
+        [$code, $out] = $this->v1('guardians', true);
+
+        $this->assertSame(0, $code, $out);
+        $same = DB::table('guardians')->where('phone_e164', '+255712345678')->get();
+        $this->assertCount(1, $same);
+        $this->assertSame(4, DB::table('guardian_student')->where('guardian_id', $same[0]->id)->count());
+        $this->assertContains($same[0]->phone, ['0712 345 678', '+255 712-345-678', '255712345678', '00255 (712) 345 678'], 'the raw value is kept for display');
+        $other = DB::table('guardians')->where('phone_e164', '+255713000111')->get();
+        $this->assertCount(1, $other);
+        $this->assertSame('0713 000 111', $other[0]->phone);
+        $this->assertSame(3, DB::table('guardians')->count());
+    }
+
+    public function test_an_unusable_phone_is_counted_by_shape_and_never_printed_and_is_not_matched(): void
+    {
+        $this->phones();
+
+        [, $dry] = $this->v1('guardians');
+        [, $out] = $this->v1('guardians', true);
+        $summary = file_get_contents($this->reviewDir.'/summary-v1-guardians-apply.txt');
+
+        foreach ([$dry, $out, $summary] as $text) {
+            $this->assertStringContainsString('phone_shapes', $text);
+            $this->assertStringContainsString('aaaa_aaaaaa', $text);
+            $this->assertStringNotContainsString('call office', $text);
+            $this->assertStringNotContainsString('345 678', $text);
+            $this->assertStringNotContainsString('712345678', $text);
+        }
+        $odd = DB::table('guardians')->where('phone', 'call office')->first();
+        $this->assertNotNull($odd, 'the raw value is kept');
+        $this->assertNull($odd->phone_e164);
+    }
+
+    public function test_phone_matching_run_twice_gives_identical_state(): void
+    {
+        $this->phones();
+        $this->v1('guardians', true);
+        $after = $this->snapshot();
+
+        $this->v1('guardians', true);
+
+        $this->assertSame($after, $this->snapshot());
+    }
+
+    public function test_imported_v1_staff_are_inactive_until_activate_is_given(): void
+    {
+        $this->v1Foundation();
+        $path = $this->signedStaffFile(['MERGE' => 'yes']);
+
+        [, $out] = $this->v1('staff', true, ['--sign-off' => $path]);
+
+        $this->assertStringContainsString('CREATED_INACTIVE_UNTIL_ACTIVATED', $out);
+        $this->assertGreaterThan(0, User::where('id', '!=', $this->actor->id)->count());
+        $this->assertSame(0, User::where('id', '!=', $this->actor->id)->where('is_active', true)->count());
+    }
+
+    public function test_activate_keeps_source_active_accounts_active_and_inactive_ones_inactive(): void
+    {
+        $this->v1Foundation();
+        $path = $this->signedStaffFile(['MERGE' => 'yes']);
+
+        [, $out] = $this->v1('staff', true, ['--sign-off' => $path, '--activate' => true]);
+
+        $this->assertStringNotContainsString('CREATED_INACTIVE_UNTIL_ACTIVATED', $out);
+        $this->assertTrue(User::where('email', 'officer@school.test')->firstOrFail()->is_active);
+        $this->assertFalse(User::where('email', 'inna@school.test')->firstOrFail()->is_active);
+    }
+
+    public function test_imported_primary_staff_are_inactive_by_default_and_active_with_the_flag(): void
+    {
+        $this->v1Foundation();
+        $this->v1('students', true);
+        $this->primary('structure', true);
+        $tabs = LegacyFixture::primaryTabs();
+        $tabs['Staff'][3][2] = 'FALSE'; // no IsAdmin row, so no sign-off is needed
+        LegacyFixture::workbook($this->xlsx, $tabs);
+
+        [, $out] = $this->primary('staff', true);
+
+        $this->assertStringContainsString('CREATED_INACTIVE_UNTIL_ACTIVATED 4', $out);
+        $this->assertFalse(User::where('email', 'alice@school.test')->firstOrFail()->is_active);
+        $this->assertFalse(User::where('email', 'cpa@school.test')->firstOrFail()->is_active);
+    }
+
+    public function test_primary_staff_with_the_flag_are_active(): void
+    {
+        $this->v1Foundation();
+        $this->v1('students', true);
+        $this->primary('structure', true);
+        $tabs = LegacyFixture::primaryTabs();
+        $tabs['Staff'][3][2] = 'FALSE';
+        LegacyFixture::workbook($this->xlsx, $tabs);
+
+        $this->primary('staff', true, ['--activate' => true]);
+
+        $this->assertTrue(User::where('email', 'alice@school.test')->firstOrFail()->is_active);
+    }
+}
