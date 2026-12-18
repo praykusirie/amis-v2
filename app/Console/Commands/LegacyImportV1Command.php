@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Modules\Legacy\Steps\V1AssignmentsStep;
 use App\Modules\Legacy\Steps\V1GuardiansStep;
+use App\Modules\Legacy\Steps\V1HomeroomStep;
 use App\Modules\Legacy\Steps\V1StaffStep;
 use App\Modules\Legacy\Steps\V1StructureStep;
 use App\Modules\Legacy\Steps\V1StudentsStep;
@@ -13,7 +14,7 @@ use App\Modules\Legacy\Steps\V1TermsStep;
 class LegacyImportV1Command extends LegacyImportCommand
 {
     protected $signature = 'legacy:import-v1
-        {--step= : structure,terms,staff,students,guardians,subjects,assignments (comma list, run in this order)}
+        {--step= : structure,terms,staff,students,guardians,subjects,assignments,homeroom (comma list, run in this order)}
         {--actor= : email of the active super_admin in the target}
         {--confirm-target= : the exact target database name}
         {--apply : write (default is a dry run)}
@@ -33,6 +34,6 @@ class LegacyImportV1Command extends LegacyImportCommand
     {
         return ['structure' => V1StructureStep::class, 'terms' => V1TermsStep::class, 'staff' => V1StaffStep::class,
             'students' => V1StudentsStep::class, 'guardians' => V1GuardiansStep::class,
-            'subjects' => V1SubjectsStep::class, 'assignments' => V1AssignmentsStep::class];
+            'subjects' => V1SubjectsStep::class, 'assignments' => V1AssignmentsStep::class, 'homeroom' => V1HomeroomStep::class];
     }
 }
