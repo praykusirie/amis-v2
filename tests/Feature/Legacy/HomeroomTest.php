@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Legacy;
 
+use App\Models\User;
 use App\Modules\Core\Models\ClassStaff;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -77,7 +78,7 @@ class HomeroomTest extends TeachingTestCase
 
         [, $out] = $this->v1('homeroom', true);
 
-        $this->assertStringContainsString('HOMEROOM_CONFLICT 1', $out);
+        $this->assertStringContainsString('HOMEROOM_USER_TAKEN 1', $out);
         $this->assertSame(1, ClassStaff::count());
     }
 
@@ -127,5 +128,29 @@ class HomeroomTest extends TeachingTestCase
         $this->assertStringContainsString('STAFF_ROW_UNCHANGED 2', $again);
         $this->assertSame($after, $this->full());
         Carbon::setTestNow();
+    }
+
+    public function test_a_homeroom_made_in_the_app_is_kept_and_the_source_row_is_held(): void
+    {
+        $this->v1Homeroom([[8, 4]], [4 => 8]);
+        $appTeacher = User::factory()->create();
+        $appTeacher->assignRole('homeroom_teacher');
+        $classId = (int) DB::table('legacy_id_map')->where('source', 'v1')->where('entity', 'class')->where('legacy_id', '4')->value('new_id');
+        ClassStaff::create(['class_id' => $classId, 'user_id' => $appTeacher->id, 'role' => 'homeroom']);
+
+        [, $out] = $this->v1('homeroom', true);
+
+        $this->assertStringContainsString('HOMEROOM_CLASS_TAKEN 1', $out);
+        $this->assertSame($appTeacher->id, (int) ClassStaff::where('class_id', $classId)->where('role', 'homeroom')->value('user_id'));
+    }
+
+    public function test_two_homeroom_rows_with_one_teacher_not_imported_are_held_not_guessed(): void
+    {
+        $this->v1Homeroom([[8, 4], [99, 4]], [4 => 8]);
+
+        [, $out] = $this->v1('homeroom', true);
+
+        $this->assertStringContainsString('HOMEROOM_PARTNER_NOT_IMPORTED 1', $out);
+        $this->assertSame(0, ClassStaff::whereIn('user_id', [$this->userId('notinprimary@school.test')])->count());
     }
 }

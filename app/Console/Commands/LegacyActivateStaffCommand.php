@@ -23,7 +23,7 @@ class LegacyActivateStaffCommand extends Command
 {
     protected $signature = 'legacy:activate-staff
         {--only= : v1 or primary}
-        {--ids= : only these legacy ids (v1 user ids, or primary staff emails), comma list}
+        {--ids= : only these v2 user ids, comma list (required with --apply)}
         {--file= : the primary workbook, for --only=primary}
         {--actor= : email of the active super_admin in the target}
         {--confirm-target= : the exact target database name}
@@ -73,12 +73,15 @@ class LegacyActivateStaffCommand extends Command
     {
         $active = $only === 'v1' ? $this->v1Active() : $this->primaryActive();
         $wanted = array_values(array_filter(array_map(fn ($i) => strtolower(trim($i)), explode(',', (string) $this->option('ids')))));
+        if ($apply && $wanted === []) {
+            throw new LegacyRefused('IDS_REQUIRED_FOR_APPLY');
+        }
         $users = User::whereIn('id', array_values(array_unique(array_map(fn ($p) => $p['new_id'], $active))))->get()->keyBy('id');
         $deactivated = DB::table('audit_events')->where('action', 'staff.deactivated')->where('entity_type', User::class)->pluck('entity_id')->flip();
 
         $todo = [];
         foreach ($active as $legacy => $p) {
-            if ($wanted !== [] && ! in_array((string) $legacy, $wanted, true)) {
+            if ($wanted !== [] && ! in_array((string) $p['new_id'], $wanted, true)) {
                 continue;
             }
             $user = $users->get($p['new_id']);

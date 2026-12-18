@@ -23,6 +23,7 @@ class ActivateStaffTest extends LegacyImportTestCase
         }
         if ($apply) {
             $args['--apply'] = true;
+            $args += ['--ids' => User::where('id', '!=', $this->actor->id)->pluck('id')->implode(',')];
         }
         $out = new BufferedOutput;
 
@@ -87,7 +88,7 @@ class ActivateStaffTest extends LegacyImportTestCase
         $this->importV1Staff();
         $keeper = User::where('email', 'ms.malkia@school.test')->firstOrFail();
 
-        [, $out] = $this->activate('v1', true, ['--ids' => '3']);
+        [, $out] = $this->activate('v1', true, ['--ids' => (string) $keeper->id]);
 
         $this->assertTrue($keeper->fresh()->is_active);
         $this->assertSame(1, User::where('id', '!=', $this->actor->id)->where('is_active', true)->count());
@@ -129,5 +130,17 @@ class ActivateStaffTest extends LegacyImportTestCase
         [$code, $text] = $this->activate('v1', true);
         $this->assertSame(1, $code);
         $this->assertStringContainsString('REFUSED ACTOR_NOT_ALLOWED', $text);
+    }
+
+    public function test_apply_needs_the_ids_so_an_account_nobody_named_is_never_switched_on(): void
+    {
+        $this->importV1Staff();
+        $out = new BufferedOutput;
+
+        $code = Artisan::call('legacy:activate-staff', ['--only' => 'v1', '--apply' => true, '--actor' => $this->actor->email, '--confirm-target' => TargetGuard::connectedDatabase()], $out);
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('REFUSED IDS_REQUIRED_FOR_APPLY', $out->fetch());
+        $this->assertSame(1, User::where('is_active', true)->count(), 'only the actor');
     }
 }

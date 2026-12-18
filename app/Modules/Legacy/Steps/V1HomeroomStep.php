@@ -96,6 +96,11 @@ class V1HomeroomStep
                 }
                 $teacher = (int) $decision;
             } else {
+                if (count($teachers) > 1 && count(array_filter($teachers, fn ($t) => $resolve($t) === null)) > 0) {
+                    $r->count('class_staff', 'HOMEROOM_PARTNER_NOT_IMPORTED', 1, $ref); // two homeroom rows, one teacher not imported: not decided here
+
+                    continue;
+                }
                 $teacher = null;
                 $keep = null;
                 foreach ($teachers as $t) {

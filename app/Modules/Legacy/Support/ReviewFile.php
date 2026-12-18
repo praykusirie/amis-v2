@@ -40,6 +40,19 @@ class ReviewFile
     public static function write(string $dir, string $name, string $hash, array $rows, array $columns): string
     {
         $path = rtrim($dir, '\\/').DIRECTORY_SEPARATOR.$name;
+        if (is_link($path)) {
+            throw new LegacyRefused('REVIEW_FILE_IS_A_LINK');
+        }
+        if (is_file($path)) {
+            try {
+                $filled = array_filter(self::read($path)['rows'], fn ($r) => trim((string) ($r['decision'] ?? '')) !== '');
+            } catch (LegacyRefused) {
+                $filled = [];
+            }
+            if ($filled !== []) {
+                throw new LegacyRefused('REVIEW_FILE_HAS_DECISIONS (move or rename it, a dry run would overwrite what you signed)');
+            }
+        }
         $h = fopen($path, 'wb');
         fwrite($h, "# plan-hash={$hash}\n");
         fputcsv($h, $columns);

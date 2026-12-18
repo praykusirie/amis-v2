@@ -243,4 +243,44 @@ class SubjectsAssignmentsTest extends TeachingTestCase
         [, $stale] = $this->v1('assignments', true, ['--sign-off' => $path]);
         $this->assertStringContainsString('REFUSED SIGNOFF_STALE', $stale);
     }
+
+    public function test_a_dry_run_never_overwrites_a_review_file_that_already_holds_decisions(): void
+    {
+        $this->assignments([[3, 5, 2, null]]);
+        $this->teachingFoundation();
+        $this->v1('subjects');
+        $file = $this->reviewDir.'/v1-subjects-review.csv';
+        copy($this->sign('v1-subjects-review.csv', ['OPT' => 'yes']), $file); // signed in place
+        $before = file_get_contents($file);
+
+        [, $out] = $this->v1('subjects');
+
+        $this->assertStringContainsString('REFUSED REVIEW_FILE_HAS_DECISIONS', $out);
+        $this->assertSame($before, file_get_contents($file));
+    }
+
+    public function test_a_subject_held_only_through_the_legacy_student_pairs_is_not_skipped_as_unused(): void
+    {
+        $this->assignments([[3, 1, 1, null]]);
+        LegacyFixture::insert('student_subjects', ['student_id' => 11, 'subject_id' => 2]);
+        $this->teachingFoundation();
+
+        [, $out] = $this->v1('subjects');
+
+        $this->assertStringContainsString('opt-igcse-physics', $out);
+        $this->assertStringNotContainsString('subject:2,', explode('SKIP_UNUSED_SUBJECT ids:', $out)[1] ?? '');
+    }
+
+    public function test_a_signed_optional_yes_for_a_subject_that_already_exists_is_reported_not_applied(): void
+    {
+        $this->assignments([[3, 5, 2, null]]);
+        $this->teachingFoundation();
+        Subject::create(['section_id' => DB::table('sections')->where('code', 'igcse')->value('id'), 'name' => 'Physics', 'subject_type' => 'Academic', 'is_optional' => false, 'is_active' => true]);
+        $this->v1('subjects');
+
+        [, $out] = $this->applyStep('subjects', 'v1-subjects-review.csv', ['opt-igcse-physics' => 'yes', 'OPT' => 'no']);
+
+        $this->assertStringContainsString('OPT_NOT_APPLIED_EXISTING 1', $out);
+        $this->assertFalse((bool) Subject::where('name', 'Physics')->value('is_optional'));
+    }
 }

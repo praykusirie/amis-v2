@@ -71,6 +71,8 @@ class V1AssignmentsStep
                         continue;
                     }
                     $put[] = ['legacy_id' => $teacher, 'new_id' => $target['user_id'], 'checksum' => IdMap::checksum(['alias_of' => $target['user_id']])];
+                } elseif (($signed["ALIAS|{$target['key']}"] ?? '') === 'no') {
+                    unset($aliases[(string) $teacher]); // a no signed now wins over a yes recorded by an earlier run, for this run
                 }
             }
             if ($put !== []) {

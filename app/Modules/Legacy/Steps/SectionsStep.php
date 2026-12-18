@@ -8,6 +8,7 @@ use App\Modules\Legacy\Services\TeachingSetup;
 use App\Modules\Legacy\Support\IdMap;
 use App\Modules\Legacy\Support\ImportContext;
 use App\Modules\Legacy\Support\ProbeFormat;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -73,15 +74,17 @@ class SectionsStep
 
                 continue;
             }
-            $r->count('sections', 'SECTIONS_ADD', 1, $ref);
-            $changes++;
             if ($c->apply) {
                 try {
                     $action->execute($c->actor, $user, $final, 'legacy import: sections of the classes this teacher teaches');
-                } catch (\InvalidArgumentException) {
+                } catch (\InvalidArgumentException|AuthorizationException) {
                     $r->count('sections', 'SECTION_REFUSED', 1, $ref);
+
+                    continue;
                 }
             }
+            $r->count('sections', 'SECTIONS_ADD', 1, $ref);
+            $changes++;
         }
         $r->line("expected after apply: sections changed for {$changes} user(s)");
     }

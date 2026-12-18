@@ -46,6 +46,14 @@ class V1SubjectsStep
                 $rich[(int) $g->student_id][] = [(int) $g->subject_id, (int) $g->class_id];
             }
         }
+        if ($c->reader->has('student_subjects')) {
+            $classOf = $db->table('students')->pluck('class_id', 'id')->all();
+            foreach ($db->table('student_subjects')->get(['student_id', 'subject_id']) as $g) {
+                if (! isset($rich[(int) $g->student_id]) && isset($classOf[$g->student_id])) {
+                    $this->mark($use, $unmapped, $setup, $classMap, (int) $classOf[$g->student_id], (int) $g->subject_id);
+                }
+            }
+        }
         foreach ($unmapped as $cid => $_) {
             $r->count('subjects', 'CLASS_NOT_MAPPED', 1, "class:{$cid}");
         }
@@ -105,8 +113,13 @@ class V1SubjectsStep
             }
             if ($existing !== null) {
                 $r->count('subjects', 'SUBJECT_EXISTS', 1, "subject:{$p['ids'][0]}-{$p['section']}");
+                if ($optional && ! $existing['is_optional']) {
+                    $r->count('subjects', 'OPT_NOT_APPLIED_EXISTING', 1, "subject:{$p['ids'][0]}-{$p['section']}"); // a subject made earlier keeps its flag; change it in the app
+                }
                 foreach ($p['ids'] as $id) {
-                    $put[] = ['legacy_id' => "s{$id}-{$p['section']}", 'new_id' => $existing['id'], 'checksum' => $sum];
+                    if (($known["s{$id}-{$p['section']}"]['checksum'] ?? null) !== $sum) {
+                        $put[] = ['legacy_id' => "s{$id}-{$p['section']}", 'new_id' => $existing['id'], 'checksum' => $sum];
+                    }
                 }
 
                 continue;
@@ -121,7 +134,7 @@ class V1SubjectsStep
             return;
         }
         foreach (array_chunk($create, max(1, $c->chunk)) as $chunk) {
-            DB::transaction(function () use ($c, $chunk, &$put): void {
+            DB::transaction(function () use ($c, $chunk, $known, &$put): void {
                 $now = now();
                 DB::table('subjects')->insert(array_map(fn ($x) => [
                     'section_id' => $x['section_id'], 'name' => $x['name'], 'code' => $x['code'], 'subject_type' => 'Academic',
@@ -132,7 +145,9 @@ class V1SubjectsStep
                 foreach ($chunk as $x) {
                     $new = $ids[$x['section_id'].'|'.TeachingSetup::key($x['name'])] ?? throw new LegacyRefused('SUBJECT_ID_RESOLVE');
                     foreach ($x['ids'] as $id) {
-                        $put[] = ['legacy_id' => "s{$id}-{$x['section']}", 'new_id' => $new, 'checksum' => $x['sum']];
+                        if (($known["s{$id}-{$x['section']}"]['checksum'] ?? null) !== $x['sum']) {
+                            $put[] = ['legacy_id' => "s{$id}-{$x['section']}", 'new_id' => $new, 'checksum' => $x['sum']];
+                        }
                     }
                 }
                 AuditService::log($c->actor, 'legacy.subjects_imported', 'subject', 'chunk', null, ['count' => count($chunk), 'optional' => count(array_filter($chunk, fn ($x) => $x['optional']))]);

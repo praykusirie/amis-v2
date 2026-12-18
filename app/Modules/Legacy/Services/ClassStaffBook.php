@@ -68,7 +68,7 @@ final class ClassStaffBook
                 return;
             }
             if (isset($this->homeroomOfUser[$user]) && $this->homeroomOfUser[$user] !== $class) {
-                $r->count('class_staff', 'HOMEROOM_CONFLICT', 1, $ref);
+                $r->count('class_staff', 'HOMEROOM_USER_TAKEN', 1, $ref);
 
                 return;
             }
@@ -103,6 +103,8 @@ final class ClassStaffBook
         foreach (array_chunk($put, max(1, $c->chunk)) as $chunk) {
             $this->map->put('class_staff', $chunk);
         }
-        $writer->ensureRoles($c->actor, $roles);
+        foreach ($writer->ensureRoles($c->actor, $roles) as $userId) {
+            $c->report->count('class_staff', 'ROLE_NOT_ADDED', 1, "user:{$userId}");
+        }
     }
 }

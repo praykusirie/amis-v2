@@ -13,7 +13,7 @@ use Throwable;
 
 /**
  * [13b B8] Lets the owner test a login on a LOCAL copy. It refuses unless APP_ENV is local and the database host is this computer,
- * handles at most 10 accounts a run, and never prints, logs or stores the password in plain text. It changes nothing else:
+ * handles at most 10 imported, non-leader accounts a run, and never prints, logs or stores the password in plain text. It changes nothing else:
  * no email, no notification, the account is not activated (use legacy:activate-staff --ids for that).
  */
 class LegacySetTestPasswordCommand extends Command
@@ -36,8 +36,13 @@ class LegacySetTestPasswordCommand extends Command
                 throw new LegacyRefused('NOT_LOCAL_ENVIRONMENT');
             }
             $host = (string) config('database.connections.'.config('database.default').'.host');
+            $conn = 'database.connections.'.config('database.default');
             if (! in_array($host, ['127.0.0.1', 'localhost'], true)) {
                 throw new LegacyRefused('DATABASE_HOST_NOT_LOCAL');
+            }
+            // A DB_URL or a read/write split can point the real connection elsewhere while "host" still says 127.0.0.1.
+            if ((string) config("{$conn}.url") !== '' || config("{$conn}.read") !== null || config("{$conn}.write") !== null) {
+                throw new LegacyRefused('DATABASE_URL_OR_SPLIT_SET');
             }
             TargetGuard::check($this->option('confirm-target'), $db);
             $email = strtolower(trim((string) $this->option('actor')));
@@ -52,9 +57,16 @@ class LegacySetTestPasswordCommand extends Command
             if (count($ids) > self::MAX) {
                 throw new LegacyRefused('TOO_MANY_IDS max '.self::MAX);
             }
-            $found = User::whereIn('id', $ids)->pluck('id')->all();
-            if (count($found) !== count($ids)) {
+            $found = User::whereIn('id', $ids)->with('roles')->get();
+            if ($found->count() !== count($ids)) {
                 throw new LegacyRefused('USER_MISSING');
+            }
+            $imported = DB::table('legacy_id_map')->where('entity', 'user')->whereIn('new_id', $ids)->pluck('new_id')->unique()->count();
+            if ($imported !== count($ids)) {
+                throw new LegacyRefused('USER_NOT_IMPORTED');
+            }
+            if ($found->contains(fn (User $u) => $u->getRoleNames()->contains(fn ($r) => preg_match('/^(admin|super_admin|head_.*|deputy_.*)$/', (string) $r) === 1))) {
+                throw new LegacyRefused('LEADER_ACCOUNT');
             }
             $password = (string) $this->secret('Password for these accounts (not shown)');
             if (mb_strlen($password) < 12) {
