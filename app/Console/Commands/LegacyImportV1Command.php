@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Modules\Legacy\Steps\V1GuardiansStep;
+use App\Modules\Legacy\Steps\V1StaffStep;
+use App\Modules\Legacy\Steps\V1StructureStep;
+use App\Modules\Legacy\Steps\V1StudentsStep;
+use App\Modules\Legacy\Steps\V1TermsStep;
+
+class LegacyImportV1Command extends LegacyImportCommand
+{
+    protected $signature = 'legacy:import-v1
+        {--step= : structure,terms,staff,students,guardians (comma list, run in this order)}
+        {--actor= : email of the active super_admin in the target}
+        {--confirm-target= : the exact target database name}
+        {--apply : write (default is a dry run)}
+        {--review-dir= : folder outside the repo for review and summary files}
+        {--sign-off= : the signed review file (staff step)}
+        {--chunk=200 : rows per transaction}';
+
+    protected $description = 'Import v1 structure, people and students from the read-only legacy connection (dry run by default)';
+
+    protected function source(): string
+    {
+        return 'v1';
+    }
+
+    protected function steps(): array
+    {
+        return ['structure' => V1StructureStep::class, 'terms' => V1TermsStep::class, 'staff' => V1StaffStep::class,
+            'students' => V1StudentsStep::class, 'guardians' => V1GuardiansStep::class];
+    }
+}
