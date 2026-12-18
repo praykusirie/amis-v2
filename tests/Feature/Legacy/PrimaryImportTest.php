@@ -77,6 +77,52 @@ class PrimaryImportTest extends LegacyImportTestCase
         $this->assertSame($after, $this->snapshot());
     }
 
+    public function test_rerun_of_an_unchanged_tab_is_identical_and_no_child_matches_itself(): void
+    {
+        $this->foundation();
+        $this->primary('students', true);
+        $after = $this->snapshot();
+
+        [, $dry] = $this->primary('students');
+        $this->primary('students', true);
+
+        $this->assertSame($after, $this->snapshot());
+        $this->assertStringContainsString('STUDENT_UNCHANGED 33', $dry);
+        $this->assertStringNotContainsString('ADD ', $dry);
+        $this->assertStringContainsString('HOLD_REVIEW 1', $dry); // only the held child, not an imported one
+        $this->assertStringContainsString('SKIP_EXISTS 1', $dry); // only the v1 child, not an imported one
+        $this->assertStringContainsString('SKIP_DUPLICATE_ROW 1', $dry);
+    }
+
+    public function test_the_same_child_listed_twice_and_again_in_a_rerun_ends_as_one_student(): void
+    {
+        $this->foundation();
+        $this->primary('students', true);
+        $count = fn () => Student::where('first_name', 'Zed')->where('last_name', 'Alpha')->count();
+        $this->assertSame(1, $count()); // AMISSTD00001 and the repeated AMISSTD00007
+
+        $tabs = LegacyFixture::primaryTabs();
+        $tabs['Students'][] = ['AMISSTD00099', 'Zed', 'Alpha', '16/12/2017', 'M', 'Tanzanian', '', '', '', '', '', '', '', 'Year 1A', 'Numeric', 'Active', ''];
+        LegacyFixture::workbook($this->xlsx, $tabs);
+        $this->primary('students', true);
+
+        $this->assertSame(1, $count());
+        $this->assertNull(Student::where('admission_number', 'AMISSTD00007')->first());
+        $this->assertNull(Student::where('admission_number', 'AMISSTD00099')->first());
+    }
+
+    public function test_regression_a_second_row_for_an_imported_child_is_not_added_as_new_on_a_rerun(): void
+    {
+        $this->foundation();
+        $this->primary('students', true);
+        $before = Student::count();
+
+        $this->primary('students', true);
+
+        $this->assertSame($before, Student::count());
+        $this->assertNull(Student::where('admission_number', 'AMISSTD00007')->first());
+    }
+
     public function test_a_sibling_who_shares_an_email_gets_the_same_guardian(): void
     {
         $this->foundation();
