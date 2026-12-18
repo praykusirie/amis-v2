@@ -105,4 +105,4 @@ test('another country code, written with + or 00 and any separators, becomes + a
 
 test('too short, too long or malformed foreign values stay unchanged', function (string $written) {
     expect(GuardianMatcher::normalisePhone($written))->toBe($written);
-})->with(['+1234567', '+1234567890123456', '+25x712345678', '0044', '254-712-345-678-9x']);
+})->with(['+123 456 7', '001234567', '+1234567890123456', '00 1234 5678 9012 3456', '+25x712345678', '0044', '254-712-345-678-9x']);
