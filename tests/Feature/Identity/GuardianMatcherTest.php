@@ -75,7 +75,7 @@ test('different numbers stay different and unusable values come back trimmed, un
     expect(GuardianMatcher::normalisePhone('0713 000 111'))->not->toBe(GuardianMatcher::normalisePhone('0712 345 678'));
     expect(GuardianMatcher::normalisePhone(' call office '))->toBe('call office');
     expect(GuardianMatcher::normalisePhone('0712 345'))->toBe('0712 345');
-    expect(GuardianMatcher::normalisePhone('+447911 123 456'))->toBe('+447911 123 456');
+    expect(GuardianMatcher::normalisePhone('+447911 123 456'))->toBe('+447911123456');
 });
 
 test('findMatches finds a guardian whichever way the number is written', function () {
@@ -92,3 +92,17 @@ test('a bare 9-digit mobile gets +255 but a 9-digit landline or other value is l
     expect(GuardianMatcher::normalisePhone('812345678'))->toBe('812345678');
     expect(GuardianMatcher::normalisePhone('71234567'))->toBe('71234567');
 });
+
+test('another country code, written with + or 00 and any separators, becomes + and 8 to 15 digits', function (string $written, string $canonical) {
+    expect(GuardianMatcher::normalisePhone($written))->toBe($canonical);
+})->with([
+    ['+254 712 345 678', '+254712345678'],
+    ['00254712345678', '+254712345678'],
+    ['(+254) 712-345-678', '+254712345678'],
+    ['00 44 7911 123456', '+447911123456'],
+    ['+1.202.555.0143', '+12025550143'],
+]);
+
+test('too short, too long or malformed foreign values stay unchanged', function (string $written) {
+    expect(GuardianMatcher::normalisePhone($written))->toBe($written);
+})->with(['+1234567', '+1234567890123456', '+25x712345678', '0044', '254-712-345-678-9x']);
