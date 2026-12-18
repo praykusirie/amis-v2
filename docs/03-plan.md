@@ -63,7 +63,7 @@ Exit: secondary finals match v1 calculations on a sample; primary matches the Ap
 - [x] 3.3 Entry windows, term lifecycle, edit-window expiry fix (PR #68).
 - [x] 3.3a Automatic scheme per year group (defaults, links made for each term) (PR #69).
 - [x] CPA versus skills scheme links restricted by section (delivered with 3.3a).
-- [ ] 3.4 Secondary marks grid, autosave, per-cell compare-and-swap, access matrix.
+- [x] 3.4 Secondary marks grid, autosave, per-cell compare-and-swap, access matrix.
 - [ ] 3.5 Primary numeric, absences, CPA and Skill-3/4 entry.
 - [ ] 3.6 Comment rules, report-comment data model only.
 - [ ] 3.7 Marks import, Results and All Results.
