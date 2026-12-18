@@ -429,6 +429,14 @@ class SaveMarksTest extends TestCase
         $this->save([$this->cellFor($this->student, 'cl1', 80)], $deputy->fresh())->assertOk();
     }
 
+    public function test_the_same_cell_twice_in_one_request_is_refused_whole(): void
+    {
+        $this->save([$this->cellFor($this->student, 'cl1', 80), $this->cellFor($this->student, 'cl1', 90)])
+            ->assertStatus(422)->assertJsonValidationErrors('cells');
+
+        $this->assertSame(0, NumericScore::count());
+    }
+
     public function test_malformed_requests_are_refused_before_anything_is_saved(): void
     {
         $base = ['level_term_id' => $this->term->id, 'class_id' => $this->class->id, 'subject_id' => $this->subject->id];
