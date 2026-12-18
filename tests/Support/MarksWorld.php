@@ -18,7 +18,6 @@ use App\Modules\Core\Models\TeacherAssignment;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\YearGroup;
 use Database\Seeders\AssessmentSchemeSeeder;
-use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\SectionSeeder;
 use Database\Seeders\YearGroupSeeder;
 use Illuminate\Testing\TestResponse;
@@ -32,7 +31,7 @@ trait MarksWorld
 
     protected function worldSetUp(): void
     {
-        $this->seed([SectionSeeder::class, RolesAndPermissionsSeeder::class, YearGroupSeeder::class, AssessmentSchemeSeeder::class]);
+        $this->seed([SectionSeeder::class, YearGroupSeeder::class, AssessmentSchemeSeeder::class]);
         $this->year = AcademicYear::factory()->create(['is_current' => true]);
         $first = Term::factory()->create(['academic_year_id' => $this->year->id, 'sort_order' => 1, 'name' => 'Term 1']);
         foreach (['primary', 'secondary'] as $level) {

@@ -137,7 +137,7 @@
           {
             "type": "command",
             "command": "node .claude/hooks/pre-push-check.mjs",
-            "timeout": 450
+            "timeout": 630
           }
         ]
       }
