@@ -339,13 +339,13 @@ class SchemeDefaultsTest extends TestCase
             ->filter(fn ($f) => str_contains($f->getContents(), 'ResolveTermScheme') && $f->getFilename() !== 'ResolveTermScheme.php')
             ->map(fn ($f) => $f->getFilename())->sort()->values()->all();
 
-        // 3.4 and 3.5 add their save actions here, each behind its own Gate check.
-        $this->assertSame(['CreateTermLinksCommand.php', 'SetCurrentAcademicYearAction.php', 'SwitchCurrentTermAction.php'], $callers);
+        // MarkWriteAction is the base of the save and clear actions and authorizes before the service (checked below). 3.5 adds its own.
+        $this->assertSame(['CreateTermLinksCommand.php', 'MarkWriteAction.php', 'SetCurrentAcademicYearAction.php', 'SwitchCurrentTermAction.php'], $callers);
 
-        foreach (['SetCurrentAcademicYearAction', 'SwitchCurrentTermAction'] as $action) {
-            $source = File::get(app_path("Modules/Core/Actions/{$action}.php"));
+        foreach (['Core/Actions/SetCurrentAcademicYearAction', 'Core/Actions/SwitchCurrentTermAction', 'Assessment/Actions/MarkWriteAction'] as $action) {
+            $source = File::get(app_path("Modules/{$action}.php"));
             $this->assertLessThan(
-                strpos($source, 'ResolveTermScheme::class'),
+                strpos($source, str_contains($source, 'ResolveTermScheme::class') ? 'ResolveTermScheme::class' : '->schemes->resolve('),
                 strpos($source, 'Gate::forUser($actor)->authorize('),
             );
         }
