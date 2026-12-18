@@ -11,8 +11,7 @@ final class ReviewFlow
 {
     public const COLUMNS = ['kind', 'key', 'legacy_id', 'name', 'email', 'proposal', 'flags', 'decision'];
 
-    /** @param  array<string, string>  $row
-     * @return array<string, string> */
+    /** @return array<string, string> */
     public static function row(string $kind, string $key, string $proposal, string $legacyId = '', string $name = '', string $email = '', string $flags = ''): array
     {
         return ['kind' => $kind, 'key' => $key, 'legacy_id' => $legacyId, 'name' => $name, 'email' => $email, 'proposal' => $proposal, 'flags' => $flags, 'decision' => ''];

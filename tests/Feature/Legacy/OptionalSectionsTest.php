@@ -3,6 +3,7 @@
 namespace Tests\Feature\Legacy;
 
 use App\Models\User;
+use App\Modules\Legacy\Support\TargetGuard;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\LegacyFixture;
@@ -101,7 +102,7 @@ class OptionalSectionsTest extends TeachingTestCase
         $this->optionalSetup();
         $this->v1('optional', true);
 
-        $this->artisan('legacy:report', ['--confirm-target' => \App\Modules\Legacy\Support\TargetGuard::connectedDatabase()])
+        $this->artisan('legacy:report', ['--confirm-target' => TargetGuard::connectedDatabase()])
             ->expectsOutputToContain('subjects per section:')
             ->expectsOutputToContain('optional subjects: 1')
             ->expectsOutputToContain('classes without a homeroom')

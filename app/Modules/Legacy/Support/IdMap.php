@@ -12,7 +12,7 @@ class IdMap
 
     public function __construct(private readonly string $source) {}
 
-    /** @return array<string, array{new_id: int, checksum: ?string}> */
+    /** @return array<int|string, array{new_id: int, checksum: ?string}> */
     public function all(string $entity, ?string $source = null): array
     {
         $source ??= $this->source;

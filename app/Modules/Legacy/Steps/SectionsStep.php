@@ -54,7 +54,7 @@ class SectionsStep
             $ref = "user:{$user->id}";
             $have = $user->sections->pluck('id')->map(fn ($i) => (int) $i)->all();
             $want = array_keys($derived[$user->id] ?? []);
-            if ($user->roles->contains(fn ($role) => preg_match(self::LEADER, $role->name) === 1)) {
+            if ($user->getRoleNames()->contains(fn ($name) => preg_match(self::LEADER, (string) $name) === 1)) {
                 $r->count('sections', 'SKIP_LEADER', 1, $ref);
 
                 continue;

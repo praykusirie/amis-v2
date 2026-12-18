@@ -78,7 +78,7 @@ class PrimarySubjectsStep
                 continue;
             }
             if (($subject['subject_type'] ?? null) !== $wanted) {
-                if ($wanted === 'CPA' || $isCpaName) {
+                if ($wanted === 'CPA') {
                     $stop = 'CPA_TYPE_MISMATCH';
                 }
                 $r->count('subjects', 'SUBJECT_TYPE_MISMATCH', 1, $id);
