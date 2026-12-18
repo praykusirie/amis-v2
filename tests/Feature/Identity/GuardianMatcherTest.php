@@ -68,7 +68,7 @@ test('writes of one number all give the same canonical form', function (string $
     expect(GuardianMatcher::normalisePhone($written))->toBe('+255712345678');
 })->with([
     '0712 345 678', '0712-345-678', '0712.345.678', '(0712) 345 678', '[0712]345678', '+255 712 345 678', '+255-712-345-678',
-    '255712345678', '255 712 345 678', '00255712345678', '00255 (712) 345-678', '  0712345678  ',
+    '712345678', '712 345 678', '255712345678', '255 712 345 678', '00255712345678', '00255 (712) 345-678', '  0712345678  ',
 ]);
 
 test('different numbers stay different and unusable values come back trimmed, unchanged', function () {
@@ -82,4 +82,13 @@ test('findMatches finds a guardian whichever way the number is written', functio
     $g = Guardian::factory()->create(['phone' => '0712 345 678', 'phone_e164' => '+255712345678', 'email' => null]);
 
     expect(GuardianMatcher::findMatches('00255-712-345-678')->pluck('id')->all())->toBe([$g->id]);
+});
+
+test('a bare 9-digit mobile gets +255 but a 9-digit landline or other value is left unchanged', function () {
+    expect(GuardianMatcher::normalisePhone('712345678'))->toBe('+255712345678');
+    expect(GuardianMatcher::normalisePhone('612-345-678'))->toBe('+255612345678');
+    expect(GuardianMatcher::normalisePhone('212345678'))->toBe('212345678');
+    expect(GuardianMatcher::normalisePhone(' 27 0123 456 '))->toBe('27 0123 456');
+    expect(GuardianMatcher::normalisePhone('812345678'))->toBe('812345678');
+    expect(GuardianMatcher::normalisePhone('71234567'))->toBe('71234567');
 });

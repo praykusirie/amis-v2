@@ -58,6 +58,24 @@ class PhoneAndActivationTest extends LegacyImportTestCase
         $this->assertNull($odd->phone_e164);
     }
 
+    public function test_a_bare_nine_digit_mobile_matches_but_a_nine_digit_landline_is_unmatched_and_shape_counted(): void
+    {
+        $this->phones();
+        $v1 = DB::connection('legacy');
+        $v1->table('students')->where('id', 9)->update(['parent_1_phone' => '712 345 678']);
+        $v1->table('students')->where('id', 1001)->update(['parent_1_phone' => '272 545 678']);
+
+        [$code, $out] = $this->v1('guardians', true);
+
+        $this->assertSame(0, $code, $out);
+        $this->assertCount(1, DB::table('guardians')->where('phone_e164', '+255712345678')->get());
+        $odd = DB::table('guardians')->where('phone', '272 545 678')->first();
+        $this->assertNotNull($odd);
+        $this->assertNull($odd->phone_e164);
+        $this->assertStringContainsString('ddd_ddd_ddd', $out);
+        $this->assertStringNotContainsString('272', $out);
+    }
+
     public function test_phone_matching_run_twice_gives_identical_state(): void
     {
         $this->phones();
