@@ -18,7 +18,6 @@ use App\Modules\Core\Models\TeacherAssignment;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\YearGroup;
 use Database\Seeders\AssessmentSchemeSeeder;
-use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\SectionSeeder;
 use Database\Seeders\YearGroupSeeder;
 use Illuminate\Testing\TestResponse;
