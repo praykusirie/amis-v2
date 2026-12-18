@@ -27,6 +27,8 @@ Route::middleware(['web', 'auth'])->prefix('assessment')->name('assessment.')->g
     Route::post('term-schemes/defaults', [TermSchemeController::class, 'storeDefault'])->name('term-schemes.defaults.store');
 
     Route::get('marks', [MarkController::class, 'index'])->name('marks.index');
+    Route::get('absences', [MarkController::class, 'absences'])->name('absences.index');
     Route::post('marks', [MarkController::class, 'store'])->middleware('throttle:120,1')->name('marks.store');
+    Route::post('marks/absence', [MarkController::class, 'absence'])->middleware('throttle:60,1')->name('marks.absence');
     Route::post('marks/clear', [MarkController::class, 'clear'])->middleware('throttle:30,1')->name('marks.clear');
 });

@@ -17,7 +17,7 @@ function xsrf(): string {
 }
 
 /** One JSON post to the marks routes. Never throws: the grid decides what each failure means for the typed marks. */
-export async function postMarks(path: 'marks' | 'marks/clear', body: Record<string, unknown>): Promise<MarksOutcome> {
+export async function postMarks(path: 'marks' | 'marks/clear' | 'marks/absence', body: Record<string, unknown>): Promise<MarksOutcome> {
     let response: Response;
     try {
         response = await fetch(`/assessment/${path}`, {

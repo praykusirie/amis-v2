@@ -93,6 +93,13 @@ export const navigation: AppNavGroup[] = [
                 keywords: ['marks', 'grades', 'scores', 'gradebook'],
             },
             {
+                title: 'Absences',
+                routeName: 'assessment.absences.index',
+                icon: ClipboardList,
+                permission: 'results.save',
+                keywords: ['absent', 'absence', 'primary', 'homeroom'],
+            },
+            {
                 title: 'Assessment Schemes',
                 routeName: 'assessment.schemes.index',
                 icon: Calculator,

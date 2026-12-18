@@ -121,6 +121,7 @@ function Sheet({ props }: { props: MarksPageProps }) {
                     componentId: c.id,
                     value: s.cells[c.id]?.value ?? null,
                     version: s.cells[c.id]?.version ?? 0,
+                    absent: s.cells[c.id]?.absent ?? false,
                 })),
             ),
             grid.editable,
@@ -265,6 +266,7 @@ function Sheet({ props }: { props: MarksPageProps }) {
                             {columns.map((c) => (
                                 <th key={c.id} scope="col" className="px-2 py-2 text-center font-medium">
                                     {c.label}
+                                    {!c.open && <span className="text-muted-foreground block text-xs font-normal">Closed</span>}
                                 </th>
                             ))}
                             {grid.parts.map((p) => (
@@ -302,11 +304,13 @@ function Sheet({ props }: { props: MarksPageProps }) {
                                                     type="text"
                                                     inputMode="numeric"
                                                     autoComplete="off"
-                                                    aria-label={`${s.name}, ${c.label}`}
+                                                    aria-label={`${s.name}, ${c.label}${cell.absent ? ', absent' : ''}`}
                                                     aria-invalid={cell.status === 'error' || cell.status === 'conflict'}
                                                     className="h-11 w-16 text-center"
                                                     value={cell.draft}
-                                                    readOnly={readOnly}
+                                                    readOnly={readOnly || !c.open}
+                                                    placeholder={cell.absent ? 'ABS' : undefined}
+                                                    title={cell.absent ? 'Absent' : undefined}
                                                     onFocus={() => setSelected(key)}
                                                     onChange={(e) => dispatch({ type: 'edit', key, draft: e.target.value })}
                                                     onBlur={() => dispatch({ type: 'commit', key })}

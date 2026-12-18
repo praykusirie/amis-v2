@@ -67,6 +67,8 @@ export interface MarkColumn {
     key: string;
     label: string;
     group: string | null;
+    /** False when this column's period is closed to the user: shown, not editable. */
+    open: boolean;
 }
 
 export interface MarkResult {
@@ -80,7 +82,7 @@ export interface MarkStudent {
     name: string;
     admission_number: string;
     /** Marks already saved, by column id. A column with no entry has no mark yet. */
-    cells: Record<string, { value: number | null; version: number }>;
+    cells: Record<string, { value: number | null; version: number; absent?: boolean }>;
     result: MarkResult;
 }
 
@@ -91,6 +93,26 @@ export interface MarkGridData {
     columns: MarkColumn[];
     parts: { key: string; label: string }[];
     students: MarkStudent[];
+}
+
+export interface AbsenceColumn {
+    id: number;
+    key: string;
+    label: string;
+    open: boolean;
+}
+
+export interface AbsencePageProps {
+    term: { id: number } | null;
+    classes: { id: number; name: string }[];
+    sheet: {
+        state: 'ready' | 'no_students' | 'no_scheme';
+        message: string | null;
+        editable: boolean;
+        columns: AbsenceColumn[];
+        students: { id: number; name: string; admission_number: string; absent: Record<string, boolean> }[];
+    } | null;
+    selection: { class_id: number | null };
 }
 
 export interface MarksPageProps {

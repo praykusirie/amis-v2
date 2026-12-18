@@ -13,6 +13,17 @@ class MarkRoster
     /** Left and transferred students are on another sheet or none; their marks stay where they were saved. */
     private const STATUSES = ['active', 'promoted', 'repeated', 'graduated'];
 
+    /**
+     * Everyone on the class list this year, whatever the subject (for class-wide steps such as absence).
+     *
+     * @return list<int>
+     */
+    public static function classStudentIds(SchoolClass $class, int $academicYearId): array
+    {
+        return Enrollment::where('class_id', $class->id)->where('academic_year_id', $academicYearId)
+            ->whereIn('status', self::STATUSES)->pluck('student_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+    }
+
     /** @return list<int> */
     public static function studentIds(SchoolClass $class, Subject $subject, int $academicYearId): array
     {
