@@ -3,6 +3,7 @@
 namespace App\Modules\Assessment\Actions;
 
 use App\Models\User;
+use App\Modules\Assessment\Actions\Concerns\LocksTermLink;
 use App\Modules\Assessment\Models\LevelTermScheme;
 use App\Modules\Assessment\Models\NumericScore;
 use App\Modules\Assessment\Models\SchemeComponent;
@@ -15,13 +16,11 @@ use App\Modules\Assessment\Support\MarkRoster;
 use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Subject;
-use App\Modules\Core\Services\AuditService;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\ValidationException;
 
 /**
  * What saving and clearing marks share: the class and subject check, the entry window, the
@@ -29,6 +28,8 @@ use Illuminate\Validation\ValidationException;
  */
 abstract class MarkWriteAction
 {
+    use LocksTermLink;
+
     public function __construct(protected ResolveTermScheme $schemes, protected CalculationService $calculation) {}
 
     /**
@@ -111,18 +112,5 @@ abstract class MarkWriteAction
         ], $students);
 
         return ['cells' => $response, 'rows' => $rows];
-    }
-
-    /** The first stored cell fixes the term's scheme for the year group. A builder update skips the model's refusal to touch a locked link; this is the one allowed change. */
-    protected function lockLink(LevelTermScheme $link, User $actor): void
-    {
-        if (LevelTermScheme::whereKey($link->id)->whereNull('locked_at')->update(['locked_at' => now()]) === 1) {
-            AuditService::log($actor, 'assessment.term_link_locked', LevelTermScheme::class, $link->id, ['locked_at' => null], $link->auditRow() + ['locked_at' => now()->toIso8601String()]);
-        }
-    }
-
-    protected function refuse(string $key, string $message): never
-    {
-        throw ValidationException::withMessages([$key => $message]);
     }
 }

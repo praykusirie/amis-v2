@@ -5,6 +5,9 @@ namespace Tests\Support;
 use App\Models\User;
 use App\Modules\Assessment\Models\AssessmentScheme;
 use App\Modules\Assessment\Models\NumericScore;
+use App\Modules\Assessment\Models\RatingScale;
+use App\Modules\Assessment\Models\RatingScaleOption;
+use App\Modules\Assessment\Models\SchemeCpaCriterion;
 use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\ClassStaff;
 use App\Modules\Core\Models\CurrentLevelTerm;
@@ -137,6 +140,35 @@ trait MarksWorld
         return LevelTerm::factory()->create([
             'term_id' => $term->id, 'level' => 'secondary', 'status' => 'closed',
             'allow_edit' => $until !== null, 'unlock_until' => $until,
+        ]);
+    }
+
+    /** @return list<int> the criteria of a CPA subject in the live Primary CPA version, in printed order */
+    protected function criteriaOf(string $subjectName): array
+    {
+        $version = $this->schemeNamed('Primary CPA')->versions()->orderByDesc('version')->firstOrFail();
+
+        return SchemeCpaCriterion::where('scheme_version_id', $version->id)
+            ->where('subject_id', Subject::where('name', $subjectName)->value('id'))->orderBy('sort')->pluck('id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    protected function cpaOption(string $label): int
+    {
+        return (int) RatingScaleOption::where('label', $label)
+            ->whereIn('rating_scale_id', RatingScale::where('name', 'CPA')->pluck('id'))->value('id');
+    }
+
+    /** @return array<string, mixed> one posted CPA cell */
+    protected function ratingCell(Student $student, int $criterionId, ?int $optionId, int $version = 0): array
+    {
+        return ['student_id' => $student->id, 'criterion_id' => $criterionId, 'option_id' => $optionId, 'version' => $version];
+    }
+
+    /** @param  list<array<string, mixed>>  $cells */
+    protected function postRatings(User $actor, SchoolClass $class, Subject $subject, array $cells, ?LevelTerm $term = null, string $path = 'cpa'): TestResponse
+    {
+        return $this->actingAs($actor)->postJson("/assessment/{$path}", [
+            'level_term_id' => ($term ?? $this->primaryTerm())->id, 'class_id' => $class->id, 'subject_id' => $subject->id, 'cells' => $cells,
         ]);
     }
 }

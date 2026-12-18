@@ -1,14 +1,16 @@
 import { type FailureKind, type ServerCell } from '@/lib/marks-grid';
+import { type ServerRating } from '@/lib/ratings-grid';
 
 export interface MarksResponse {
     cells: ServerCell[];
     rows: { student_id: number; final: number | null; grade: string | null; parts: Record<string, number> }[];
 }
 
-export type MarksOutcome =
-    | { ok: true; data: MarksResponse }
-    | { ok: false; kind: FailureKind; message: string }
-    | { ok: false; kind: 'conflict'; message: string; cells: ServerCell[] };
+/** What one JSON post came to: saved, refused with a kind the grid knows, or a conflict with the current cells. */
+export type Outcome<Data, Cell> =
+    { ok: true; data: Data } | { ok: false; kind: FailureKind; message: string } | { ok: false; kind: 'conflict'; message: string; cells: Cell[] };
+
+export type MarksOutcome = Outcome<MarksResponse, ServerCell>;
 
 function xsrf(): string {
     const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
@@ -17,7 +19,11 @@ function xsrf(): string {
 }
 
 /** One JSON post to the marks routes. Never throws: the grid decides what each failure means for the typed marks. */
-export async function postMarks(path: 'marks' | 'marks/clear' | 'marks/absence', body: Record<string, unknown>): Promise<MarksOutcome> {
+export function postMarks(path: 'marks' | 'marks/clear' | 'marks/absence', body: Record<string, unknown>): Promise<MarksOutcome> {
+    return postJson<MarksResponse, ServerCell>(path, body, 'You may not enter marks for this class and subject.', 'The marks could not be saved.');
+}
+
+async function postJson<Data, Cell>(path: string, body: Record<string, unknown>, forbidden: string, refused: string): Promise<Outcome<Data, Cell>> {
     let response: Response;
     try {
         response = await fetch(`/assessment/${path}`, {
@@ -32,7 +38,7 @@ export async function postMarks(path: 'marks' | 'marks/clear' | 'marks/absence',
 
     const json = (await response.json().catch(() => ({}))) as Record<string, unknown> & { errors?: Record<string, string[]> };
     if (response.ok) {
-        return { ok: true, data: json as unknown as MarksResponse };
+        return { ok: true, data: json as unknown as Data };
     }
     const text = (fallback: string) => String(json.errors ? Object.values(json.errors)[0]?.[0] : (json.message ?? fallback));
 
@@ -40,7 +46,7 @@ export async function postMarks(path: 'marks' | 'marks/clear' | 'marks/absence',
         case 423:
             return { ok: false, kind: 'locked', message: text('Entry is closed for this term.') };
         case 409:
-            return { ok: false, kind: 'conflict', message: text('Someone else changed these marks.'), cells: (json.cells ?? []) as ServerCell[] };
+            return { ok: false, kind: 'conflict', message: text('Someone else changed these marks.'), cells: (json.cells ?? []) as Cell[] };
         case 401:
         case 419:
             return {
@@ -49,8 +55,17 @@ export async function postMarks(path: 'marks' | 'marks/clear' | 'marks/absence',
                 message: 'Your session ended. Sign in again in another tab, then press Try again. Your marks are kept here.',
             };
         case 403:
-            return { ok: false, kind: 'forbidden', message: 'You may not enter marks for this class and subject.' };
+            return { ok: false, kind: 'forbidden', message: forbidden };
         default:
-            return { ok: false, kind: 'refused', message: text('The marks could not be saved.') };
+            return { ok: false, kind: 'refused', message: text(refused) };
     }
+}
+
+export interface RatingsResponse {
+    cells: ServerRating[];
+}
+
+/** One JSON post to the CPA routes; the same failure kinds as marks, so the page treats them alike. */
+export function postRatings(path: 'cpa' | 'cpa/clear', body: Record<string, unknown>): Promise<Outcome<RatingsResponse, ServerRating>> {
+    return postJson<RatingsResponse, ServerRating>(path, body, 'You may not rate this class and subject.', 'The ratings could not be saved.');
 }

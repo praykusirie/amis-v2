@@ -1,3 +1,4 @@
+import { indicators } from '@/components/assessment/cell-indicators';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { SelectField } from '@/components/form/select-field';
@@ -10,38 +11,17 @@ import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import { formatDateTime } from '@/lib/dates';
 import { postMarks, type MarksResponse } from '@/lib/marks-api';
-import {
-    cellKey,
-    cellsToSend,
-    gridReducer,
-    hasUnsaved,
-    initGrid,
-    pendingKeys,
-    type CellStatus,
-    type GridState,
-    type ServerCell,
-} from '@/lib/marks-grid';
+import { cellKey, cellsToSend, gridReducer, hasUnsaved, initGrid, pendingKeys, type GridState, type ServerCell } from '@/lib/marks-grid';
 import { type BreadcrumbItem } from '@/types';
 import { type MarkResult, type MarksPageProps } from '@/types/assessment';
 import { Head, router } from '@inertiajs/react';
-import { AlertTriangle, Check, CircleAlert, Loader2, Lock, WifiOff } from 'lucide-react';
-import { useEffect, useReducer, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { CircleAlert, Lock } from 'lucide-react';
+import { useEffect, useReducer, useRef, useState, type KeyboardEvent } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Marks entry', href: '/assessment/marks' }];
 
 /** The most cells one request carries; the server refuses more. */
 const CHUNK = 500;
-
-const indicators: Partial<Record<CellStatus, { label: string; icon: ReactNode; tone: string }>> = {
-    dirty: { label: 'Waiting to save', icon: <Loader2 className="size-4" aria-hidden />, tone: 'text-muted-foreground' },
-    saving: { label: 'Saving', icon: <Loader2 className="size-4 animate-spin" aria-hidden />, tone: 'text-muted-foreground' },
-    saved: { label: 'Saved', icon: <Check className="size-4" aria-hidden />, tone: 'text-primary' },
-    error: { label: 'Not saved, see the note below the grid', icon: <CircleAlert className="size-4" aria-hidden />, tone: 'text-destructive' },
-    conflict: { label: 'Changed by someone else', icon: <AlertTriangle className="size-4" aria-hidden />, tone: 'text-destructive' },
-    locked: { label: 'Entry closed, not saved', icon: <Lock className="size-4" aria-hidden />, tone: 'text-destructive' },
-    offline: { label: 'Offline, not saved', icon: <WifiOff className="size-4" aria-hidden />, tone: 'text-destructive' },
-    signin: { label: 'Signed out, not saved', icon: <WifiOff className="size-4" aria-hidden />, tone: 'text-destructive' },
-};
 
 const emptyTitle: Record<string, string> = {
     no_selection: 'Choose a class and a subject',
@@ -174,6 +154,8 @@ function Sheet({ props }: { props: MarksPageProps }) {
             dispatch({ type: 'cleared', results: out.data.cells });
         } else if (out.kind === 'conflict') {
             setNote({ kind: 'conflict', message: out.message });
+            // All or nothing: the cells that did not conflict were not cleared, so they stop saving.
+            dispatch({ type: 'clearFailed' });
             dispatch({ type: 'sendResult', results: out.cells.map((c: ServerCell) => ({ ...c, status: 'conflict' as const })) });
         } else if (out.kind === 'locked') {
             setNote({ kind: 'locked', message: out.message });

@@ -4,10 +4,16 @@ namespace Database\Seeders;
 
 use App\Modules\Assessment\Models\AssessmentScheme;
 use App\Modules\Assessment\Models\GradeScale;
+use App\Modules\Assessment\Models\LevelTermScheme;
 use App\Modules\Assessment\Models\RatingScale;
+use App\Modules\Assessment\Models\SchemeCpaCriterion;
+use App\Modules\Assessment\Models\SchemeSubjectYearGroup;
+use App\Modules\Assessment\Models\SchemeVersion;
 use App\Modules\Assessment\Support\ResultType;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Subject;
+use App\Modules\Core\Models\YearGroup;
+use App\Modules\Core\Services\AuditService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +27,28 @@ class AssessmentSchemeSeeder extends Seeder
 {
     /** The order printed on the primary numeric report cards. */
     private const REPORT_SUBJECTS = ['Mathematics', 'English', 'Science', 'French', 'Computing', 'Global Perspectives', 'Swahili'];
+
+    /**
+     * Creative and Performing Arts: the printed criteria (three per subject) and the years each subject is offered in.
+     * Year 1 and 2 have no Music; that is this data, not code.
+     */
+    private const CPA = [
+        'Music' => ['years' => [3, 4, 5, 6], 'criteria' => [
+            ['Rhythm & Timing', 'Ability to keep time, follow the beat, and perform with steady rhythm'],
+            ['Expression & Creativity', 'Demonstrates emotion, musicality, and creative interpretation'],
+            ['Participation & Engagement', 'Enthusiasm, willingness to perform, and active involvement in music activities'],
+        ]],
+        'Art' => ['years' => [1, 2, 3, 4, 5, 6], 'criteria' => [
+            ['Technique & Skills', 'Use of materials, tools, and artistic techniques appropriately'],
+            ['Creativity & Imagination', 'Originality, innovative ideas, and personal expression'],
+            ['Effort & Presentation', 'Care, attention to detail, and completeness of artwork'],
+        ]],
+        'PE' => ['years' => [1, 2, 3, 4, 5, 6], 'criteria' => [
+            ['Motor Skills & Coordination', 'Demonstrates control, balance, agility, and coordination in physical activities'],
+            ['Participation & Effort', 'Actively engages in PE lessons, shows enthusiasm, and gives consistent effort'],
+            ['Teamwork & Sportsmanship', 'Works well with peers, follows rules, and demonstrates fair play'],
+        ]],
+    ];
 
     public function run(): void
     {
@@ -74,9 +102,97 @@ class AssessmentSchemeSeeder extends Seeder
             $this->scheme($sections['early_years'], 'Skill-4', ResultType::RATINGS, ['rating_scale_id' => $skill4]);
         });
 
+        DB::transaction(fn () => $this->cpaContent($sections['primary']));
+
         // Defaults, and links for the term already current (it never "becomes current").
         Artisan::call('assessment:create-term-links');
         $this->command?->line(trim(Artisan::output()));
+    }
+
+    /**
+     * Adds the CPA subjects, criteria and offered years. In place only while nothing points at the version
+     * (no term link, no rating); otherwise a version 2 carries them and unlocked default links follow it.
+     * A newer version an administrator made is never touched.
+     */
+    private function cpaContent(int $primarySectionId): void
+    {
+        $subjects = [];
+        foreach (array_keys(self::CPA) as $name) {
+            $subjects[$name] = Subject::firstOrCreate(
+                ['section_id' => $primarySectionId, 'name' => $name],
+                ['subject_type' => 'CPA', 'is_optional' => false, 'is_active' => true],
+            );
+        }
+
+        // A numeric subject of the same name would hand its teachers CPA rights: stop and let a person decide.
+        foreach ($subjects as $subject) {
+            if ($subject->subject_type !== 'CPA') {
+                throw new \RuntimeException("The primary subject {$subject->name} exists but is not a CPA subject. Rename it or change its type, then seed again.");
+            }
+        }
+
+        $scheme = AssessmentScheme::where(['section_id' => $primarySectionId, 'name' => 'Primary CPA'])->first();
+        $latest = $scheme?->versions()->orderByDesc('version')->first();
+        if ($latest === null || SchemeCpaCriterion::where('scheme_version_id', $latest->id)->exists()) {
+            return;
+        }
+        if ($latest->created_by !== null) {
+            $this->command?->warn('Primary CPA: the newest version was made by an administrator and has no criteria. Left alone.');
+
+            return;
+        }
+
+        // Locked reads: a link made by another process meanwhile waits for this, then sees the criteria.
+        SchemeVersion::whereKey($latest->id)->lockForUpdate()->first();
+        if (LevelTermScheme::where('scheme_version_id', $latest->id)->lockForUpdate()->exists()) {
+            $new = $scheme->versions()->create([
+                'version' => $latest->version + 1, 'rating_scale_id' => $latest->rating_scale_id,
+                'rounding_steps' => $latest->rounding_steps, 'window_rule' => $latest->window_rule,
+            ]);
+            $this->fillCpa($new, $subjects, $primarySectionId);
+            $this->moveDefaultLinks($latest, $new);
+            $this->command?->line("Primary CPA: version {$new->version} created with the criteria (version {$latest->version} is in use).");
+
+            return;
+        }
+
+        $this->fillCpa($latest, $subjects, $primarySectionId);
+    }
+
+    /** @param  array<string, Subject>  $subjects */
+    private function fillCpa(SchemeVersion $version, array $subjects, int $primarySectionId): void
+    {
+        $years = YearGroup::where('section_id', $primarySectionId)->pluck('id', 'name');
+        foreach (self::CPA as $name => $data) {
+            foreach ($data['criteria'] as $i => [$criterion, $description]) {
+                SchemeCpaCriterion::create([
+                    'scheme_version_id' => $version->id, 'subject_id' => $subjects[$name]->id,
+                    'name' => $criterion, 'description' => $description, 'sort' => $i + 1,
+                ]);
+            }
+            foreach ($data['years'] as $year) {
+                if ($years->has("Year {$year}")) {
+                    SchemeSubjectYearGroup::create(['scheme_version_id' => $version->id, 'subject_id' => $subjects[$name]->id, 'year_group_id' => $years["Year {$year}"]]);
+                }
+            }
+        }
+    }
+
+    /** Links that came from a default and hold no ratings follow the new version; locked ones stay. */
+    private function moveDefaultLinks(SchemeVersion $from, SchemeVersion $to): void
+    {
+        $links = LevelTermScheme::where('scheme_version_id', $from->id)->whereNull('locked_at')->where('source', 'default')
+            ->whereHas('levelTerm', fn ($q) => $q->where('status', 'open'))->lockForUpdate()->get();
+        if ($links->isEmpty()) {
+            return;
+        }
+
+        LevelTermScheme::whereIn('id', $links->modelKeys())->whereNull('locked_at')->update(['scheme_version_id' => $to->id]);
+        AuditService::log(
+            null, 'assessment.term_links_moved', AssessmentScheme::class, $to->assessment_scheme_id,
+            ['links' => $links->map(fn (LevelTermScheme $l) => $l->auditRow())->all()],
+            ['triggered_by' => 'seeder', 'links' => $links->map(fn (LevelTermScheme $l) => ['scheme_version_id' => $to->id] + $l->auditRow())->all()],
+        );
     }
 
     /**

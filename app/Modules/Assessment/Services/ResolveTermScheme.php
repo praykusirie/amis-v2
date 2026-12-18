@@ -3,6 +3,7 @@
 namespace App\Modules\Assessment\Services;
 
 use App\Modules\Assessment\Models\AssessmentScheme;
+use App\Modules\Assessment\Models\CpaRating;
 use App\Modules\Assessment\Models\LevelTermScheme;
 use App\Modules\Assessment\Models\NumericScore;
 use App\Modules\Assessment\Models\SchemeVersion;
@@ -50,7 +51,7 @@ class ResolveTermScheme
                 $this->refuse("No default scheme is set for {$yearGroup->name}. Set one on the Term schemes page.");
             }
             if ($plan['marked'] !== []) {
-                $this->refuse("{$yearGroup->name} already has marks in this term but no scheme. The scheme version cannot be guessed; ask an administrator.");
+                $this->refuse("{$yearGroup->name} already has ".($kind === 'numeric' ? 'marks' : 'ratings').' in this term but no scheme. The scheme version cannot be guessed; ask an administrator.');
             }
             if ($plan['create'] === []) {
                 // Someone else created it since the check above; a locking read sees their row.
@@ -134,7 +135,8 @@ class ResolveTermScheme
         AssessmentScheme::whereIn('id', $schemeIds)->sharedLock()->get();
         $latest = SchemeVersion::whereIn('assessment_scheme_id', $schemeIds)->orderBy('version')->sharedLock()->get()
             ->keyBy('assessment_scheme_id');
-        [$marked, $unplacedMarks] = $this->marked($levelTerm);
+        // Each kind is blocked only by its own table: numeric marks and CPA ratings never stop each other's link.
+        $marks = [];
 
         $create = [];
         $missing = [];
@@ -149,8 +151,7 @@ class ResolveTermScheme
                 $version = $default ? $latest->get($default->assessment_scheme_id) : null;
                 if ($version === null) {
                     $missing[] = $group->name;
-                } elseif ($kind === 'numeric' && ($unplacedMarks || isset($marked[$group->id]))) {
-                    // Only numeric marks exist so far; 3.5 adds the ratings tables here.
+                } elseif ($this->hasStored($marks[$kind] ??= $this->marked($levelTerm, $kind), $group->id)) {
                     $blocked[] = $group->name;
                 } else {
                     $create[] = [
@@ -164,14 +165,26 @@ class ResolveTermScheme
         return ['create' => $create, 'missing' => array_values(array_unique($missing)), 'marked' => $blocked];
     }
 
+    /** @param  array{array<int, int>, bool}  $stored */
+    private function hasStored(array $stored, int $yearGroupId): bool
+    {
+        return $stored[1] || isset($stored[0][$yearGroupId]);
+    }
+
     /**
-     * Year groups with marks in this term, and whether any mark cannot be placed in one.
+     * Year groups with stored cells of this kind in this term, and whether any cell cannot be placed in one.
+     * Skill ratings join here when their table exists.
      *
      * @return array{array<int, int>, bool}
      */
-    private function marked(LevelTerm $levelTerm): array
+    private function marked(LevelTerm $levelTerm, string $kind): array
     {
-        $students = NumericScore::where('level_term_id', $levelTerm->id)->distinct()->pluck('student_id');
+        $table = match ($kind) {
+            'numeric' => NumericScore::class,
+            'cpa' => CpaRating::class,
+            default => null,
+        };
+        $students = $table === null ? collect() : $table::where('level_term_id', $levelTerm->id)->distinct()->pluck('student_id');
         if ($students->isEmpty()) {
             return [[], false];
         }
