@@ -95,4 +95,18 @@ class OptionalSectionsTest extends TeachingTestCase
         $this->assertSame(0, $code, $out);
         $this->assertStringNotContainsString('REFUSED', $out);
     }
+
+    public function test_the_report_counts_teaching_setup_and_prints_no_personal_data(): void
+    {
+        $this->optionalSetup();
+        $this->v1('optional', true);
+
+        $this->artisan('legacy:report', ['--confirm-target' => \App\Modules\Legacy\Support\TargetGuard::connectedDatabase()])
+            ->expectsOutputToContain('subjects per section:')
+            ->expectsOutputToContain('optional subjects: 1')
+            ->expectsOutputToContain('classes without a homeroom')
+            ->expectsOutputToContain('teachers without any assignment or class:')
+            ->doesntExpectOutputToContain('@')
+            ->assertSuccessful();
+    }
 }
