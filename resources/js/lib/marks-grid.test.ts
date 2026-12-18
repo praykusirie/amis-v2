@@ -229,6 +229,28 @@ describe('clearing', () => {
         expect(state.cells[A]).toMatchObject({ draft: '', stored: null, version: 2, status: 'idle' });
     });
 
+    it('keeps a mark typed while the clear was on its way', () => {
+        let state = run(start(), { type: 'sendStart', keys: [A] }, { type: 'edit', key: A, draft: '55' });
+        state = run(state, { type: 'cleared', results: [{ student_id: 1, component_id: 10, status: 'cleared', value: null, version: 2 }] });
+        expect(state.cells[A]).toMatchObject({ draft: '55', stored: null, version: 2, status: 'editing' });
+    });
+
+    it('puts a cell back as it was when the clear failed', () => {
+        const state = run(start(), { type: 'sendStart', keys: [A] }, { type: 'clearFailed' });
+        expect(state.inFlight).toBeNull();
+        expect(state.cells[A]).toMatchObject({ draft: '80', status: 'idle' });
+    });
+
+    it('keeps a retyped cell waiting when the save of its old text is rejected', () => {
+        let state = run(start(), ...typed(B, '70'), { type: 'sendStart', keys: [B] }, ...typed(B, '65'));
+        state = run(state, {
+            type: 'sendResult',
+            results: [{ student_id: 1, component_id: 11, status: 'rejected', value: null, version: 0, message: 'Bad mark.' }],
+        });
+        expect(state.cells[B]).toMatchObject({ draft: '65', status: 'dirty' });
+        expect(pendingKeys(state)).toEqual([B]);
+    });
+
     it('lets a conflict on clearing be seen and resolved', () => {
         const state = run(start(), {
             type: 'cleared',

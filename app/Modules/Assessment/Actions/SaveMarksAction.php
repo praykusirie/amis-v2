@@ -30,7 +30,7 @@ class SaveMarksAction extends MarkWriteAction
 
         return $this->run($data, $actor, function (LevelTerm $term, LevelTermScheme $link, Collection $components, User $actor, Subject $subject) use ($cells): array {
             $ids = array_values(array_unique(array_map(fn (array $c) => (int) $c['student_id'], $cells)));
-            $stored = NumericScore::where('level_term_id', $term->id)->where('subject_id', $subject->id)
+            $stored = NumericScore::with('enteredBy')->where('level_term_id', $term->id)->where('subject_id', $subject->id)
                 ->whereIn('student_id', $ids)->whereIn('scheme_component_id', $components->keys())->get()
                 ->keyBy(fn (NumericScore $s) => "{$s->student_id}:{$s->scheme_component_id}");
             $names = Student::whereIn('id', $ids)->get()->keyBy('id');
@@ -80,7 +80,7 @@ class SaveMarksAction extends MarkWriteAction
                 $row = NumericScore::create($where + ['value' => $mark, 'status' => 'entered', 'version' => 1, 'entered_by' => $actor->id]);
             } catch (UniqueConstraintViolationException) {
                 // Someone saved this cell since the page loaded; a locking read sees their row.
-                return $this->settle(NumericScore::where($where)->lockForUpdate()->firstOrFail(), $mark);
+                return $this->settle(NumericScore::with('enteredBy')->where($where)->lockForUpdate()->firstOrFail(), $mark);
             }
             $this->audit($actor, 'numeric_score.created', $row, null);
 
@@ -99,7 +99,7 @@ class SaveMarksAction extends MarkWriteAction
             'value' => $mark, 'status' => 'entered', 'version' => $version + 1, 'entered_by' => $actor->id,
         ]);
         if ($updated === 0) {
-            return ['row' => $current, 'written' => false, 'cell' => $this->cell(NumericScore::whereKey($current->id)->lockForUpdate()->firstOrFail(), 'conflict')];
+            return ['row' => $current, 'written' => false, 'cell' => $this->cell(NumericScore::with('enteredBy')->whereKey($current->id)->lockForUpdate()->firstOrFail(), 'conflict')];
         }
         $row = $current->fresh();
         $this->audit($actor, 'numeric_score.updated', $row, $before);

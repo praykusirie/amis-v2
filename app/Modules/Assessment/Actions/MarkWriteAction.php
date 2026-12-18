@@ -43,10 +43,12 @@ abstract class MarkWriteAction
         Gate::forUser($actor)->authorize('enterMarks', [NumericScore::class, $class, $subject, $yearId]);
 
         /** @var list<array<string, mixed>> $cells */
+        // A fixed order, so two saves on one sheet take their row locks the same way round.
         $cells = $data['cells'];
+        usort($cells, fn (array $a, array $b) => [(int) $a['student_id'], (int) $a['component_id']] <=> [(int) $b['student_id'], (int) $b['component_id']]);
         $sent = [];
         foreach ($cells as $cell) {
-            $key = $cell['student_id'].':'.$cell['component_id'];
+            $key = (int) $cell['student_id'].':'.(int) $cell['component_id'];
             if (isset($sent[$key])) {
                 $this->refuse('cells', 'The same mark was sent twice. No marks were saved.');
             }

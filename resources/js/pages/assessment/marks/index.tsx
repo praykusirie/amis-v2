@@ -163,6 +163,7 @@ function Sheet({ props }: { props: MarksPageProps }) {
             component_id: Number(k.split(':')[1]),
             version: state.cells[k].version,
         }));
+        dispatch({ type: 'sendStart', keys });
         const out = await postMarks('marks/clear', { ...target, cells });
         if (out.ok) {
             setNote(null);
@@ -171,11 +172,13 @@ function Sheet({ props }: { props: MarksPageProps }) {
         } else if (out.kind === 'conflict') {
             setNote({ kind: 'conflict', message: out.message });
             dispatch({ type: 'sendResult', results: out.cells.map((c: ServerCell) => ({ ...c, status: 'conflict' as const })) });
+        } else if (out.kind === 'locked') {
+            setNote({ kind: 'locked', message: out.message });
+            dispatch({ type: 'sendFailed', kind: 'locked', message: out.message });
         } else {
-            setNote({ kind: out.kind, message: out.message });
-            if (out.kind === 'locked') {
-                dispatch({ type: 'sendFailed', kind: 'locked', message: out.message });
-            }
+            // "Try again" is for saves; a clear is started again by pressing Clear.
+            setNote({ kind: 'refused', message: out.message });
+            dispatch({ type: 'clearFailed' });
         }
     }
 

@@ -53,6 +53,7 @@ class ClearMarksAction extends MarkWriteAction
             foreach ($toClear as $row) {
                 $before = $row->only(['student_id', 'subject_id', 'level_term_id', 'scheme_component_id', 'value', 'status', 'version']);
                 $row->forceFill(['value' => null, 'status' => 'not_entered', 'version' => $row->version + 1, 'entered_by' => $actor->id])->save();
+                $row->setRelation('enteredBy', $actor);
                 AuditService::log($actor, 'numeric_score.cleared', NumericScore::class, $row->id, $before,
                     $row->only(['student_id', 'subject_id', 'level_term_id', 'scheme_component_id', 'value', 'status', 'version']));
             }

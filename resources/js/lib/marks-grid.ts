@@ -52,7 +52,8 @@ export type GridAction =
     | { type: 'retry' }
     | { type: 'keepMine'; key: string }
     | { type: 'takeTheirs'; key: string }
-    | { type: 'cleared'; results: ServerCell[] };
+    | { type: 'cleared'; results: ServerCell[] }
+    | { type: 'clearFailed' };
 
 export const cellKey = (studentId: number, componentId: number) => `${studentId}:${componentId}`;
 
@@ -120,7 +121,8 @@ function result(state: GridState, r: ServerCell): GridState {
         return patch(state, key, { status: 'conflict', theirs: { value: r.value, version: r.version, by: r.by, at: r.at }, message: undefined });
     }
 
-    return patch(state, key, { status: 'error', message: r.message ?? RANGE });
+    // Retyped while this save was on its way: the new text is still waiting to go out, so only say what was wrong with the old one.
+    return patch(state, key, retyped ? { message: r.message } : { status: 'error', message: r.message ?? RANGE });
 }
 
 export function gridReducer(state: GridState, action: GridAction): GridState {
@@ -178,14 +180,25 @@ export function gridReducer(state: GridState, action: GridAction): GridState {
             let next: GridState = { ...state, inFlight: null };
             for (const r of action.results) {
                 const key = cellKey(r.student_id, r.component_id);
-                next = patch(next, key, {
-                    draft: display(r.value),
-                    stored: r.value,
-                    version: r.version,
-                    status: 'idle',
-                    message: undefined,
-                    theirs: undefined,
-                });
+                // Typed while the clear was on its way: keep the new text and move only the server's side.
+                const typed = state.cells[key]?.status === 'editing' || state.cells[key]?.status === 'dirty';
+                next = patch(
+                    next,
+                    key,
+                    typed
+                        ? { stored: r.value, version: r.version }
+                        : { draft: display(r.value), stored: r.value, version: r.version, status: 'idle', message: undefined, theirs: undefined },
+                );
+            }
+
+            return next;
+        }
+        case 'clearFailed': {
+            let next: GridState = { ...state, inFlight: null };
+            for (const [key, cell] of Object.entries(state.cells)) {
+                if (cell.status === 'saving') {
+                    next = patch(next, key, { status: 'idle', draft: display(cell.stored) });
+                }
             }
 
             return next;
