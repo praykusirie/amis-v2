@@ -232,15 +232,8 @@ class V1StaffStep
         if (! hash_equals($hash, $file['hash'])) {
             throw new LegacyRefused('SIGNOFF_STALE');
         }
-        $out = [];
-        foreach ($file['rows'] as $row) {
-            $out[$row['kind'].'|'.$row['key']] = strtolower(trim($row['decision']));
-        }
-        foreach ($rows as $row) {
-            if ($row['kind'] === 'MERGE' && ! in_array($out["MERGE|{$row['key']}"] ?? '', ['yes', 'no'], true)) {
-                throw new LegacyRefused('SIGNOFF_INCOMPLETE');
-            }
-        }
+        $out = ReviewFile::decisions($file['rows'], $rows, ['MERGE_MANUAL'])['decisions'];
+        ReviewFile::requireDecisions($out, $rows, 'MERGE', ['yes', 'no']);
 
         return $out;
     }

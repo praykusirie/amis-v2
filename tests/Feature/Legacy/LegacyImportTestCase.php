@@ -3,6 +3,7 @@
 namespace Tests\Feature\Legacy;
 
 use App\Models\User;
+use App\Modules\Legacy\Support\ReviewFile;
 use App\Modules\Legacy\Support\TargetGuard;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\SectionSeeder;
@@ -111,6 +112,15 @@ abstract class LegacyImportTestCase extends TestCase
             $rows[] = array_combine($cols, $r);
         }
         fclose($h);
+        // Tests name a row by the key the step builds; the file shows the display key.
+        $byDisplay = [];
+        foreach ($decisions as $k => $v) {
+            if (str_contains($k, '|')) {
+                [$kind, $key] = explode('|', $k, 2);
+                $byDisplay[$kind.'|'.ReviewFile::displayKey($kind, $key)] = $v;
+            }
+        }
+        $decisions += $byDisplay;
         $path = $this->reviewDir.'/signed.csv';
         $o = fopen($path, 'wb');
         fwrite($o, $lines[0]."\n");
@@ -120,6 +130,27 @@ abstract class LegacyImportTestCase extends TestCase
             fputcsv($o, $row);
         }
         fclose($o);
+
+        return $path;
+    }
+
+    /**
+     * Writes a signed copy of a review file the dry run made. $decisions: display key => decision, or KIND => decision for every row of that kind.
+     *
+     * @param  array<string, string>  $decisions
+     */
+    protected function sign(string $name, array $decisions): string
+    {
+        $file = ReviewFile::read($this->reviewDir.'/'.$name);
+        $path = $this->reviewDir.'/signed-'.$name;
+        $h = fopen($path, 'wb');
+        fwrite($h, "# plan-hash={$file['hash']}\n");
+        fputcsv($h, array_keys($file['rows'][0] ?? array_fill_keys(['kind', 'key', 'legacy_id', 'name', 'email', 'proposal', 'flags', 'decision'], '')));
+        foreach ($file['rows'] as $row) {
+            $row['decision'] = $decisions[$row['key']] ?? $decisions[$row['kind']] ?? $row['decision'];
+            fputcsv($h, $row);
+        }
+        fclose($h);
 
         return $path;
     }

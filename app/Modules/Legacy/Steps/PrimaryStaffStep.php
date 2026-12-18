@@ -84,9 +84,7 @@ class PrimaryStaffStep
             if (! hash_equals($hash, $file['hash'])) {
                 throw new LegacyRefused('SIGNOFF_STALE');
             }
-            foreach ($file['rows'] as $x) {
-                $decisions[$x['kind'].'|'.$x['key']] = strtolower(trim($x['decision']));
-            }
+            $decisions = ReviewFile::decisions($file['rows'], $rows)['decisions'];
         }
 
         $this->write($c, $map, $people, $decisions);

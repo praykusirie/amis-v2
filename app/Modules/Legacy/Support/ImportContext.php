@@ -17,5 +17,6 @@ class ImportContext
         public readonly ?string $signOff = null,
         public readonly ?XlsxTabs $sheet = null,
         public readonly bool $activate = false,
+        public readonly string $source = '',
     ) {}
 }
