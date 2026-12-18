@@ -93,7 +93,7 @@ class SafetyAndScaleTest extends LegacyImportTestCase
     public function test_ten_thousand_students_stay_under_256_mb(): void
     {
         // The suite process is shared and already large, so the limit is lifted here and the importer's own growth is measured.
-        $old = ini_set('memory_limit', '1G');
+        ini_set('memory_limit', '1G');
         $this->v1Foundation();
         LegacyFixture::fillers(10000, 20000);
         gc_collect_cycles();
@@ -102,7 +102,7 @@ class SafetyAndScaleTest extends LegacyImportTestCase
 
         [$code, $out] = $this->v1('students', true);
         $growth = memory_get_peak_usage() - $start;
-        ini_set('memory_limit', (string) $old);
+        // The limit stays lifted: the suite process is already above the old one, so restoring it would fail.
 
         $this->assertSame(0, $code, $out);
         $this->assertSame(10035, Student::count());
