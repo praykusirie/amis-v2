@@ -53,7 +53,9 @@ class MarkAccess
                 $this->bandSections = [...$this->bandSections, ...$sections];
             }
         }
-        $this->homeroom = ClassStaff::where('user_id', $user->id)->where('role', 'homeroom')->pluck('class_id')->flip()->map(fn () => true)->all();
+        foreach (ClassStaff::where('user_id', $user->id)->where('role', 'homeroom')->pluck('class_id') as $classId) {
+            $this->homeroom[(int) $classId] = true;
+        }
         foreach (TeacherAssignment::where('user_id', $user->id)->where('academic_year_id', $academicYearId)->get(['class_id', 'subject_id']) as $a) {
             $this->assigned["{$a->class_id}:{$a->subject_id}"] = true;
         }

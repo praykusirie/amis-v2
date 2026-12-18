@@ -107,7 +107,11 @@ class SaveMarksAction extends MarkWriteAction
         return ['row' => $row, 'written' => true, 'cell' => $this->cell($row, 'saved', $actor->name)];
     }
 
-    /** The same value again is a resend, not a change: saved, version and audit untouched. Anything else is a conflict. */
+    /**
+     * The same value again is a resend, not a change: saved, version and audit untouched. Anything else is a conflict.
+     *
+     * @return array{row: NumericScore, written: bool, cell: array<string, mixed>}
+     */
     private function settle(NumericScore $current, int $mark): array
     {
         $same = $current->status === 'entered' && (int) round((float) $current->value) === $mark;

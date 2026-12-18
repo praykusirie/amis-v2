@@ -42,6 +42,7 @@ abstract class MarkWriteAction
         $yearId = (int) $levelTerm->term->academic_year_id;
         Gate::forUser($actor)->authorize('enterMarks', [NumericScore::class, $class, $subject, $yearId]);
 
+        /** @var list<array<string, mixed>> $cells */
         $cells = $data['cells'];
         $sent = [];
         foreach ($cells as $cell) {
