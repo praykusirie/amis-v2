@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\User;
 use App\Modules\Core\Services\AuditService;
 use App\Modules\Legacy\Support\LegacyRefused;
+use App\Modules\Legacy\Support\SafeError;
 use App\Modules\Legacy\Support\TargetGuard;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -81,7 +82,7 @@ class LegacySetTestPasswordCommand extends Command
 
             return self::FAILURE;
         } catch (Throwable $e) {
-            $this->error('ERROR '.class_basename($e));
+            $this->error(SafeError::describe($e));
 
             return self::FAILURE;
         }
