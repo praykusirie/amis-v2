@@ -19,6 +19,7 @@ class LegacyImportPrimaryCommand extends LegacyImportCommand
         {--apply : write (default is a dry run)}
         {--review-dir= : folder outside the repo for review and summary files}
         {--sign-off= : the signed review file (staff step)}
+        {--activate : staff step: let accounts that were active in the source be active (default: all imported accounts start inactive)}
         {--chunk=200 : rows per transaction}';
 
     protected $description = 'Import the primary workbook (Apps Script backend) into v2 (dry run by default)';

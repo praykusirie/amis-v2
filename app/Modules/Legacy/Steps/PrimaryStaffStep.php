@@ -124,6 +124,9 @@ class PrimaryStaffStep
                 $r->count('staff', 'NO_ROLE', 1, $p['id']);
             }
             $r->count('staff', $existing ? 'STAFF_EXISTS_ADD_ROLES' : 'STAFF_CREATE', 1, $p['id']);
+            if (! $existing && $p['active'] && ! $c->activate) {
+                $r->count('staff', 'CREATED_INACTIVE_UNTIL_ACTIVATED', 1, $p['id']);
+            }
             if (! $c->apply) {
                 continue;
             }
@@ -132,7 +135,7 @@ class PrimaryStaffStep
                     $writer->addRoles($c->actor, $existing, $roles);
                     $user = $existing;
                 } else {
-                    $user = $writer->create($c->actor, $p['name'], $email, $p['active'], $roles, $sections);
+                    $user = $writer->create($c->actor, $p['name'], $email, $p['active'] && $c->activate, $roles, $sections);
                 }
             } catch (Throwable) {
                 $r->count('staff', 'STAFF_ERROR', 1, $p['id']);

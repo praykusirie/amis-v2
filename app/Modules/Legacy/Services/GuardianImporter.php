@@ -53,10 +53,12 @@ class GuardianImporter
 
                 continue;
             }
-            if ($phone !== '' && ! preg_match('/^(0\d{9}|\+255\d{9})$/', $phone)) {
-                $r->count('phone_shapes', (string) preg_replace('/[0-9]/', 'd', preg_replace('/[^0-9+\- ]/', '?', $phone)));
-            }
             $e164 = $phone !== '' ? GuardianMatcher::normalisePhone($phone) : '';
+            if ($e164 !== '' && ! preg_match('/^\+\d{8,15}$/', $e164)) {
+                // Only the shape is reported (d digit, a letter, _ space, x anything else), never the number. The raw value is still kept for display.
+                $r->count('phone_shapes', self::shape($phone));
+                $e164 = '';
+            }
             $hits = array_values(array_unique(array_filter([$byPhone[$e164] ?? null, $byEmail[$email] ?? null], fn ($v) => $v !== null)));
             if (count($hits) > 1) {
                 $r->count('guardians', 'GUARDIAN_AMBIGUOUS', 1, $cand['id']);
@@ -65,7 +67,7 @@ class GuardianImporter
             }
             if ($hits === []) {
                 $ref = -(count($new) + 1); // a negative id stands for a guardian created in this run
-                $new[-$ref] = ['full_name' => $name !== '' ? $name : 'Unknown', 'phone' => $phone ?: null, 'phone_e164' => $e164 ?: null, 'whatsapp' => $cand['whatsapp'] ?: null,
+                $new[-$ref] = ['full_name' => $name !== '' ? $name : 'Unknown', 'phone' => $phone !== '' ? mb_substr($phone, 0, 30) : null, 'phone_e164' => $e164 ?: null, 'whatsapp' => $cand['whatsapp'] ?: null,
                     'email' => $email ?: null, 'address' => $cand['address'] ?: null, 'is_primary' => $cand['is_primary']];
                 $e164 !== '' && $byPhone[$e164] = $ref;
                 $email !== '' && $byEmail[$email] = $ref;
@@ -123,5 +125,17 @@ class GuardianImporter
                 AuditService::log($c->actor, 'legacy.guardians_imported', 'guardian', 'chunk', null, ['links' => count($chunk), 'new_guardians' => count($fresh)]);
             });
         }
+    }
+
+    /** d digit, a letter, _ space, - dash, x anything else; cut at 30. */
+    private static function shape(string $phone): string
+    {
+        return mb_substr((string) preg_replace_callback('/./us', fn ($m) => match (true) {
+            ctype_digit($m[0]) => 'd',
+            preg_match('/^\p{L}$/u', $m[0]) === 1 => 'a',
+            $m[0] === ' ' => '_',
+            $m[0] === '-' => '-',
+            default => 'x',
+        }, $phone), 0, 30);
     }
 }

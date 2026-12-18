@@ -60,7 +60,7 @@ abstract class LegacyImportCommand extends Command
             }
             $report = new Reporter("{$this->source()}:{$name}");
             $ctx = new ImportContext($actor, $apply, new LegacyReader, $report, max(1, (int) $this->option('chunk')),
-                $this->option('review-dir') ?: null, $this->option('sign-off') ?: null, $sheet);
+                $this->option('review-dir') ?: null, $this->option('sign-off') ?: null, $sheet, (bool) $this->option('activate'));
             try {
                 (new ($this->steps()[$name]))->run($ctx);
             } catch (LegacyRefused $e) {
