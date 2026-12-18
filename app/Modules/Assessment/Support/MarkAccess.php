@@ -11,6 +11,8 @@ use App\Modules\Core\Models\TeacherAssignment;
 /**
  * Who may enter or view the marks of one class and subject in one academic year. The policy
  * and the grid lists both ask here, so they cannot disagree. Loads once per user and year.
+ * Secondary: leaders, year band, homeroom and assignments. Primary: leaders and assignments only;
+ * homeroom and assistant teachers gain absence marking, not subjects.
  */
 class MarkAccess
 {
@@ -25,6 +27,11 @@ class MarkAccess
     private bool $everywhere;
 
     private bool $viewsSecondary;
+
+    private bool $primaryLeader = false;
+
+    /** @var array<int, true> */
+    private array $staffOfClass = [];
 
     /** @var list<string> */
     private array $bandSections = [];
@@ -48,13 +55,17 @@ class MarkAccess
         $this->everywhere = $user->hasRole(['super_admin', 'admin', 'head_of_secondary'])
             || ($deputy && $user->can('deputy.all_classes'));
         $this->viewsSecondary = $this->everywhere || $deputy;
+        $this->primaryLeader = $user->hasRole(['super_admin', 'admin', 'head_of_primary']);
         foreach (self::DEPUTY_BANDS as $role => $sections) {
             if ($user->hasRole($role)) {
                 $this->bandSections = [...$this->bandSections, ...$sections];
             }
         }
-        foreach (ClassStaff::where('user_id', $user->id)->where('role', 'homeroom')->pluck('class_id') as $classId) {
-            $this->homeroom[(int) $classId] = true;
+        foreach (ClassStaff::where('user_id', $user->id)->get(['class_id', 'role']) as $staff) {
+            $this->staffOfClass[(int) $staff->class_id] = true;
+            if ($staff->role === 'homeroom') {
+                $this->homeroom[(int) $staff->class_id] = true;
+            }
         }
         foreach (TeacherAssignment::where('user_id', $user->id)->where('academic_year_id', $academicYearId)->get(['class_id', 'subject_id']) as $a) {
             $this->assigned["{$a->class_id}:{$a->subject_id}"] = true;
@@ -64,6 +75,10 @@ class MarkAccess
     /** @param  SchoolClass  $class  with yearGroup.section loaded */
     public function canEnter(SchoolClass $class, Subject $subject): bool
     {
+        if ($this->permitted && $this->isPrimary($class)) {
+            return $this->primaryLeader || isset($this->assigned["{$class->id}:{$subject->id}"]);
+        }
+
         return $this->permitted && (
             $this->everywhere
             || in_array($class->yearGroup->section->code, $this->bandSections, true)
@@ -77,5 +92,18 @@ class MarkAccess
     {
         return $this->canEnter($class, $subject)
             || ($this->viewsSecondary && EntryKinds::level($class->yearGroup->section->code) === 'secondary');
+    }
+
+    /** Primary absence: the homeroom or assistant of the class, and the primary leaders. */
+    public function canMarkAbsence(SchoolClass $class): bool
+    {
+        $class->loadMissing('yearGroup.section');
+
+        return $this->permitted && $this->isPrimary($class) && ($this->primaryLeader || isset($this->staffOfClass[$class->id]));
+    }
+
+    private function isPrimary(SchoolClass $class): bool
+    {
+        return EntryKinds::level($class->yearGroup->section->code) === 'primary';
     }
 }

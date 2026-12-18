@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Assessment\Models\LevelTermScheme;
 use App\Modules\Assessment\Models\NumericScore;
 use App\Modules\Assessment\Models\SchemeComponent;
+use App\Modules\Assessment\Models\SchemeReportSubject;
 use App\Modules\Assessment\Services\CalculationService;
 use App\Modules\Assessment\Services\EntryWindow;
 use App\Modules\Assessment\Services\ResolveTermScheme;
@@ -14,6 +15,7 @@ use App\Modules\Assessment\Support\MarkRoster;
 use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Subject;
+use App\Modules\Core\Services\AuditService;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
@@ -31,16 +33,19 @@ abstract class MarkWriteAction
 
     /**
      * @param  array<string, mixed>  $data  level_term_id, class_id, subject_id, cells
-     * @param  Closure(LevelTerm, LevelTermScheme, Collection<int, SchemeComponent>, User, Subject): array<int, array<string, mixed>>  $write  returns the response cells
+     * @param  Closure(LevelTerm, LevelTermScheme, Collection<int, SchemeComponent>, User, Subject|null): array<int, array<string, mixed>>  $write  returns the response cells
      * @return array{cells: list<array<string, mixed>>, rows: list<array<string, mixed>>}
      */
-    protected function run(array $data, User $actor, Closure $write): array
+    protected function run(array $data, User $actor, Closure $write, string $ability = 'enterMarks'): array
     {
         $levelTerm = LevelTerm::with('term')->findOrFail((int) $data['level_term_id']);
         $class = SchoolClass::with('yearGroup.section')->findOrFail((int) $data['class_id']);
-        $subject = Subject::findOrFail((int) $data['subject_id']);
+        // Absence is class-wide: it may come without the subject on screen.
+        $subject = isset($data['subject_id']) ? Subject::findOrFail((int) $data['subject_id']) : null;
         $yearId = (int) $levelTerm->term->academic_year_id;
-        Gate::forUser($actor)->authorize('enterMarks', [NumericScore::class, $class, $subject, $yearId]);
+        Gate::forUser($actor)->authorize($ability, $ability === 'markAbsence'
+            ? [NumericScore::class, $class, $yearId]
+            : [NumericScore::class, $class, $subject, $yearId]);
 
         /** @var list<array<string, mixed>> $cells */
         // A fixed order, so two saves on one sheet take their row locks the same way round.
@@ -61,10 +66,10 @@ abstract class MarkWriteAction
                 throw new AuthorizationException;
             }
             $section = $class->yearGroup->section;
-            if ($levelTerm->level !== 'secondary' || EntryKinds::level($section->code) !== 'secondary') {
-                $this->refuse('class_id', 'The marks grid is for secondary classes and terms.');
+            if ($levelTerm->level !== EntryKinds::level($section->code) || ! in_array('numeric', EntryKinds::for($section->code), true)) {
+                $this->refuse('class_id', 'This class does not take marks in this term.');
             }
-            if ($subject->section_id !== $section->id || ! $subject->is_active) {
+            if ($subject !== null && ($subject->section_id !== $section->id || ! $subject->is_active)) {
                 $this->refuse('subject_id', 'This subject is not taught in this class.');
             }
 
@@ -79,7 +84,16 @@ abstract class MarkWriteAction
             if (collect($cells)->contains(fn (array $c) => ! $components->has((int) $c['component_id']))) {
                 $this->refuse('cells', 'A column is not part of this term\'s scheme. Reload the page. No marks were saved.');
             }
-            $roster = array_flip(MarkRoster::studentIds($class, $subject, $yearId));
+            // Primary schemes list their report subjects (no Music, no Art); the secondary ones list none.
+            $reportSubjects = SchemeReportSubject::where('scheme_version_id', $link->scheme_version_id)->pluck('subject_id');
+            if ($subject !== null && $reportSubjects->isNotEmpty() && ! $reportSubjects->contains($subject->id)) {
+                $this->refuse('subject_id', 'This subject does not take marks in this scheme.');
+            }
+            // A period opens as the term moves on, so each column asks. The term itself was checked above.
+            foreach (collect($cells)->pluck('component_id')->map(fn ($id) => (int) $id)->unique() as $componentId) {
+                app(EntryWindow::class)->assertOpen($levelTerm->id, $actor, $components[$componentId]);
+            }
+            $roster = array_flip($subject ? MarkRoster::studentIds($class, $subject, $yearId) : MarkRoster::classStudentIds($class, $yearId));
             if (collect($cells)->contains(fn (array $c) => ! isset($roster[(int) $c['student_id']]))) {
                 $this->refuse('cells', 'A student is not on this class list for this subject. No marks were saved.');
             }
@@ -88,8 +102,8 @@ abstract class MarkWriteAction
         }, 3);
 
         $students = array_values(array_unique(array_map(fn (array $c) => (int) $c['student_id'], $cells)));
-        $results = $this->calculation->results($levelTerm->id, $students);
-        $rows = array_map(fn (int $id) => [
+        $results = $subject ? $this->calculation->results($levelTerm->id, $students) : [];
+        $rows = $subject === null ? [] : array_map(fn (int $id) => [
             'student_id' => $id,
             'final' => $results[$id][$subject->id]['final'] ?? null,
             'grade' => $results[$id][$subject->id]['grade'] ?? null,
@@ -97,6 +111,14 @@ abstract class MarkWriteAction
         ], $students);
 
         return ['cells' => $response, 'rows' => $rows];
+    }
+
+    /** The first stored cell fixes the term's scheme for the year group. A builder update skips the model's refusal to touch a locked link; this is the one allowed change. */
+    protected function lockLink(LevelTermScheme $link, User $actor): void
+    {
+        if (LevelTermScheme::whereKey($link->id)->whereNull('locked_at')->update(['locked_at' => now()]) === 1) {
+            AuditService::log($actor, 'assessment.term_link_locked', LevelTermScheme::class, $link->id, ['locked_at' => null], $link->auditRow() + ['locked_at' => now()->toIso8601String()]);
+        }
     }
 
     protected function refuse(string $key, string $message): never

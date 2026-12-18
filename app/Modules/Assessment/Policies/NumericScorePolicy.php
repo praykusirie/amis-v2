@@ -45,6 +45,13 @@ class NumericScorePolicy
         return (new MarkAccess($user, $academicYearId))->canView($class, $subject);
     }
 
+    public function markAbsence(User $user, SchoolClass $class, int $academicYearId): bool
+    {
+        $class->loadMissing('yearGroup.section');
+
+        return (new MarkAccess($user, $academicYearId))->canMarkAbsence($class);
+    }
+
     private function adminLevel(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin']) && $user->can('results.save');

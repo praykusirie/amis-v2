@@ -333,6 +333,15 @@ class SchemeDefaultsTest extends TestCase
         $this->assertSame($link->id, $this->resolve($term, 'Year 10')->id);
     }
 
+    public function test_numeric_marks_block_only_the_numeric_link_of_a_year_group(): void
+    {
+        $past = $this->levelTerm('primary', current: false, status: 'closed');
+        $this->markFor($past, 'Year 3');
+
+        $this->assertRefused(fn () => $this->resolve($past, 'Year 3', 'numeric'));
+        $this->assertSame('cpa', $this->resolve($past, 'Year 3', 'cpa')->entry_kind);
+    }
+
     public function test_only_authorizing_actions_and_the_command_reach_the_service(): void
     {
         $callers = collect(File::allFiles(app_path()))

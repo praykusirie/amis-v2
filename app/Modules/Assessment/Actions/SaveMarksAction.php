@@ -119,15 +119,6 @@ class SaveMarksAction extends MarkWriteAction
         return ['row' => $current, 'written' => false, 'cell' => $this->cell($current, $same ? 'saved' : 'conflict')];
     }
 
-    private function lockLink(LevelTermScheme $link, User $actor): void
-    {
-        // A builder update skips the model's refusal to touch a locked link; this is the one allowed change.
-        $locked = LevelTermScheme::whereKey($link->id)->whereNull('locked_at')->update(['locked_at' => now()]);
-        if ($locked === 1) {
-            AuditService::log($actor, 'assessment.term_link_locked', LevelTermScheme::class, $link->id, ['locked_at' => null], $link->auditRow() + ['locked_at' => now()->toIso8601String()]);
-        }
-    }
-
     /** @param  array<string, mixed>  $before */
     private function audit(User $actor, string $action, NumericScore $row, ?array $before): void
     {

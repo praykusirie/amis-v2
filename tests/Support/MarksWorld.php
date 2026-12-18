@@ -121,6 +121,15 @@ trait MarksWorld
         ])->first();
     }
 
+    /** The open current primary term; its period starts at Monthly. */
+    protected function primaryTerm(?string $period = null): LevelTerm
+    {
+        $term = LevelTerm::where('level', 'primary')->firstOrFail();
+        $term->update(['current_assessment' => $period]);
+
+        return $term;
+    }
+
     /** A closed secondary term, optionally with an edit window ending at $until (UTC). */
     protected function pastTerm(?string $until = null): LevelTerm
     {
