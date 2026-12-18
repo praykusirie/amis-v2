@@ -97,6 +97,8 @@ export interface MarksPageProps {
     terms: { id: number; name: string; current: boolean }[];
     term: { id: number; current: boolean } | null;
     classes: { id: number; name: string; subjects: { id: number; name: string }[] }[];
+    /** Why the class list is empty; null when it is not. */
+    classes_note: string | null;
     grid: MarkGridData;
     selection: { class_id: number | null; subject_id: number | null };
 }

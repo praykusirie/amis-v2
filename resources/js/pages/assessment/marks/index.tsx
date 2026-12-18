@@ -56,7 +56,7 @@ const go = (query: Record<string, string | number | null | undefined>) =>
     });
 
 export default function MarksIndex(props: MarksPageProps) {
-    const { terms, term, classes, grid, selection } = props;
+    const { terms, term, classes, classes_note, grid, selection } = props;
     const [loading, setLoading] = useState(false);
     useEffect(() => router.on('start', () => setLoading(true)), []);
     useEffect(() => router.on('finish', () => setLoading(false)), []);
@@ -69,7 +69,9 @@ export default function MarksIndex(props: MarksPageProps) {
             <div className="p-4 md:p-6">
                 <PageHeader title="Marks entry" description="Type a mark and move on. It saves by itself." />
 
-                <div className="mb-4 grid gap-3 sm:grid-cols-3">
+                {classes_note && <EmptyState title="No classes to choose from" description={classes_note} />}
+
+                <div className={`mb-4 grid gap-3 sm:grid-cols-3 ${classes_note ? 'hidden' : ''}`}>
                     <SelectField
                         id="class_id"
                         label="Class"
@@ -96,7 +98,7 @@ export default function MarksIndex(props: MarksPageProps) {
                     />
                 </div>
 
-                {loading ? (
+                {classes_note ? null : loading ? (
                     <TableSkeleton columns={['Student', 'Mark', 'Mark', 'Mark']} label="Loading marks" />
                 ) : grid.state === 'ready' && term ? (
                     <Sheet key={`${term.id}-${selection.class_id}-${selection.subject_id}`} props={props} />

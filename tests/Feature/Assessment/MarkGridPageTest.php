@@ -160,6 +160,41 @@ class MarkGridPageTest extends TestCase
         $this->assertFalse($adminPairs->contains('id', $this->classOf('Year 3')->id));
     }
 
+    public function test_an_empty_class_list_says_why_when_no_secondary_classes_exist(): void
+    {
+        SchoolClass::query()->update(['is_active' => false]);
+
+        $props = $this->props($this->open($this->makeUser('admin'), ['class_id' => '', 'subject_id' => '']));
+
+        $this->assertSame([], $props['classes']);
+        $this->assertSame('No secondary classes have been created yet. An administrator can add them under Classes.', $props['classes_note']);
+    }
+
+    public function test_an_empty_class_list_says_why_when_the_person_has_nothing_assigned(): void
+    {
+        $nobody = $this->makeUser('subject_teacher', 'igcse');
+
+        $props = $this->props($this->open($nobody, ['class_id' => '', 'subject_id' => '']));
+
+        $this->assertSame([], $props['classes']);
+        $this->assertSame('You have no classes or subjects assigned for this academic year. Ask an administrator.', $props['classes_note']);
+    }
+
+    public function test_an_empty_class_list_says_why_when_no_subjects_are_set_up(): void
+    {
+        Subject::query()->update(['is_active' => false]);
+
+        $props = $this->props($this->open($this->makeUser('admin'), ['class_id' => '', 'subject_id' => '']));
+
+        $this->assertSame([], $props['classes']);
+        $this->assertSame('No subjects have been set up for this section yet.', $props['classes_note']);
+    }
+
+    public function test_there_is_no_note_when_the_person_has_classes(): void
+    {
+        $this->assertNull($this->props($this->open($this->teacher))['classes_note']);
+    }
+
     public function test_a_teacher_cannot_open_another_class_or_subject(): void
     {
         $this->open($this->teacher, ['class_id' => $this->classOf('Year 10', 'B')->id])->assertForbidden();
