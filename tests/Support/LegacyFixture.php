@@ -42,10 +42,14 @@ final class LegacyFixture
         $s->create('parent_student_relations', fn (Blueprint $t) => [$t->integer('id'), $t->integer('parent_id'), $t->integer('student_id'), $t->string('relation')->nullable(), $t->integer('is_primary')->default(0)]);
         $s->create('tbl_students', fn (Blueprint $t) => [$t->integer('id'), $t->integer('student_id')->nullable()]);
         $s->create('tbl_guardians', fn (Blueprint $t) => [$t->integer('id'), $t->integer('sis_student_id'), $t->string('relation')->nullable(), $t->string('full_name'), $t->string('phone')->nullable(), $t->string('whatsapp')->nullable(), $t->string('email')->nullable(), $t->integer('is_primary')->default(0), $t->string('address')->nullable()]);
+        $s->create('subjects', fn (Blueprint $t) => [$t->integer('id'), $t->string('subject_code'), $t->string('subject_name')]);
+        $s->create('teacher_assignments', fn (Blueprint $t) => [$t->integer('id'), $t->integer('teacher_id'), $t->integer('class_id'), $t->integer('subject_id'), $t->string('academic_year')->nullable()]);
+        $s->create('student_subject_assignments', fn (Blueprint $t) => [$t->integer('id'), $t->integer('student_id'), $t->integer('subject_id'), $t->integer('class_id'), $t->integer('assigned_by')->nullable(), $t->dateTime('assigned_at')->nullable()]);
+        $s->create('student_subjects', fn (Blueprint $t) => [$t->integer('student_id'), $t->integer('subject_id')]);
         $s->create('examination_submissions', fn (Blueprint $t) => [$t->integer('id'), $t->integer('reviewed_by')->nullable()]);
     }
 
-    public const TABLES = ['academic_stages', 'academic_years', 'terms', 'classes', 'users', 'user_permissions', 'homeroom_assignments', 'students', 'student_enrollments', 'trash_items', 'parent_accounts', 'parent_student_relations', 'tbl_students', 'tbl_guardians', 'examination_submissions'];
+    public const TABLES = ['academic_stages', 'academic_years', 'terms', 'classes', 'users', 'user_permissions', 'homeroom_assignments', 'students', 'student_enrollments', 'trash_items', 'parent_accounts', 'parent_student_relations', 'tbl_students', 'tbl_guardians', 'subjects', 'teacher_assignments', 'student_subject_assignments', 'student_subjects', 'examination_submissions'];
 
     public static function drop(): void
     {
