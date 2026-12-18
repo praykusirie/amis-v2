@@ -18,6 +18,7 @@ use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Student;
 use App\Modules\Core\Models\Subject;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * What the CPA ratings page shows: the current primary term only (no year or term pickers).
@@ -63,7 +64,7 @@ class CpaGrid
         }
         $version = $this->version($term, $class->year_group_id);
 
-        return (new MarkAccess($user, (int) $term->term->academic_year_id))->canEnterPrimary($class, $subject)
+        return Gate::forUser($user)->allows('viewRatings', [CpaRating::class, $class, $subject, (int) $term->term->academic_year_id])
             && $version !== null && $this->offered([$version->id])->has("{$version->id}:{$class->year_group_id}:{$subject->id}");
     }
 

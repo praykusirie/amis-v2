@@ -30,7 +30,7 @@ class EntryWindow
 
         $current = $currentId === $levelTerm->id && $levelTerm->status === 'open';
         if (! $current && ! $levelTerm->isEditWindowOpen()) {
-            throw new EntryLockedException('Marks entry is closed for this term. Ask an administrator to open an edit window.');
+            throw new EntryLockedException('Entry is closed for this term. Ask an administrator to open an edit window.');
         }
 
         // A component set to "Any time" (null) has no period, and only primary has periods.

@@ -124,6 +124,13 @@ class AssessmentSchemeSeeder extends Seeder
             );
         }
 
+        // A numeric subject of the same name would hand its teachers CPA rights: stop and let a person decide.
+        foreach ($subjects as $subject) {
+            if ($subject->subject_type !== 'CPA') {
+                throw new \RuntimeException("The primary subject {$subject->name} exists but is not a CPA subject. Rename it or change its type, then seed again.");
+            }
+        }
+
         $scheme = AssessmentScheme::where(['section_id' => $primarySectionId, 'name' => 'Primary CPA'])->first();
         $latest = $scheme?->versions()->orderByDesc('version')->first();
         if ($latest === null || SchemeCpaCriterion::where('scheme_version_id', $latest->id)->exists()) {
@@ -135,7 +142,9 @@ class AssessmentSchemeSeeder extends Seeder
             return;
         }
 
-        if (LevelTermScheme::where('scheme_version_id', $latest->id)->exists()) {
+        // Locked reads: a link made by another process meanwhile waits for this, then sees the criteria.
+        SchemeVersion::whereKey($latest->id)->lockForUpdate()->first();
+        if (LevelTermScheme::where('scheme_version_id', $latest->id)->lockForUpdate()->exists()) {
             $new = $scheme->versions()->create([
                 'version' => $latest->version + 1, 'rating_scale_id' => $latest->rating_scale_id,
                 'rounding_steps' => $latest->rounding_steps, 'window_rule' => $latest->window_rule,

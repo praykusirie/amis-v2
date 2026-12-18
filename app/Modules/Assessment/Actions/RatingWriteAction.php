@@ -34,7 +34,7 @@ abstract class RatingWriteAction
 
     /**
      * @param  array<string, mixed>  $data  level_term_id, class_id, subject_id, cells
-     * @param  Closure(LevelTerm, LevelTermScheme, Collection<int, SchemeCpaCriterion>, User): array<int, array<string, mixed>>  $write  returns the response cells
+     * @param  Closure(LevelTerm, LevelTermScheme, Collection<int, SchemeCpaCriterion>, User, list<array<string, mixed>>): array<int, array<string, mixed>>  $write  returns the response cells
      * @return array{cells: list<array<string, mixed>>}
      */
     protected function run(array $data, User $actor, Closure $write): array
@@ -67,7 +67,7 @@ abstract class RatingWriteAction
             if ($levelTerm->level !== EntryKinds::level($section->code) || ! in_array('cpa', EntryKinds::for($section->code), true)) {
                 $this->refuse('class_id', 'This class does not take CPA ratings in this term.');
             }
-            if ($subject->section_id !== $section->id || ! $subject->is_active) {
+            if ($subject->section_id !== $section->id || ! $subject->is_active || $subject->subject_type !== 'CPA') {
                 $this->refuse('subject_id', 'This subject is not taught in this class.');
             }
 
@@ -91,7 +91,7 @@ abstract class RatingWriteAction
                 $this->refuse('cells', 'A student is not on this class list. No ratings were saved.');
             }
 
-            return $write($levelTerm, $link, $criteria, $actor);
+            return $write($levelTerm, $link, $criteria, $actor, $cells);
         }, 3);
 
         return ['cells' => $response];

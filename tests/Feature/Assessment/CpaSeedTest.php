@@ -137,6 +137,14 @@ class CpaSeedTest extends TestCase
         $this->assertSame($links->count() - 1, LevelTermScheme::where('scheme_version_id', $versions[1]->id)->count());
     }
 
+    public function test_a_numeric_subject_with_a_cpa_name_stops_the_seeder(): void
+    {
+        Subject::where('name', 'Art')->update(['subject_type' => 'Academic']);
+
+        $this->expectException(\RuntimeException::class);
+        $this->seed(AssessmentSchemeSeeder::class);
+    }
+
     public function test_a_newer_version_made_by_an_admin_is_left_alone(): void
     {
         $version = $this->emptyTheLatestVersion();

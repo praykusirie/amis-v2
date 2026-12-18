@@ -25,9 +25,7 @@ class SaveCpaRatingsAction extends RatingWriteAction
      */
     public function execute(array $data, User $actor): array
     {
-        $cells = $data['cells'];
-
-        return $this->run($data, $actor, function (LevelTerm $term, LevelTermScheme $link, Collection $criteria, User $actor) use ($cells): array {
+        return $this->run($data, $actor, function (LevelTerm $term, LevelTermScheme $link, Collection $criteria, User $actor, array $cells): array {
             $ids = array_values(array_unique(array_map(fn (array $c) => (int) $c['student_id'], $cells)));
             $options = RatingScaleOption::where('rating_scale_id', SchemeVersion::whereKey($link->scheme_version_id)->value('rating_scale_id'))->pluck('id')->flip();
             $stored = CpaRating::with('enteredBy')->where('level_term_id', $term->id)->whereIn('student_id', $ids)->whereIn('criterion_id', $criteria->keys())->get()

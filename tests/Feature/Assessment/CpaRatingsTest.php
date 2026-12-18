@@ -7,6 +7,8 @@ use App\Modules\Assessment\Actions\SaveCpaRatingsAction;
 use App\Modules\Assessment\Models\CpaRating;
 use App\Modules\Assessment\Models\LevelTermScheme;
 use App\Modules\Assessment\Models\NumericScore;
+use App\Modules\Assessment\Models\SchemeCpaCriterion;
+use App\Modules\Assessment\Models\SchemeSubjectYearGroup;
 use App\Modules\Core\Models\AuditEvent;
 use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Models\SchoolClass;
@@ -199,6 +201,27 @@ class CpaRatingsTest extends TestCase
         // A numeric subject is no CPA subject.
         $this->save([$this->cell($this->criteria[0], 'Proficient')], $leader, null, $this->makeSubject('Mathematics', 'primary'))->assertStatus(422);
         $this->assertSame(1, CpaRating::count());
+    }
+
+    public function test_a_numeric_subject_is_never_rated_even_if_criteria_were_added_for_it(): void
+    {
+        $maths = $this->makeSubject('Mathematics', 'primary');
+        $numericTeacher = $this->makeUser('subject_teacher', 'primary');
+        $this->assignTeacher($numericTeacher, $this->class, $maths);
+        $version = $this->schemeNamed('Primary CPA')->versions()->orderByDesc('version')->firstOrFail();
+        SchemeSubjectYearGroup::create(['scheme_version_id' => $version->id, 'subject_id' => $maths->id, 'year_group_id' => $this->class->year_group_id]);
+        $criterion = SchemeCpaCriterion::create(['scheme_version_id' => $version->id, 'subject_id' => $maths->id, 'name' => 'Odd one', 'sort' => 1]);
+
+        $this->save([$this->cell($criterion->id, 'Proficient')], $numericTeacher, null, $maths)->assertStatus(422)->assertJsonValidationErrors('subject_id');
+        $this->assertSame(0, CpaRating::count());
+    }
+
+    public function test_a_clear_with_a_plus_signed_id_still_clears_the_right_cell(): void
+    {
+        $this->save([$this->cell($this->criteria[0], 'Proficient')])->assertOk();
+
+        $this->clear([['student_id' => '+'.$this->student->id, 'criterion_id' => $this->criteria[0], 'version' => 1]])->assertOk()->assertJsonPath('cells.0.option_id', null);
+        $this->assertNull($this->stored($this->criteria[0])->rating_option_id);
     }
 
     public function test_a_criterion_of_another_subject_or_an_unknown_one_refuses_the_whole_save(): void

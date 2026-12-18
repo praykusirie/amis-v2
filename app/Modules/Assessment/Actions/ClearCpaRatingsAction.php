@@ -24,17 +24,15 @@ class ClearCpaRatingsAction extends RatingWriteAction
      */
     public function execute(array $data, User $actor): array
     {
-        $cells = $data['cells'];
-
-        return $this->run($data, $actor, function (LevelTerm $term, LevelTermScheme $link, Collection $criteria, User $actor) use ($cells): array {
+        return $this->run($data, $actor, function (LevelTerm $term, LevelTermScheme $link, Collection $criteria, User $actor, array $cells): array {
             $ids = array_values(array_unique(array_map(fn (array $c) => (int) $c['student_id'], $cells)));
-            $stored = CpaRating::with('enteredBy')->where('level_term_id', $term->id)->whereIn('student_id', $ids)->whereIn('criterion_id', $criteria->keys())->lockForUpdate()->get()
+            $stored = CpaRating::with('enteredBy')->where('level_term_id', $term->id)->whereIn('student_id', $ids)->whereIn('criterion_id', $criteria->keys())->orderBy('student_id')->orderBy('criterion_id')->lockForUpdate()->get()
                 ->keyBy(fn (CpaRating $r) => "{$r->student_id}:{$r->criterion_id}");
 
             $conflicts = [];
             $toClear = [];
             foreach ($cells as $cell) {
-                $row = $stored->get("{$cell['student_id']}:{$cell['criterion_id']}");
+                $row = $stored->get((int) $cell['student_id'].':'.(int) $cell['criterion_id']);
                 if ($row === null || $row->rating_option_id === null) {
                     continue;
                 }
@@ -56,7 +54,7 @@ class ClearCpaRatingsAction extends RatingWriteAction
             }
 
             return array_map(function (array $cell) use ($stored): array {
-                $row = $stored->get("{$cell['student_id']}:{$cell['criterion_id']}");
+                $row = $stored->get((int) $cell['student_id'].':'.(int) $cell['criterion_id']);
 
                 return $row === null
                     ? ['student_id' => (int) $cell['student_id'], 'criterion_id' => (int) $cell['criterion_id'], 'status' => 'cleared', 'option_id' => null, 'version' => 0, 'by' => null, 'at' => null]

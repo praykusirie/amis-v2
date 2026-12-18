@@ -154,6 +154,8 @@ function Sheet({ props }: { props: MarksPageProps }) {
             dispatch({ type: 'cleared', results: out.data.cells });
         } else if (out.kind === 'conflict') {
             setNote({ kind: 'conflict', message: out.message });
+            // All or nothing: the cells that did not conflict were not cleared, so they stop saving.
+            dispatch({ type: 'clearFailed' });
             dispatch({ type: 'sendResult', results: out.cells.map((c: ServerCell) => ({ ...c, status: 'conflict' as const })) });
         } else if (out.kind === 'locked') {
             setNote({ kind: 'locked', message: out.message });
