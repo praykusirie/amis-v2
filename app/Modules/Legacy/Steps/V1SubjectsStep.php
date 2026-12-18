@@ -159,7 +159,7 @@ class V1SubjectsStep
     /**
      * @param  array<int, array<string, true>>  $use
      * @param  array<int, true>  $unmapped
-     * @param  array<string, array{new_id: int, checksum: ?string}>  $classMap
+     * @param  array<int|string, array{new_id: int, checksum: ?string}>  $classMap
      */
     private function mark(array &$use, array &$unmapped, TeachingSetup $setup, array $classMap, int $class, int $subject): void
     {
@@ -220,7 +220,7 @@ class V1SubjectsStep
      * @param  array<string, array{section: string, name: string, code: ?string, ids: list<int>}>  $plan
      * @param  array<int, list<array{0: int, 1: int}>>  $rich
      * @param  array<int, string>  $names
-     * @param  array<string, array{new_id: int, checksum: ?string}>  $classMap
+     * @param  array<int|string, array{new_id: int, checksum: ?string}>  $classMap
      * @return list<array<string, string>>
      */
     private function optRows(ImportContext $c, array $plan, array $rich, array $names, TeachingSetup $setup, array $classMap, IdMap $map, bool $hasLegacy): array

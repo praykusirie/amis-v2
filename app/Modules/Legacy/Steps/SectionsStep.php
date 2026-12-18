@@ -8,7 +8,6 @@ use App\Modules\Legacy\Services\TeachingSetup;
 use App\Modules\Legacy\Support\IdMap;
 use App\Modules\Legacy\Support\ImportContext;
 use App\Modules\Legacy\Support\ProbeFormat;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -77,7 +76,7 @@ class SectionsStep
             if ($c->apply) {
                 try {
                     $action->execute($c->actor, $user, $final, 'legacy import: sections of the classes this teacher teaches');
-                } catch (\InvalidArgumentException|AuthorizationException) {
+                } catch (\InvalidArgumentException) {
                     $r->count('sections', 'SECTION_REFUSED', 1, $ref);
 
                     continue;

@@ -131,8 +131,8 @@ class V1AssignmentsStep
      * and has a single possible account. They depend on the source and on the staff step only, so a signed file stays valid on a rerun.
      *
      * @param  list<array{0: int, 1: int, 2: int, 3: int, 4: string}>  $scope
-     * @param  array<string, array{new_id: int, checksum: ?string}>  $users
-     * @param  array<string, array{new_id: int, checksum: ?string}>  $aliases
+     * @param  array<int|string, array{new_id: int, checksum: ?string}>  $users
+     * @param  array<int|string, array{new_id: int, checksum: ?string}>  $aliases
      * @return array{0: list<array<string, string>>, 1: array<int, array{key: string, user_id: int}>}
      */
     private function plan(ImportContext $c, array $scope, array $users, array $aliases): array
