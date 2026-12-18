@@ -154,10 +154,12 @@ class MarkGridPageTest extends TestCase
         $this->assertEqualsCanonicalizing([[$this->class->id, $this->subject->id], [$this->classOf('Year 11')->id, $chemistry->id]], $pairs);
 
         $this->makeSubject('Maths 8', 'lower_secondary');
+        $this->makeSubject('Mathematics', 'primary');
         $admin = $this->makeUser('admin');
         $adminPairs = collect($this->props($this->open($admin))['classes']);
         $this->assertTrue($adminPairs->contains('id', $this->classOf('Year 8')->id));
-        $this->assertFalse($adminPairs->contains('id', $this->classOf('Year 3')->id));
+        $this->assertTrue($adminPairs->contains('id', $this->classOf('Year 3')->id));
+        $this->assertFalse(collect($this->props($this->open($this->makeUser('head_of_secondary', 'igcse')))['classes'])->contains('id', $this->classOf('Year 3')->id));
     }
 
     public function test_an_empty_class_list_says_why_when_no_secondary_classes_exist(): void
@@ -167,7 +169,7 @@ class MarkGridPageTest extends TestCase
         $props = $this->props($this->open($this->makeUser('admin'), ['class_id' => '', 'subject_id' => '']));
 
         $this->assertSame([], $props['classes']);
-        $this->assertSame('No secondary classes have been created yet. An administrator can add them under Classes.', $props['classes_note']);
+        $this->assertSame('No classes have been created yet. An administrator can add them under Classes.', $props['classes_note']);
     }
 
     public function test_an_empty_class_list_says_why_when_the_person_has_nothing_assigned(): void
