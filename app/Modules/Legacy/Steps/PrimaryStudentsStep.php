@@ -33,11 +33,8 @@ class PrimaryStudentsStep
         $taken = [];
         foreach (DB::table('students')->get(['id', 'admission_number', 'first_name', 'last_name', 'date_of_birth']) as $s) {
             $taken[mb_strtolower($s->admission_number)] = $s->id;
-            if (isset($mappedNew[$s->id])) {
-                continue; // a child this tab already put in: never compared with itself
-            }
             $key = Text::nameKey($s->first_name, $s->last_name);
-            $live[] = ['key' => $key, 'tokens' => Text::tokens($s->first_name.' '.$s->last_name), 'dob' => $s->date_of_birth, 'tab' => false];
+            $live[] = ['key' => $key, 'tokens' => Text::tokens($s->first_name.' '.$s->last_name), 'dob' => $s->date_of_birth, 'tab' => isset($mappedNew[$s->id])];
             $byKey[$key] ??= count($live) - 1;
         }
 

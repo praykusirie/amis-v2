@@ -69,7 +69,7 @@ final class LegacyFixture
             ['id' => 2, 'year_label' => '2026-27', 'start_date' => '2026-08-01', 'end_date' => '2027-07-31', 'is_current' => 1]]);
         foreach ([[1, 1, 'Term 1', '2025-08-01', '2025-12-15', 'open', 0], [2, 1, 'Term 2', '2026-01-04', '2026-03-31', 'open', 0], [3, 1, 'Term 3', '2026-04-11', '2026-07-31', 'open', 0],
             [4, 2, 'Term 1', '2026-08-01', '2026-12-15', 'open', 0], [5, 2, 'Term 2', '2027-01-04', '2027-03-31', 'closed', 1], [6, 2, 'Term 3', '2027-04-11', '2027-07-31', 'closed', 1]] as [$id, $y, $n, $s, $e, $st, $lock]) {
-            self::t('terms')->insert(['id' => $id, 'academic_year_id' => $y, 'term' => $n, 'start_date' => $s, 'end_date' => $e, 'status' => $st, 'is_locked' => $lock]);
+            self::t('terms')->insert(['id' => $id, 'academic_year_id' => $y, 'term' => $n, 'start_date' => $s, 'end_date' => $e, 'status' => $st, 'is_locked' => $lock, 'results_released' => $lock]);
         }
         foreach ([[1, 'Year 7A', 1], [2, 'Year 8 C', 1], [3, 'Year 12', 3], [4, 'Year 9 C', 1]] as [$id, $n, $st]) {
             self::t('classes')->insert(['id' => $id, 'class_name' => $n, 'stage_id' => $st]);
@@ -116,7 +116,7 @@ final class LegacyFixture
         $enrol = [];
         for ($i = 0; $i < $n; $i++) {
             $id = $from + $i;
-            $rows[] = ['id' => $id, 'admission_no' => "F{$id}", 'full_name' => "Filler{$id} Student", 'class_id' => 1, 'dob' => '2012-04-05', 'gender' => $i % 2 ? 'M' : 'F'];
+            $rows[] = ['id' => $id, 'admission_no' => "F{$id}", 'full_name' => 'F'.substr(md5("a{$id}"), 0, 8).' S'.substr(md5("b{$id}"), 0, 8), 'class_id' => 1, 'dob' => '2012-04-05', 'gender' => $i % 2 ? 'M' : 'F'];
             $enrol[] = ['id' => $id, 'student_id' => $id, 'academic_year_id' => 2, 'class_id' => 1, 'status' => 'Active'];
         }
         foreach (array_chunk($rows, 400) as $c) {
@@ -166,7 +166,7 @@ final class LegacyFixture
             $row('AMISSTD00009', 'Bad', 'Dateson', '31/02/2017', 'M', '', '', '', '', 'Year 1B'),
         ];
         for ($i = 0; $i < $fillers; $i++) {
-            $students[] = $row("AMISSTD1{$i}", "Pfill{$i}", "Child{$i}", '05/04/2016', $i % 2 ? 'M' : 'F', '', '', '', '', 'Year 2A');
+            $students[] = $row("AMISSTD1{$i}", 'P'.substr(md5("f{$i}"), 0, 8), 'C'.substr(md5("l{$i}"), 0, 8), '05/04/2016', $i % 2 ? 'M' : 'F', '', '', '', '', 'Year 2A');
         }
 
         return [
