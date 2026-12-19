@@ -44,7 +44,11 @@ abstract class BaseReport implements ReportDefinition
         }
     }
 
-    /** The academic year of the chosen term, falling back to the year filter. @param  array<string, string>  $filters */
+    /**
+     * The academic year of the chosen term, falling back to the year filter.
+     *
+     * @param  array<string, string>  $filters
+     */
     protected function yearOf(array $filters): ?int
     {
         if (isset($filters['term_id'])) {

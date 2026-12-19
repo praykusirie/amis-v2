@@ -60,6 +60,7 @@ class ReportController extends Controller
                 'key' => $def->key(), 'group' => $def->group()->value, 'groupLabel' => $def->group()->label(),
                 'title' => $def->title(), 'description' => $def->description(), 'formats' => $def->formats(),
             ],
+            'csrf' => csrf_token(),
             'canExport' => $request->user()->can('export', $def),
             'filters' => array_map(fn ($f) => $f->toArray(), $filters),
             'values' => (object) $spec->filters,

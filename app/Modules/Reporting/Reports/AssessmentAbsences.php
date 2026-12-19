@@ -121,11 +121,11 @@ class AssessmentAbsences extends BaseReport
 
         return new QuerySource(
             $query,
-            fn (Collection $rows) => $rows->map(fn ($r) => [
-                'admission' => $r->admission_number,
-                'student' => "{$r->last_name}, {$r->first_name}",
-                'subject' => $r->subject_name,
-                'assessment' => $r->component_label,
+            fn (Collection $rows) => $rows->map(fn (NumericScore $r) => [
+                'admission' => $r->getAttribute('admission_number'),
+                'student' => $r->getAttribute('last_name').', '.$r->getAttribute('first_name'),
+                'subject' => $r->getAttribute('subject_name'),
+                'assessment' => $r->getAttribute('component_label'),
             ])->all(),
             [
                 'admission' => ['students.admission_number'],

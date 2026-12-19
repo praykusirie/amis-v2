@@ -109,7 +109,11 @@ final class ReportSpec
         return new self($def->key(), $filters, $visible, $available, $explicit, $sortKey, $dir, $per, $page, $chosen !== []);
     }
 
-    /** Rebuilds a stored spec; strict, so a right lost since the click fails the export. @param  array<string, mixed>  $stored */
+    /**
+     * Rebuilds a stored spec; strict, so a right lost since the click fails the export.
+     *
+     * @param  array<string, mixed>  $stored
+     */
     public static function fromStored(ReportDefinition $def, ReportContext $c, array $stored): self
     {
         $input = $stored['filters'] ?? [];
@@ -126,7 +130,11 @@ final class ReportSpec
         return ['filters' => $this->filters, 'columns' => $this->columns, 'sort' => $this->sort, 'dir' => $this->dir];
     }
 
-    /** What goes back into the URL (page links and the echo): only what differs from the defaults. @return array<string, string|int> */
+    /**
+     * What goes back into the URL (page links and the echo): only what differs from the defaults.
+     *
+     * @return array<string, string|int>
+     */
     public function toQuery(bool $withPage = false): array
     {
         $query = $this->explicit;
@@ -151,7 +159,10 @@ final class ReportSpec
         return array_values(array_filter($this->available, fn (Column $col) => in_array($col->key, $this->columns, true)));
     }
 
-    /** @param  list<Filter>  $filters  @return list<string> labels of required filters that have no value */
+    /**
+     * @param  list<Filter>  $filters
+     * @return list<string> labels of required filters that have no value
+     */
     public function missing(array $filters): array
     {
         return array_values(array_map(

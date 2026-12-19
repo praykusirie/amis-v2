@@ -80,6 +80,11 @@ class StudentList extends BaseReport
         return new Sort('student');
     }
 
+    private static function ymd(mixed $value): ?string
+    {
+        return $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : ($value === null ? null : (string) $value);
+    }
+
     public function authorize(ReportContext $c, array $filters): void
     {
         $this->refuseClassOutsideScope($c, $filters, $this->yearOf($filters));
@@ -130,8 +135,8 @@ class StudentList extends BaseReport
                     'status' => $e->student->status === 'active' ? 'Active' : 'Left',
                     'preferred_name' => $e->student->preferred_name,
                     'house' => $e->student->house,
-                    'enrolled' => $e->starts_on?->format('Y-m-d'),
-                    'date_of_birth' => $e->student->date_of_birth?->format('Y-m-d'),
+                    'enrolled' => self::ymd($e->getAttribute('starts_on')),
+                    'date_of_birth' => self::ymd($e->student->getAttribute('date_of_birth')),
                     'nationality' => $e->student->nationality,
                 ])->all();
             },

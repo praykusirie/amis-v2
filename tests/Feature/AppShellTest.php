@@ -165,6 +165,11 @@ class AppShellTest extends TestCase
             'assessment.term-schemes.index',
             'assessment.grade-scales.index',
             'assessment.rating-scales.index',
+            'reports.results',
+            'reports.attendance',
+            'reports.students',
+            'reports.teaching',
+            'reports.exports.index',
         ];
 
         foreach ($routeNames as $name) {

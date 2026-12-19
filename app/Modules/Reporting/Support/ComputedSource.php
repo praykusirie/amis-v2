@@ -37,7 +37,11 @@ final class ComputedSource implements ReportSource
         return $this->meta;
     }
 
-    /** Empty cells sort last in either direction; ties keep their original order. @return list<array<string, mixed>> */
+    /**
+     * Empty cells sort last in either direction; ties keep their original order.
+     *
+     * @return list<array<string, mixed>>
+     */
     private function sorted(): array
     {
         $indexed = array_map(null, array_keys($this->rows), $this->rows);
