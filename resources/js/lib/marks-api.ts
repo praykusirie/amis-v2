@@ -65,7 +65,10 @@ export interface RatingsResponse {
     cells: ServerRating[];
 }
 
-/** One JSON post to the CPA routes; the same failure kinds as marks, so the page treats them alike. */
-export function postRatings(path: 'cpa' | 'cpa/clear', body: Record<string, unknown>): Promise<Outcome<RatingsResponse, ServerRating>> {
+/** One JSON post to the CPA or skill routes; the same failure kinds as marks, so the page treats them alike. */
+export function postRatings(
+    path: 'cpa' | 'cpa/clear' | 'skills' | 'skills/clear',
+    body: Record<string, unknown>,
+): Promise<Outcome<RatingsResponse, ServerRating>> {
     return postJson<RatingsResponse, ServerRating>(path, body, 'You may not rate this class and subject.', 'The ratings could not be saved.');
 }

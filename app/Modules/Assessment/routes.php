@@ -5,6 +5,7 @@ use App\Modules\Assessment\Http\Controllers\GradeScaleController;
 use App\Modules\Assessment\Http\Controllers\MarkController;
 use App\Modules\Assessment\Http\Controllers\RatingScaleController;
 use App\Modules\Assessment\Http\Controllers\SchemeController;
+use App\Modules\Assessment\Http\Controllers\SkillController;
 use App\Modules\Assessment\Http\Controllers\TermSchemeController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,5 +35,8 @@ Route::middleware(['web', 'auth'])->prefix('assessment')->name('assessment.')->g
     Route::get('cpa', [CpaController::class, 'index'])->name('cpa.index');
     Route::post('cpa', [CpaController::class, 'store'])->middleware('throttle:120,1')->name('cpa.store');
     Route::post('cpa/clear', [CpaController::class, 'clear'])->middleware('throttle:30,1')->name('cpa.clear');
+    Route::get('skills', [SkillController::class, 'index'])->name('skills.index');
+    Route::post('skills', [SkillController::class, 'store'])->middleware('throttle:120,1')->name('skills.store');
+    Route::post('skills/clear', [SkillController::class, 'clear'])->middleware('throttle:30,1')->name('skills.clear');
     Route::post('marks/clear', [MarkController::class, 'clear'])->middleware('throttle:30,1')->name('marks.clear');
 });

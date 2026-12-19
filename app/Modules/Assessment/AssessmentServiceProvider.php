@@ -9,11 +9,13 @@ use App\Modules\Assessment\Models\LevelTermScheme;
 use App\Modules\Assessment\Models\NumericScore;
 use App\Modules\Assessment\Models\RatingScale;
 use App\Modules\Assessment\Models\ResultSnapshot;
+use App\Modules\Assessment\Models\SkillRating;
 use App\Modules\Assessment\Models\YearGroupSchemeDefault;
 use App\Modules\Assessment\Policies\AssessmentPolicy;
 use App\Modules\Assessment\Policies\CpaRatingPolicy;
 use App\Modules\Assessment\Policies\NumericScorePolicy;
 use App\Modules\Assessment\Policies\ResultSnapshotPolicy;
+use App\Modules\Assessment\Policies\SkillRatingPolicy;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -29,6 +31,7 @@ class AssessmentServiceProvider extends ServiceProvider
         }
         Gate::policy(NumericScore::class, NumericScorePolicy::class);
         Gate::policy(CpaRating::class, CpaRatingPolicy::class);
+        Gate::policy(SkillRating::class, SkillRatingPolicy::class);
         Gate::policy(ResultSnapshot::class, ResultSnapshotPolicy::class);
     }
 }

@@ -166,3 +166,21 @@ describe('clearing', () => {
         expect(state.cells[A]).toMatchObject({ option: 7, status: 'idle' });
     });
 });
+
+describe('skill ratings (a competency instead of a criterion)', () => {
+    it('keys a server answer by its competency and sends competency ids', () => {
+        const state = ratingsReducer(initRatings([{ studentId: 1, criterionId: 40, option: null, version: 0 }], true), {
+            type: 'choose',
+            key: '1:40',
+            option: 7,
+        });
+        expect(cellsToSend(state, ['1:40'], 'competency_id')).toEqual([{ student_id: 1, competency_id: 40, option_id: 7, version: 0 }]);
+
+        const sent = ratingsReducer(state, { type: 'sendStart', keys: ['1:40'] });
+        const done = ratingsReducer(sent, {
+            type: 'sendResult',
+            results: [{ student_id: 1, competency_id: 40, status: 'saved', option_id: 7, version: 1 }],
+        });
+        expect(done.cells['1:40']).toMatchObject({ stored: 7, version: 1, status: 'saved' });
+    });
+});

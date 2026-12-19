@@ -8,6 +8,7 @@ use App\Modules\Assessment\Models\NumericScore;
 use App\Modules\Assessment\Models\RatingScale;
 use App\Modules\Assessment\Models\RatingScaleOption;
 use App\Modules\Assessment\Models\SchemeCpaCriterion;
+use App\Modules\Assessment\Models\SchemeSkillCompetency;
 use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\ClassStaff;
 use App\Modules\Core\Models\CurrentLevelTerm;
@@ -169,6 +170,34 @@ trait MarksWorld
     {
         return $this->actingAs($actor)->postJson("/assessment/{$path}", [
             'level_term_id' => ($term ?? $this->primaryTerm())->id, 'class_id' => $class->id, 'subject_id' => $subject->id, 'cells' => $cells,
+        ]);
+    }
+
+    /** @return list<int> the competencies of the newest version of a skill scheme (Skill-3 or Skill-4), in printed order */
+    protected function skillCompetencyIds(string $track): array
+    {
+        $version = $this->schemeNamed($track)->versions()->orderByDesc('version')->firstOrFail();
+
+        return SchemeSkillCompetency::where('scheme_version_id', $version->id)->orderBy('sort')->pluck('id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    protected function skillOption(string $label, string $track): int
+    {
+        return (int) RatingScaleOption::where('label', $label)
+            ->whereIn('rating_scale_id', RatingScale::where('name', $track)->pluck('id'))->value('id');
+    }
+
+    /** @return array<string, mixed> one posted skill cell */
+    protected function skillCell(Student $student, int $competencyId, ?int $optionId, int $version = 0): array
+    {
+        return ['student_id' => $student->id, 'competency_id' => $competencyId, 'option_id' => $optionId, 'version' => $version];
+    }
+
+    /** @param  list<array<string, mixed>>  $cells */
+    protected function postSkills(User $actor, SchoolClass $class, array $cells, ?LevelTerm $term = null, string $path = 'skills'): TestResponse
+    {
+        return $this->actingAs($actor)->postJson("/assessment/{$path}", [
+            'level_term_id' => ($term ?? $this->primaryTerm())->id, 'class_id' => $class->id, 'cells' => $cells,
         ]);
     }
 }

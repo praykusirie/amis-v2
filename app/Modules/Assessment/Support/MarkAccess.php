@@ -101,6 +101,12 @@ class MarkAccess
             || ($this->viewsSecondary && EntryKinds::level($class->yearGroup->section->code) === 'secondary');
     }
 
+    /** Early Years skill ratings: the homeroom or assistant of the class, and the primary leaders. Subject assignments give nothing here. @param  SchoolClass  $class  with yearGroup.section loaded */
+    public function canRateSkills(SchoolClass $class): bool
+    {
+        return $this->permitted && $this->isPrimary($class) && ($this->primaryLeader || isset($this->staffOfClass[$class->id]));
+    }
+
     /** Primary absence: the homeroom or assistant of the class, and the primary leaders. */
     public function canMarkAbsence(SchoolClass $class): bool
     {

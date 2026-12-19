@@ -1,5 +1,5 @@
 /**
- * The state of a ratings grid (CPA now, skills next), as a pure reducer so it can be tested without a browser.
+ * The state of a ratings grid (CPA criteria and skill competencies), as a pure reducer so it can be tested without a browser.
  * The rule it protects is the marks grid's: a chosen level never disappears from the screen. Only the server's
  * answer for that exact cell, or the teacher choosing "take theirs", replaces what was chosen.
  * There is no typing and no rounding: a cell holds one option id, and "not rated" is null, never a default level.
@@ -33,9 +33,11 @@ export interface RatingsState {
     locked: boolean;
 }
 
+/** A server answer names its column as a criterion (CPA) or a competency (skills). */
 export interface ServerRating {
     student_id: number;
-    criterion_id: number;
+    criterion_id?: number;
+    competency_id?: number;
     status: 'saved' | 'rejected' | 'conflict' | 'cleared';
     option_id: number | null;
     version: number;
@@ -71,6 +73,8 @@ export function initRatings(
     };
 }
 
+const columnOf = (r: ServerRating) => r.criterion_id ?? r.competency_id ?? 0;
+
 function patch(state: RatingsState, key: string, change: Partial<RatingCell>): RatingsState {
     const cell = state.cells[key];
 
@@ -78,7 +82,7 @@ function patch(state: RatingsState, key: string, change: Partial<RatingCell>): R
 }
 
 function result(state: RatingsState, r: ServerRating): RatingsState {
-    const key = cellKey(r.student_id, r.criterion_id);
+    const key = cellKey(r.student_id, columnOf(r));
     const cell = state.cells[key];
     if (!cell) {
         return state;
@@ -125,7 +129,7 @@ export function ratingsReducer(state: RatingsState, action: RatingsAction): Rati
         case 'cleared': {
             let next: RatingsState = { ...state, inFlight: null };
             for (const r of action.results) {
-                const key = cellKey(r.student_id, r.criterion_id);
+                const key = cellKey(r.student_id, columnOf(r));
                 const chosen = state.cells[key]?.status === 'dirty';
                 next = patch(
                     next,
@@ -202,11 +206,11 @@ export function pendingKeys(state: RatingsState): string[] {
         .map(([key]) => key);
 }
 
-export function cellsToSend(state: RatingsState, keys: string[]) {
+export function cellsToSend(state: RatingsState, keys: string[], column: 'criterion_id' | 'competency_id' = 'criterion_id') {
     return keys.map((key) => {
-        const [student, criterion] = key.split(':').map(Number);
+        const [student, id] = key.split(':').map(Number);
 
-        return { student_id: student, criterion_id: criterion, option_id: state.cells[key].option, version: state.cells[key].version };
+        return { student_id: student, [column]: id, option_id: state.cells[key].option, version: state.cells[key].version };
     });
 }
 
