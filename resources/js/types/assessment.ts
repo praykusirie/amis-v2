@@ -162,3 +162,44 @@ export interface CpaPageProps {
     grid: CpaGridData;
     selection: { class_id: number | null; subject_id: number | null };
 }
+
+export interface SkillCompetency {
+    id: number;
+    /** The printed text; the sheet's own name is the tooltip. */
+    label: string;
+    name: string;
+}
+
+export interface SkillCategory {
+    id: number;
+    name: string;
+    competencies: SkillCompetency[];
+}
+
+export interface SkillStudent {
+    id: number;
+    name: string;
+    admission_number: string;
+    /** Ratings already saved, by competency id. A competency with no entry is not rated yet. */
+    cells: Record<string, { option_id: number | null; version: number }>;
+    /** Ratings kept from another scheme version in this term: not shown, only counted. */
+    hidden_count: number;
+}
+
+export interface SkillGridData {
+    state: 'ready' | 'no_students' | 'no_scheme' | 'no_selection' | 'no_term';
+    message: string | null;
+    editable: boolean;
+    categories: SkillCategory[];
+    options: (CpaOption & { legend: string | null })[];
+    students: SkillStudent[];
+}
+
+export interface SkillPageProps {
+    term: { id: number; current: boolean } | null;
+    classes: { id: number; name: string }[];
+    /** Why the class list is empty; null when it is not. */
+    classes_note: string | null;
+    grid: SkillGridData;
+    selection: { class_id: number | null };
+}

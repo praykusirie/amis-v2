@@ -7,6 +7,8 @@ use App\Modules\Assessment\Models\GradeScale;
 use App\Modules\Assessment\Models\LevelTermScheme;
 use App\Modules\Assessment\Models\RatingScale;
 use App\Modules\Assessment\Models\SchemeCpaCriterion;
+use App\Modules\Assessment\Models\SchemeSkillCategory;
+use App\Modules\Assessment\Models\SchemeSkillCompetency;
 use App\Modules\Assessment\Models\SchemeSubjectYearGroup;
 use App\Modules\Assessment\Models\SchemeVersion;
 use App\Modules\Assessment\Support\ResultType;
@@ -103,6 +105,7 @@ class AssessmentSchemeSeeder extends Seeder
         });
 
         DB::transaction(fn () => $this->cpaContent($sections['primary']));
+        $this->skillContent(database_path('seeders/data/skill_competencies.csv'));
 
         // Defaults, and links for the term already current (it never "becomes current").
         Artisan::call('assessment:create-term-links');
@@ -157,6 +160,129 @@ class AssessmentSchemeSeeder extends Seeder
         }
 
         $this->fillCpa($latest, $subjects, $primarySectionId);
+    }
+
+    /**
+     * Adds the Early Years competencies and categories from a names-only CSV (track, category, legacy_name,
+     * report_label, sort). The same rules as the CPA content: in place only while nothing points at the
+     * version, otherwise a new version carries them; a version an administrator made is never touched.
+     * A bad file stops the whole seed before anything is written, and says which row, never its text.
+     */
+    public function skillContent(string $path): void
+    {
+        if (! is_file($path)) {
+            $this->command?->warn('Skill competencies: no file, skipped.');
+
+            return;
+        }
+        $tracks = $this->readSkillFile($path);
+        $sectionId = Section::where('code', 'early_years')->value('id');
+        foreach ($tracks as $track => $rows) {
+            DB::transaction(fn () => $this->skillTrack((int) $sectionId, $track, $rows));
+        }
+    }
+
+    /** @return array<string, list<array{string, string, string, int}>> track => rows of category, legacy name, label, sort */
+    private function readSkillFile(string $path): array
+    {
+        $handle = fopen($path, 'r');
+        $head = fgetcsv($handle, escape: '');
+        $head[0] = ltrim((string) ($head[0] ?? ''), "\xEF\xBB\xBF");
+        if ($head !== ['track', 'category', 'legacy_name', 'report_label', 'sort']) {
+            throw new \RuntimeException('Skill competencies: the header row is not track,category,legacy_name,report_label,sort.');
+        }
+
+        $tracks = [];
+        $line = 1;
+        while (($cells = fgetcsv($handle, escape: '')) !== false) {
+            $line++;
+            if ($cells === [null]) {
+                continue;
+            }
+            $cells = array_map(fn ($c) => trim((string) $c), $cells);
+            $fail = fn (string $why) => throw new \RuntimeException("Skill competencies: row {$line} {$why}.");
+            if (count($cells) !== 5 || in_array('', $cells, true)) {
+                $fail('is incomplete');
+            }
+            foreach ($cells as $cell) {
+                // A spreadsheet would run a cell that starts like a formula.
+                if (str_contains('=+-@', $cell[0])) {
+                    $fail('has a cell that starts like a formula');
+                }
+            }
+            [$track, $category, $name, $label, $sort] = $cells;
+            if (! in_array($track, ['Skill-3', 'Skill-4'], true)) {
+                $fail('has an unknown track');
+            }
+            if (! ctype_digit($sort) || (int) $sort < 1 || mb_strlen($category) > 100 || mb_strlen($name) > 150 || mb_strlen($label) > 150) {
+                $fail('has a bad sort or a value that is too long');
+            }
+            foreach ($tracks[$track] ?? [] as $seen) {
+                if ($seen[1] === $name || $seen[3] === (int) $sort) {
+                    $fail('repeats a name or a sort of its track');
+                }
+            }
+            $tracks[$track][] = [$category, $name, $label, (int) $sort];
+        }
+        fclose($handle);
+
+        foreach (['Skill-3' => 20, 'Skill-4' => 23] as $track => $expected) {
+            if (count($tracks[$track] ?? []) !== $expected) {
+                $this->command?->warn("Skill competencies: {$track} has ".count($tracks[$track] ?? [])." rows, expected {$expected}.");
+            }
+        }
+
+        return $tracks;
+    }
+
+    /** @param  list<array{string, string, string, int}>  $rows */
+    private function skillTrack(int $sectionId, string $track, array $rows): void
+    {
+        $scheme = AssessmentScheme::where(['section_id' => $sectionId, 'name' => $track])->first();
+        $latest = $scheme?->versions()->orderByDesc('version')->first();
+        if ($latest === null) {
+            $this->command?->warn("{$track}: no scheme, skipped.");
+
+            return;
+        }
+        if (SchemeSkillCompetency::where('scheme_version_id', $latest->id)->exists()) {
+            return;
+        }
+        if ($latest->created_by !== null) {
+            $this->command?->warn("{$track}: the newest version was made by an administrator and has no competencies. Left alone.");
+
+            return;
+        }
+
+        // Locked reads: a link made by another process meanwhile waits for this, then sees the competencies.
+        SchemeVersion::whereKey($latest->id)->lockForUpdate()->first();
+        if (LevelTermScheme::where('scheme_version_id', $latest->id)->lockForUpdate()->exists()) {
+            $new = $scheme->versions()->create([
+                'version' => $latest->version + 1, 'rating_scale_id' => $latest->rating_scale_id,
+                'rounding_steps' => $latest->rounding_steps, 'window_rule' => $latest->window_rule,
+            ]);
+            $this->fillSkill($new, $rows);
+            $this->moveDefaultLinks($latest, $new);
+            $this->command?->line("{$track}: version {$new->version} created with the competencies (version {$latest->version} is in use).");
+
+            return;
+        }
+
+        $this->fillSkill($latest, $rows);
+    }
+
+    /** @param  list<array{string, string, string, int}>  $rows */
+    private function fillSkill(SchemeVersion $version, array $rows): void
+    {
+        usort($rows, fn (array $a, array $b) => $a[3] <=> $b[3]);
+        $categories = [];
+        foreach ($rows as [$category, $name, $label, $sort]) {
+            $categories[$category] ??= SchemeSkillCategory::create(['scheme_version_id' => $version->id, 'name' => $category, 'sort' => count($categories) + 1]);
+            SchemeSkillCompetency::create([
+                'scheme_version_id' => $version->id, 'category_id' => $categories[$category]->id,
+                'legacy_name' => $name, 'report_label' => $label, 'sort' => $sort,
+            ]);
+        }
     }
 
     /** @param  array<string, Subject>  $subjects */

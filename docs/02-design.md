@@ -83,6 +83,7 @@ Core tables:
   Versions and scales are never updated or deleted; a change is a new version. A link locks on the first mark.
 - Assessment results (built): `numeric_scores` (one row per cell, with a version), `result_snapshots` (frozen, immutable).
   `CalculationService` is the only read path: snapshot first, otherwise `ResultCalculator` over the score rows.
+- Early Years skill ratings (built, 3.5c): `scheme_skill_categories` and `scheme_skill_competencies` belong to a scheme version (the track is the scheme, Skill-3 or Skill-4, so one name in both tracks is two rows; `legacy_name` is the import key, `report_label` the printed text, `sort` the sheet order the printed report places its ticks by). `skill_ratings` is one row per student, competency and level term, with no class on it, so a child who moves keeps the rating. Ratings from another scheme version stay and are counted, not shown. Competencies are seeded from `database/seeders/data/skill_competencies.csv` (names only).
 - Assessment (planned): `grade_scales`, `grade_scale_bands`, `scores`, `ratings`, `report_comments`, `comment_rules`, `report_attendance`.
 - Reporting: `report_templates`, `report_cards` (draft/approved/published/sent, pdf_path, data_hash), `report_dispatches`.
 - Carried over from v1: attendance, admissions, SIS (health, SEN, discipline, clearance), planning, homework, examinations, finance, messaging, branding, signatures, audit_events, trash_items.

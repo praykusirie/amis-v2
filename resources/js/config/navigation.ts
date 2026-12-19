@@ -100,6 +100,13 @@ export const navigation: AppNavGroup[] = [
                 keywords: ['cpa', 'music', 'art', 'pe', 'creative', 'performing', 'ratings', 'primary'],
             },
             {
+                title: 'Skill Ratings',
+                routeName: 'assessment.skills.index',
+                icon: ClipboardList,
+                permission: 'results.save',
+                keywords: ['skill', 'skills', 'competency', 'nursery', 'junior', 'senior', 'early years', 'ratings'],
+            },
+            {
                 title: 'Absences',
                 routeName: 'assessment.absences.index',
                 icon: ClipboardList,

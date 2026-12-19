@@ -7,6 +7,7 @@ use App\Modules\Assessment\Models\CpaRating;
 use App\Modules\Assessment\Models\LevelTermScheme;
 use App\Modules\Assessment\Models\NumericScore;
 use App\Modules\Assessment\Models\SchemeVersion;
+use App\Modules\Assessment\Models\SkillRating;
 use App\Modules\Assessment\Models\YearGroupSchemeDefault;
 use App\Modules\Assessment\Support\EntryKinds;
 use App\Modules\Core\Models\Enrollment;
@@ -135,7 +136,7 @@ class ResolveTermScheme
         AssessmentScheme::whereIn('id', $schemeIds)->sharedLock()->get();
         $latest = SchemeVersion::whereIn('assessment_scheme_id', $schemeIds)->orderBy('version')->sharedLock()->get()
             ->keyBy('assessment_scheme_id');
-        // Each kind is blocked only by its own table: numeric marks and CPA ratings never stop each other's link.
+        // Each kind is blocked only by its own table: numeric marks, CPA ratings and skill ratings never stop each other's link.
         $marks = [];
 
         $create = [];
@@ -173,7 +174,6 @@ class ResolveTermScheme
 
     /**
      * Year groups with stored cells of this kind in this term, and whether any cell cannot be placed in one.
-     * Skill ratings join here when their table exists.
      *
      * @return array{array<int, int>, bool}
      */
@@ -182,6 +182,7 @@ class ResolveTermScheme
         $table = match ($kind) {
             'numeric' => NumericScore::class,
             'cpa' => CpaRating::class,
+            'skill' => SkillRating::class,
             default => null,
         };
         $students = $table === null ? collect() : $table::where('level_term_id', $levelTerm->id)->distinct()->pluck('student_id');
