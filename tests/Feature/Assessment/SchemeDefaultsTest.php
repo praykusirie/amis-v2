@@ -348,8 +348,9 @@ class SchemeDefaultsTest extends TestCase
             ->filter(fn ($f) => str_contains($f->getContents(), 'ResolveTermScheme') && $f->getFilename() !== 'ResolveTermScheme.php')
             ->map(fn ($f) => $f->getFilename())->sort()->values()->all();
 
+        // Term1LinksStep is a console import step run by the owner on a target he confirmed (13c), like the command.
         // MarkWriteAction, RatingWriteAction and SkillWriteAction are the bases of the save and clear actions and authorize before the service (checked below).
-        $this->assertSame(['CreateTermLinksCommand.php', 'MarkWriteAction.php', 'RatingWriteAction.php', 'SetCurrentAcademicYearAction.php', 'SkillWriteAction.php', 'SwitchCurrentTermAction.php'], $callers);
+        $this->assertSame(['CreateTermLinksCommand.php', 'MarkWriteAction.php', 'RatingWriteAction.php', 'SetCurrentAcademicYearAction.php', 'SkillWriteAction.php', 'SwitchCurrentTermAction.php', 'Term1LinksStep.php'], $callers);
 
         foreach (['Core/Actions/SetCurrentAcademicYearAction', 'Core/Actions/SwitchCurrentTermAction', 'Assessment/Actions/MarkWriteAction', 'Assessment/Actions/RatingWriteAction', 'Assessment/Actions/SkillWriteAction'] as $action) {
             $source = File::get(app_path("Modules/{$action}.php"));
