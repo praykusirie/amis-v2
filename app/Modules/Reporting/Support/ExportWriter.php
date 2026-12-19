@@ -81,6 +81,29 @@ final class ExportWriter
      */
     private static function pdf(array $columns, ReportSource $source, array $summary, string $target, string $title): int
     {
+        [$html, $count] = self::pdfHtml($columns, $source, $summary, $title);
+
+        $options = new PdfOptions;
+        $options->set('isRemoteEnabled', false);
+        $options->set('isPhpEnabled', false);
+        $pdf = new Dompdf($options);
+        $pdf->loadHtml($html);
+        $pdf->setPaper('A4', 'landscape');
+        $pdf->render();
+        file_put_contents($target, $pdf->output());
+
+        return $count;
+    }
+
+    /**
+     * The markup Dompdf renders, separate so the escaping can be tested (the PDF bytes are compressed).
+     *
+     * @param  list<Column>  $columns
+     * @param  list<array{0: string, 1: string}>  $summary
+     * @return array{0: string, 1: int} the HTML and the number of data rows
+     */
+    public static function pdfHtml(array $columns, ReportSource $source, array $summary, string $title): array
+    {
         $count = 0;
         $head = '<tr>'.implode('', array_map(fn (Column $c) => '<th>'.e($c->label).'</th>', $columns)).'</tr>';
         $body = '';
@@ -94,16 +117,7 @@ final class ExportWriter
             .'th,td{border:1px solid #999;padding:3px 4px;text-align:left}th{background:#eee}td.number{text-align:right}</style></head><body>'
             .'<h1>'.e($title).'</h1><div class="meta">'.$lines.'</div><table><thead>'.$head.'</thead><tbody>'.$body.'</tbody></table></body></html>';
 
-        $options = new PdfOptions;
-        $options->set('isRemoteEnabled', false);
-        $options->set('isPhpEnabled', false);
-        $pdf = new Dompdf($options);
-        $pdf->loadHtml($html);
-        $pdf->setPaper('A4', 'landscape');
-        $pdf->render();
-        file_put_contents($target, $pdf->output());
-
-        return $count;
+        return [$html, $count];
     }
 
     /**

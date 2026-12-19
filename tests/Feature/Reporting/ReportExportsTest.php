@@ -8,11 +8,15 @@ use App\Modules\Reporting\Actions\CreateReportExportAction;
 use App\Modules\Reporting\Jobs\CleanupExpiredReportExportsJob;
 use App\Modules\Reporting\Jobs\GenerateReportExportJob;
 use App\Modules\Reporting\Models\ReportExport;
+use App\Modules\Reporting\Support\Column;
+use App\Modules\Reporting\Support\ComputedSource;
+use App\Modules\Reporting\Support\ExportWriter;
 use App\Modules\Reporting\Support\ReportRegistry;
 use App\Modules\Reporting\Support\Sanitizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -293,6 +297,21 @@ class ReportExportsTest extends TestCase
         $export = ReportExport::firstOrFail()->fresh();
         $this->assertSame('ready', $export->status);
         $this->assertStringStartsWith('%PDF', Storage::disk('private')->get($export->file_path));
-        $this->assertStringNotContainsString('<script>', Storage::disk('private')->get($export->file_path));
+
+        $source = new ComputedSource([['student' => '<script>alert(1)</script>']], 'student', 'asc');
+        [$html] = ExportWriter::pdfHtml([new Column('student', 'Student <b>')], $source, [['Search', '<img src=x>']], '<i>T</i>');
+        $this->assertStringContainsString('&lt;script&gt;', $html);
+        foreach (['<script>', '<img', '<b>', '<i>'] as $raw) {
+            $this->assertStringNotContainsString($raw, $html);
+        }
+    }
+
+    public function test_reports_has_no_write_route_but_creating_and_deleting_an_export(): void
+    {
+        $writes = collect(Route::getRoutes()->getRoutes())
+            ->filter(fn ($r) => str_starts_with((string) $r->getName(), 'reports.') && array_diff($r->methods(), ['GET', 'HEAD']) !== [])
+            ->map(fn ($r) => $r->getName())->values()->all();
+
+        $this->assertEqualsCanonicalizing(['reports.exports.store', 'reports.exports.destroy'], $writes);
     }
 }
