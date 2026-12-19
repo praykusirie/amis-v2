@@ -17,7 +17,7 @@ use App\Modules\Core\Models\TeacherAssignment;
 class MarkAccess
 {
     /** The year band a deputy enters in; every other secondary class is theirs to view only. */
-    private const DEPUTY_BANDS = [
+    public const DEPUTY_BANDS = [
         'deputy_lower_secondary' => ['lower_secondary'],
         'deputy_upper_secondary' => ['igcse', 'a_level'],
     ];

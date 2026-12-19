@@ -47,6 +47,23 @@ class CalculationService
     }
 
     /**
+     * Frozen results only: the latest snapshot per student and subject, and nothing computed. A pair with no snapshot is
+     * absent. Reports read a released term through this, so a released result can never be recomputed.
+     *
+     * @param  list<int>  $studentIds
+     * @return array<int, array<int, array<string, mixed>>> student id => subject id => result
+     */
+    public function frozenResults(int $levelTermId, array $studentIds): array
+    {
+        $results = [];
+        foreach ($this->latest(ResultSnapshot::where('level_term_id', $levelTermId)->whereIn('student_id', $studentIds)) as $s) {
+            $results[$s->student_id][$s->subject_id] = $this->frozen($s);
+        }
+
+        return $results;
+    }
+
+    /**
      * Overall average per student. Weighted schemes: mean of the whole-number finals.
      * Primary: mean of the Academic subjects' averages.
      *
@@ -55,7 +72,17 @@ class CalculationService
      */
     public function overalls(int $levelTermId, array $studentIds): array
     {
-        $results = $this->results($levelTermId, $studentIds);
+        return $this->overallsFrom($this->results($levelTermId, $studentIds));
+    }
+
+    /**
+     * The overalls of results already in hand (live or frozen), so a frozen term never goes through results().
+     *
+     * @param  array<int, array<int, array<string, mixed>>>  $results  student id => subject id => result
+     * @return array<int, array<string, mixed>>
+     */
+    public function overallsFrom(array $results): array
+    {
         $all = collect($results)->flatMap(fn (array $subjects) => array_values($subjects));
         $versions = SchemeVersion::with('gradeScale.bands')->findMany($all->pluck('scheme_version_id')->filter()->unique());
         $academic = Subject::whereIn('id', collect($results)->flatMap(fn (array $s) => array_keys($s))->unique())
