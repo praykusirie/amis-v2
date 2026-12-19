@@ -50,7 +50,8 @@ class ReportController extends Controller
         $missing = $spec->missing($filters);
         $source = $def->source($c, $spec);
         $meta = $source->meta();
-        $rows = $missing === [] ? $source->page($spec->page, $spec->per) : [];
+        $shown = array_flip($spec->columns);
+        $rows = $missing === [] ? array_map(fn (array $row) => array_intersect_key($row, $shown + ['id' => 0]), $source->page($spec->page, $spec->per)) : [];
         $total = $missing === [] ? $source->total() : 0;
         $paginator = new LengthAwarePaginator($rows, $total, $spec->per, $spec->page, ['path' => $request->url(), 'query' => $spec->toQuery()]);
 
