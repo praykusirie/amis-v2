@@ -46,7 +46,7 @@ class ReportController extends Controller
         $spec = ReportSpec::parse($def, $c, $request->query());
         $def->authorize($c, $spec->filters);
 
-        $filters = $def->filters($c);
+        $filters = $c->filters($def);
         $missing = $spec->missing($filters);
         $source = $def->source($c, $spec);
         $meta = $source->meta();

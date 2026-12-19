@@ -39,7 +39,7 @@ final class ReportSpec
     public static function parse(ReportDefinition $def, ReportContext $c, array $input, bool $strict = false): self
     {
         $errors = [];
-        $filterDefs = collect($def->filters($c))->keyBy('key');
+        $filterDefs = collect($c->filters($def))->keyBy('key');
 
         foreach (array_keys($input) as $key) {
             if (! $filterDefs->has($key) && ! in_array($key, self::META, true)) {

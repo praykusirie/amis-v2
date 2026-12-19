@@ -4,6 +4,7 @@ namespace App\Modules\Reporting\Support;
 
 use App\Models\User;
 use App\Modules\Core\Models\AcademicYear;
+use App\Modules\Reporting\Contracts\ReportDefinition;
 use Closure;
 
 /** Who is asking, plus per-request memory so columns() and source() build a dataset once. */
@@ -21,6 +22,12 @@ final class ReportContext
     public function scope(?int $academicYearId, array $schoolWideRoles = []): ReportScope
     {
         return $this->memo('scope:'.($academicYearId ?? 'any').':'.implode(',', $schoolWideRoles), fn () => ReportScope::for($this->user, $academicYearId, $schoolWideRoles));
+    }
+
+    /** @return list<Filter> the report's filters, built once per request */
+    public function filters(ReportDefinition $def): array
+    {
+        return $this->memo('filters:'.$def->key(), fn () => $def->filters($this));
     }
 
     public function currentYearId(): ?int

@@ -17,7 +17,7 @@ final class ExportSummary
         if (($meta['source'] ?? null) !== null) {
             $lines[] = ['Source', $meta['source'] === 'frozen' ? 'Frozen, released results' : 'Live, not final'];
         }
-        foreach ($def->filters($c) as $filter) {
+        foreach ($c->filters($def) as $filter) {
             if (! isset($spec->filters[$filter->key])) {
                 continue;
             }
@@ -38,7 +38,7 @@ final class ExportSummary
      */
     public static function audit(ReportDefinition $def, ReportContext $c, ReportSpec $spec, string $format, string $mode, int $rows): array
     {
-        $text = collect($def->filters($c))->where('kind', 'text')->pluck('key')->all();
+        $text = collect($c->filters($def))->where('kind', 'text')->pluck('key')->all();
         $filters = [];
         foreach ($spec->filters as $key => $value) {
             $filters[$key] = in_array($key, $text, true) ? 'set' : $value;

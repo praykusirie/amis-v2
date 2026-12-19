@@ -37,7 +37,7 @@ class CreateReportExportAction
             throw ValidationException::withMessages(['format' => 'This report cannot be exported in that format.']);
         }
         $def->authorize($c, $spec->filters);
-        if (($missing = $spec->missing($def->filters($c))) !== []) {
+        if (($missing = $spec->missing($c->filters($def))) !== []) {
             throw ValidationException::withMessages(['report' => 'Choose '.implode(' and ', $missing).' first.']);
         }
 

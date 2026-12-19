@@ -5,9 +5,12 @@ namespace Tests\Support;
 use App\Modules\Assessment\Models\NumericScore;
 use App\Modules\Assessment\Models\ResultSnapshot;
 use App\Modules\Core\Models\LevelTerm;
+use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Student;
 use App\Modules\Core\Models\Subject;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
+use OpenSpout\Reader\CSV\Reader;
 
 /** MarksWorld plus small builders for the Reports tests. */
 trait ReportsWorld
@@ -67,5 +70,42 @@ trait ReportsWorld
         $term ??= $this->term;
 
         return ['year' => $term->term->academic_year_id, 'term_id' => $term->term_id, 'class_id' => $classId] + $more;
+    }
+
+    /** Bulk-inserts students with enrolments in the current year, in chunks (the factories are too slow for thousands). */
+    protected function bulkEnrol(SchoolClass $class, int $count, string $prefix = 'BULK'): void
+    {
+        $now = now()->toDateTimeString();
+        for ($from = 0; $from < $count; $from += 500) {
+            $n = min(500, $count - $from);
+            $students = [];
+            for ($i = 0; $i < $n; $i++) {
+                $k = $from + $i;
+                $students[] = ['admission_number' => sprintf('%s-%05d', $prefix, $k), 'date_of_birth' => '2012-01-01', 'nationality' => 'Tanzanian', 'first_name' => "First{$k}", 'last_name' => "Last{$k}", 'gender' => $k % 2 ? 'M' : 'F', 'status' => 'active', 'created_at' => $now, 'updated_at' => $now];
+            }
+            DB::table('students')->insert($students);
+            $ids = DB::table('students')->where('admission_number', 'like', $prefix.'-%')->whereIn('admission_number', array_column($students, 'admission_number'))->pluck('id');
+            DB::table('student_enrollments')->insert($ids->map(fn ($id) => [
+                'student_id' => $id, 'academic_year_id' => $this->year->id, 'class_id' => $class->id, 'status' => 'active',
+                'starts_on' => now()->startOfYear()->format('Y-m-d'), 'created_at' => $now, 'updated_at' => $now,
+            ])->all());
+        }
+    }
+
+    /** @return list<list<mixed>> every row of a CSV or XLSX file's first sheet */
+    protected function readRows(string $path, string $format): array
+    {
+        $reader = $format === 'csv' ? new Reader : new \OpenSpout\Reader\XLSX\Reader;
+        $reader->open($path);
+        $rows = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                $rows[] = $row->toArray();
+            }
+            break;
+        }
+        $reader->close();
+
+        return $rows;
     }
 }
