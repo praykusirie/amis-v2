@@ -12,6 +12,7 @@ use App\Modules\Reporting\Support\ReportRegistry;
 use App\Modules\Reporting\Support\Sanitizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -108,7 +109,7 @@ class ReportExportsTest extends TestCase
     {
         Bus::fake([GenerateReportExportJob::class]);
         $class = $this->classOf('Year 10');
-        $this->bulkEnrol($class, CreateReportExportAction::STREAM_LIMIT);
+        $this->bulkEnrol($class, 1000);
         $admin = $this->makeUser('admin');
         $q = ['class_id' => $class->id, 'year' => $this->year->id];
 
@@ -130,12 +131,12 @@ class ReportExportsTest extends TestCase
     {
         Bus::fake();
         $class = $this->classOf('Year 10');
-        $this->bulkEnrol($class, CreateReportExportAction::PDF_MAX_ROWS + 1);
+        $this->bulkEnrol($class, 501);
         $admin = $this->makeUser('admin');
 
         $this->actingAs($admin)->post(self::URL, ['format' => 'pdf', 'class_id' => $class->id, 'year' => $this->year->id])->assertSessionHasErrors('format');
         $this->assertSame(0, ReportExport::count());
-        $this->assertTrue(CreateReportExportAction::PDF_MAX_COLUMNS === 12);
+        $this->assertSame([1000, 500, 12], [CreateReportExportAction::STREAM_LIMIT, CreateReportExportAction::PDF_MAX_ROWS, CreateReportExportAction::PDF_MAX_COLUMNS]);
     }
 
     public function test_the_job_writes_to_private_storage_sets_expiry_and_a_rerun_overwrites_the_same_file(): void
@@ -157,6 +158,27 @@ class ReportExportsTest extends TestCase
         (new GenerateReportExportJob($export->id))->handle(app(ReportRegistry::class));
         $this->assertCount(1, Storage::disk('private')->files('report-exports'));
         $this->assertNotNull($spec);
+    }
+
+    public function test_real_disk_the_job_writes_to_the_configured_private_disk(): void
+    {
+        $root = sys_get_temp_dir().'/amis-report-real-'.uniqid();
+        config(['filesystems.disks.private.root' => $root]);
+        Storage::forgetDisk('private'); // the real disk definition from config, not the fake set up earlier
+
+        try {
+            $class = $this->classOf('Year 10');
+            $this->enrolStudent($class);
+            $export = $this->exportRow($this->makeUser('admin'), 'csv', 'queued', ['filters' => ['class_id' => (string) $class->id, 'year' => (string) $this->year->id]]);
+            (new GenerateReportExportJob($export->id))->handle(app(ReportRegistry::class));
+
+            $this->assertSame('ready', $export->fresh()->status);
+            $this->assertFileExists($root.'/'.$export->fresh()->file_path);
+            $this->assertFileDoesNotExist(storage_path('app/public/'.$export->fresh()->file_path));
+        } finally {
+            Storage::forgetDisk('private');
+            File::deleteDirectory($root);
+        }
     }
 
     public function test_a_failed_job_stores_a_code_and_never_the_exception_message(): void
@@ -239,7 +261,12 @@ class ReportExportsTest extends TestCase
         $fresh->update(['file_path' => 'report-exports/new.csv']);
         Storage::disk('private')->put('report-exports/new.csv', 'x');
 
+        $stuck = $this->exportRow($admin, 'csv', 'running');
+        $stuck->update(['started_at' => now()->subMinutes(20)]);
+
         (new CleanupExpiredReportExportsJob)->handle();
+
+        $this->assertSame(['failed', 'error'], [$stuck->fresh()->status, $stuck->fresh()->failure_code]);
 
         Storage::disk('private')->assertMissing('report-exports/old.csv');
         Storage::disk('private')->assertExists('report-exports/new.csv');

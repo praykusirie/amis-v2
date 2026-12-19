@@ -66,8 +66,9 @@ Exit: secondary finals match v1 calculations on a sample; primary matches the Ap
 - [x] 3.4 Secondary marks grid, autosave, per-cell compare-and-swap, access matrix.
 - [x] 3.5 Primary numeric, absences, CPA and Skill-3/4 entry (3.5a PR #73, 3.5b PR #75, 3.5c skill ratings).
 - [ ] 3.6 Comment rules, report-comment data model only.
-- [ ] 3.7 Marks import, Results and All Results.
+- [ ] 3.7 Marks import (the Results and All Results screens moved into Reports, task 3.9).
 - [ ] 3.8 Release, freeze job, corrections, parent read.
+- [ ] 3.9 Reports module R1: report engine, five reports (term results, marks sheet, assessment absences, student list, teaching assignments), CSV/XLSX/PDF export, My exports.
 
 ## Phase 4 – Report cards and dispatch (3 weeks)
 Templates per section; queued PDF generation and class zips; homeroom comment required; approval;
