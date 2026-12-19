@@ -46,10 +46,16 @@ final class LegacyFixture
         $s->create('teacher_assignments', fn (Blueprint $t) => [$t->integer('id'), $t->integer('teacher_id'), $t->integer('class_id'), $t->integer('subject_id'), $t->string('academic_year')->nullable()]);
         $s->create('student_subject_assignments', fn (Blueprint $t) => [$t->integer('id'), $t->integer('student_id'), $t->integer('subject_id'), $t->integer('class_id'), $t->integer('assigned_by')->nullable(), $t->dateTime('assigned_at')->nullable()]);
         $s->create('student_subjects', fn (Blueprint $t) => [$t->integer('student_id'), $t->integer('subject_id')]);
+        $s->create('assessment_scores', fn (Blueprint $t) => [$t->integer('id'), $t->integer('student_id'), $t->integer('subject_id'), $t->string('academic_year'), $t->string('term'),
+            $t->decimal('cl1', 5, 2)->nullable(), $t->decimal('cl2', 5, 2)->nullable(), $t->decimal('cl3', 5, 2)->nullable(), $t->decimal('midterm_score', 5, 2)->nullable(), $t->decimal('endterm_score', 5, 2)->nullable(),
+            $t->decimal('classwork_weight', 5, 2)->nullable(), $t->decimal('midterm_weight', 5, 2)->nullable(), $t->decimal('endterm_weight', 5, 2)->nullable(), $t->decimal('final_percentage', 5, 2)->nullable(),
+            $t->string('letter_grade', 5)->nullable(), $t->integer('academic_year_id')->nullable()]);
+        $s->create('report_attendance', fn (Blueprint $t) => [$t->integer('student_id'), $t->string('academic_year'), $t->string('term'), $t->integer('days_of_school')->nullable(), $t->integer('days_absent')->nullable()]);
+        $s->create('report_comments', fn (Blueprint $t) => [$t->integer('id'), $t->integer('student_id'), $t->string('academic_year'), $t->string('term')]);
         $s->create('examination_submissions', fn (Blueprint $t) => [$t->integer('id'), $t->integer('reviewed_by')->nullable()]);
     }
 
-    public const TABLES = ['academic_stages', 'academic_years', 'terms', 'classes', 'users', 'user_permissions', 'homeroom_assignments', 'students', 'student_enrollments', 'trash_items', 'parent_accounts', 'parent_student_relations', 'tbl_students', 'tbl_guardians', 'subjects', 'teacher_assignments', 'student_subject_assignments', 'student_subjects', 'examination_submissions'];
+    public const TABLES = ['academic_stages', 'academic_years', 'terms', 'classes', 'users', 'user_permissions', 'homeroom_assignments', 'students', 'student_enrollments', 'trash_items', 'parent_accounts', 'parent_student_relations', 'tbl_students', 'tbl_guardians', 'subjects', 'teacher_assignments', 'student_subject_assignments', 'student_subjects', 'examination_submissions', 'assessment_scores', 'report_attendance', 'report_comments'];
 
     public static function drop(): void
     {
