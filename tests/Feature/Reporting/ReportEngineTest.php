@@ -90,7 +90,9 @@ class ReportEngineTest extends TestCase
         $props = $this->props($this->fake('?kind=Academic&search=Zed&cols=name&sort=name&dir=desc&per=50'));
 
         $this->assertSame(['kind' => 'Academic', 'search' => 'Zed'], (array) $props['explicit']);
-        $this->assertSame('name', (string) ((array) $props['query'])['cols']);
+        $query = (array) $props['query'];
+        $this->assertSame(['Academic', 'Zed', 'name', 'name', 'desc'], [$query['kind'] ?? null, $query['search'] ?? null, $query['cols'] ?? null, $query['sort'] ?? null, $query['dir'] ?? null]);
+        $this->assertStringContainsString('search=Zed', (string) $props['rows']['next_page_url'].json_encode($props['rows']['links']));
         $this->assertSame(30, $props['rows']['total']);
     }
 

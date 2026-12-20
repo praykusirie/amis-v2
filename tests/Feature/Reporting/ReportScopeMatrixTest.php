@@ -96,6 +96,10 @@ class ReportScopeMatrixTest extends TestCase
 
     public function test_homeroom_and_assistant_teachers_see_the_whole_of_their_own_class_only(): void
     {
+        $student = $this->enrolStudent($this->c['y10a']);
+        $this->allMarks($student, $this->physics, 70);
+        $this->allMarks($student, $this->chemistry, 50);
+
         $homeroom = $this->makeUser('homeroom_teacher', 'igcse');
         $this->makeHomeroom($homeroom, $this->c['y10a']);
         $this->assertMatrix($homeroom, ['y10a' => 200, 'y10b' => 403, 'y8' => 403, 'y3' => 403]);
@@ -103,6 +107,22 @@ class ReportScopeMatrixTest extends TestCase
         $assistant = $this->makeUser('assistant_teacher', 'primary');
         $this->makeHomeroom($assistant, $this->c['y3'], 'assistant');
         $this->assertMatrix($assistant, ['y10a' => 403, 'y10b' => 403, 'y8' => 403, 'y3' => 200]);
+
+        // Their own class in full: every subject, with the overall and rank. The same for a head and a deputy.
+        $leaders = [$homeroom, $this->makeUser('head_of_secondary', 'igcse'), $this->makeUser('deputy_upper_secondary', 'igcse')];
+        foreach ($leaders as $user) {
+            foreach (['term-results' => [], 'marks-sheet' => ['subject_id' => $this->physics->id]] as $report => $more) {
+                $page = $this->props($this->actingAs($user)->get($this->reportUrl('results', $report, $this->resultFilters($this->c['y10a']->id, null, $more))));
+                $labels = implode('|', array_column($page['columns'], 'label'));
+                if ($report === 'term-results') {
+                    foreach (['Physics', 'Chemistry', 'Rank'] as $label) {
+                        $this->assertStringContainsString($label, $labels);
+                    }
+                } else {
+                    $this->assertContains(70, array_merge(...array_map('array_values', $page['rows']['data'])));
+                }
+            }
+        }
     }
 
     public function test_a_subject_teacher_sees_only_their_class_and_subject_with_no_overall_or_rank(): void

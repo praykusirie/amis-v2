@@ -97,7 +97,7 @@ final class ReportScope
             return null;
         }
 
-        return $this->classes[$classId] ?? [];
+        return array_key_exists($classId, $this->classes) ? $this->classes[$classId] : [];
     }
 
     public function allowsSubject(int $classId, int $subjectId): bool

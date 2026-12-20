@@ -78,7 +78,7 @@ class ReportExportsTest extends TestCase
         $this->assertStringStartsWith("\xEF\xBB\xBF", $csv->streamedContent());
         file_put_contents($csvPath = Storage::disk('private')->path('t.csv'), $csv->streamedContent());
         $rows = $this->readRows($csvPath, 'csv');
-        $this->assertSame(['Admission no', 'Student', 'Class', 'Section', 'Gender', 'Status'], array_map(fn ($v) => ltrim((string) $v, "\xEF\xBB\xBF"), array_slice($rows[0], 0, 6)));
+        $this->assertSame(['Admission no', 'Student', 'Class', 'Section', 'Gender', 'Status'], array_map(fn ($v) => ltrim((string) $v, "\xEF\xBB\xBF"), $rows[0]));
         $this->assertCount(2, $rows);
         $this->assertSame('Zed, Amy', $rows[1][1]);
 
