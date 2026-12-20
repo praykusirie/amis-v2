@@ -68,7 +68,7 @@ Exit: secondary finals match v1 calculations on a sample; primary matches the Ap
 - [ ] 3.6 Comment rules, report-comment data model only.
 - [ ] 3.7 Marks import (the Results and All Results screens moved into Reports, task 3.9).
 - [ ] 3.8 Release, freeze job, corrections, parent read.
-- [ ] 3.9 Reports module R1: report engine, five reports (term results, marks sheet, assessment absences, student list, teaching assignments), CSV/XLSX/PDF export, My exports.
+- [x] 3.9 Reports module R1: report engine, five reports (term results, marks sheet, assessment absences, student list, teaching assignments), CSV/XLSX/PDF export, My exports.
 
 ## Phase 4 – Report cards and dispatch (3 weeks)
 Templates per section; queued PDF generation and class zips; homeroom comment required; approval;
