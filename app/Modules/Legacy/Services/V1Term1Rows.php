@@ -4,6 +4,8 @@ namespace App\Modules\Legacy\Services;
 
 use App\Modules\Legacy\Support\IdMap;
 use App\Modules\Legacy\Support\ImportContext;
+use App\Modules\Legacy\Support\MarkValue;
+use App\Modules\Legacy\Support\SubjectAlias;
 use App\Modules\Legacy\Support\Term1Scope;
 use Carbon\Carbon;
 use Closure;
@@ -24,6 +26,9 @@ final class V1Term1Rows
 
     /** @var list<int> */
     private array $scopeYears;
+
+    /** @var ?array{held: array<int, true>, rows: int, students: int} */
+    private ?array $alias = null;
 
     public function __construct(private ImportContext $c, private Term1Scope $scope, private IdMap $map)
     {
@@ -61,6 +66,65 @@ final class V1Term1Rows
         }
 
         return $number === null ? ['term_unnamed', false] : ($number === 1 ? ['in', $idYear === null] : ['out', false]);
+    }
+
+    /**
+     * [13c follow-up] The ICT rows of Term 1: how many rows and students, and the students (v1 ids) who have a mark under ICT and also under
+     * another v1 subject that is Computer Science in v2. Their ICT rows are held, never written. Built from the source and the subject map only,
+     * not from the alias map row, so the signed file stays valid before and after the alias is applied.
+     *
+     * @return array{held: array<int, true>, rows: int, students: int}
+     */
+    public function alias(): array
+    {
+        if ($this->alias !== null) {
+            return $this->alias;
+        }
+        $this->alias = ['held' => [], 'rows' => 0, 'students' => 0];
+        $ict = SubjectAlias::ictIds($this->c->reader);
+        $target = SubjectAlias::targetId();
+        if ($ict === [] || $target === null) {
+            return $this->alias;
+        }
+        $other = [];
+        foreach ($this->map->all('subject') as $legacy => $m) {
+            if ($m['new_id'] === $target && preg_match('/^s(\d+)-'.SubjectAlias::SECTION.'$/', (string) $legacy, $x) === 1 && ! in_array((int) $x[1], $ict, true)) {
+                $other[(int) $x[1]] = true;
+            }
+        }
+        $seen = [];
+        $this->c->reader->chunk('assessment_scores', 'id', 1000, self::COLUMNS, function ($rows) use ($ict, $other, &$seen): void {
+            foreach ($rows as $row) {
+                // A mismatch row can still be written after a signed `rowyear`, so it counts for the hold too.
+                if (! in_array($this->classify($row)[0], ['in', 'mismatch'], true)) {
+                    continue;
+                }
+                $subject = (int) $row->subject_id;
+                $isIct = in_array($subject, $ict, true);
+                if (! $isIct && ! isset($other[$subject])) {
+                    continue;
+                }
+                $has = false;
+                foreach (self::CELLS as $column) {
+                    $has = $has || MarkValue::parse($row->{$column})[0] === 'ok';
+                }
+                if ($isIct) {
+                    $this->alias['rows']++;
+                }
+                if ($has) {
+                    $seen[(int) $row->student_id][$isIct ? 'ict' : 'cs'] = true;
+                }
+            }
+        });
+        $this->alias['students'] = count(array_filter($seen, fn ($s) => isset($s['ict'])));
+        foreach ($seen as $student => $s) {
+            if (isset($s['ict'], $s['cs'])) {
+                $this->alias['held'][$student] = true;
+            }
+        }
+        ksort($this->alias['held']);
+
+        return $this->alias;
     }
 
     /**
@@ -112,6 +176,8 @@ final class V1Term1Rows
     public function eachChunk(array $decisions, array $dups, Closure $each, bool $forAll = false): void
     {
         $r = $this->c->report;
+        $held = $this->alias()['held'];
+        $ict = $held === [] ? [] : SubjectAlias::ictIds($this->c->reader);
         $drop = [];
         if (! $forAll) {
             foreach ($dups as $ids) {
@@ -126,7 +192,7 @@ final class V1Term1Rows
                 }
             }
         }
-        $this->c->reader->chunk('assessment_scores', 'id', max(1, $this->c->chunk), self::COLUMNS, function ($rows) use ($decisions, $drop, $r, $each, $forAll): void {
+        $this->c->reader->chunk('assessment_scores', 'id', max(1, $this->c->chunk), self::COLUMNS, function ($rows) use ($decisions, $drop, $r, $each, $forAll, $held, $ict): void {
             $batch = [];
             foreach ($rows as $row) {
                 [$state] = $this->classify($row);
@@ -144,6 +210,11 @@ final class V1Term1Rows
                         continue;
                     }
                 } elseif ($state !== 'in') {
+                    continue;
+                }
+                if (isset($held[(int) $row->student_id]) && in_array((int) $row->subject_id, $ict, true)) {
+                    $r->count('rows', 'ALIAS_DOUBLE_MARKS', 1, "as-{$id}");
+
                     continue;
                 }
                 if (isset($drop[$id])) {
