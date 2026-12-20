@@ -88,7 +88,7 @@ class Term1ParityFreezeTest extends Term1TestCase
         $this->assertStringContainsString('DIFFERENT 1', $out);
         $this->assertStringContainsString("pd-{$this->ben->id}-{$this->math->id}", $out);
         $this->assertStringContainsString('BOTH 1', $out);
-        $this->assertStringNotContainsString('99', $out);
+        $this->assertDoesNotMatchRegularExpression('/(?<![\w:-])99(?![\w-])/', $out, 'the mark, not the digits inside an id');
         $this->assertSame($before, $this->everything(), 'parity writes nothing, even with --apply');
         $this->v1('term1-parity', true);
         $this->assertSame($before, $this->everything());
