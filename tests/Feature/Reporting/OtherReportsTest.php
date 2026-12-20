@@ -3,7 +3,6 @@
 namespace Tests\Feature\Reporting;
 
 use App\Modules\Core\Models\AcademicYear;
-use App\Modules\Core\Models\Enrollment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\ReportsWorld;
 use Tests\TestCase;
