@@ -80,7 +80,7 @@ absent, late, excused, not recorded, % present, recorded by, updated at. Per-cla
 saved by homeroom or assistant teachers. Per-student history. Alerts for unrecorded classes and
 consecutive absences. Export. Clearing limited to today. Term totals feeding reports.
 
-- [ ] 5.1 Attendance data model and class register (`daily_attendance`, `school_closures`): record by homeroom, assistant or admin; view-only for heads, deputies and reception; today-only clearing; admin correction with a reason; closures; audit counts only.
+- [x] 5.1 Attendance data model and class register (`daily_attendance`, `school_closures`): record by homeroom, assistant or admin; view-only for heads, deputies and reception; today-only clearing; admin correction with a reason; closures; audit counts only.
 - [ ] 5.2 Reception dashboard (day, week, month), all-classes snapshot, per-student history, alerts for unrecorded classes and consecutive absences.
 - [ ] 5.3 Term totals (`report_attendance`) feeding report cards, and the attendance exports.
 
