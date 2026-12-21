@@ -8,11 +8,14 @@ export function useTableFits() {
 
     useEffect(() => {
         if (!el) return;
-        const measure = () => setFits(fitsWidth(el.scrollWidth, el.clientWidth));
+        const table = el.querySelector('table');
+        if (!table) return;
+        // Measure the table itself: a clipped wrapper reports its own width as scrollWidth.
+        const measure = () => setFits(fitsWidth(table.offsetWidth, el.clientWidth));
         measure();
         const observer = new ResizeObserver(measure);
         observer.observe(el);
-        if (el.firstElementChild) observer.observe(el.firstElementChild);
+        observer.observe(table);
         return () => observer.disconnect();
     }, [el]);
 
