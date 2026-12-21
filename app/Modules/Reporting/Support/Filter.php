@@ -10,7 +10,7 @@ final class Filter
 {
     /**
      * @param  'select'|'id'|'text'  $kind
-     * @param  list<array{value: string, label: string, group?: string}>  $options
+     * @param  list<array{value: string, label: string, group?: string, classes?: list<string>}>  $options
      */
     public function __construct(
         public readonly string $key,

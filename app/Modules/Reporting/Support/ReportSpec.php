@@ -171,7 +171,11 @@ final class ReportSpec
         ));
     }
 
-    /** A value whose option lists its classes (a subject) must apply to the class already chosen; with no class chosen it is accepted. @param  array<string, string>  $chosen */
+    /**
+     * A value whose option lists its classes (a subject) must apply to the class already chosen; with no class chosen it is accepted.
+     *
+     * @param  array<string, string>  $chosen
+     */
     private static function fitsClass(Filter $filter, string $value, array $chosen): bool
     {
         if (! isset($chosen['class_id'])) {
