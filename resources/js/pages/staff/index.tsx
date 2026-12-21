@@ -80,7 +80,7 @@ export default function StaffIndex({ staff, roles, filters, canManage, limited }
                     resultNoun={staff.total === 1 ? 'staff member' : 'staff members'}
                 >
                     <Select value={filters.role ?? 'all'} onValueChange={(v) => visit({ role: v === 'all' ? undefined : v })}>
-                        <SelectTrigger className="w-full sm:w-48" aria-label="Filter by role">
+                        <SelectTrigger className="w-full" aria-label="Filter by role">
                             <SelectValue placeholder="All roles" />
                         </SelectTrigger>
                         <SelectContent>
@@ -94,7 +94,7 @@ export default function StaffIndex({ staff, roles, filters, canManage, limited }
                     </Select>
                     {!limited && (
                         <Select value={filters.active ?? 'all'} onValueChange={(v) => visit({ active: v === 'all' ? undefined : v })}>
-                            <SelectTrigger className="w-full sm:w-40" aria-label="Filter by status">
+                            <SelectTrigger className="w-full" aria-label="Filter by status">
                                 <SelectValue placeholder="All statuses" />
                             </SelectTrigger>
                             <SelectContent>

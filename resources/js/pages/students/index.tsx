@@ -93,7 +93,7 @@ export default function StudentsIndex({ students, sections, classes, filters, ca
                     resultNoun={students.total === 1 ? 'student' : 'students'}
                 >
                     <Select value={filters.section_id ?? ALL} onValueChange={(v) => pick('section_id', v, { class_id: undefined })}>
-                        <SelectTrigger className="w-full sm:w-44" aria-label="Filter by section">
+                        <SelectTrigger className="w-full" aria-label="Filter by section">
                             <SelectValue placeholder="All sections" />
                         </SelectTrigger>
                         <SelectContent>
@@ -107,7 +107,7 @@ export default function StudentsIndex({ students, sections, classes, filters, ca
                     </Select>
 
                     <Select value={filters.class_id ?? ALL} onValueChange={(v) => pick('class_id', v)}>
-                        <SelectTrigger className="w-full sm:w-44" aria-label="Filter by class">
+                        <SelectTrigger className="w-full" aria-label="Filter by class">
                             <SelectValue placeholder="All classes" />
                         </SelectTrigger>
                         <SelectContent>
@@ -121,7 +121,7 @@ export default function StudentsIndex({ students, sections, classes, filters, ca
                     </Select>
 
                     <Select value={filters.status ?? ALL} onValueChange={(v) => pick('status', v)}>
-                        <SelectTrigger className="w-full sm:w-40" aria-label="Filter by status">
+                        <SelectTrigger className="w-full" aria-label="Filter by status">
                             <SelectValue placeholder="All statuses" />
                         </SelectTrigger>
                         <SelectContent>
