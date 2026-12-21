@@ -65,7 +65,7 @@ Exit: secondary finals match v1 calculations on a sample; primary matches the Ap
 - [x] CPA versus skills scheme links restricted by section (delivered with 3.3a).
 - [x] 3.4 Secondary marks grid, autosave, per-cell compare-and-swap, access matrix.
 - [x] 3.5 Primary numeric, absences, CPA and Skill-3/4 entry (3.5a PR #73, 3.5b PR #75, 3.5c skill ratings).
-- [ ] 3.6 Comment rules, report-comment data model only.
+- [x] 3.6 Comment rules, report-comment data model only (PR #89). Follow-ups: 3.6b rules admin screen, rules and remarks import slice (one must exist before Phase 4).
 - [ ] 3.7 Marks import (the Results and All Results screens moved into Reports, task 3.9).
 - [ ] 3.8 Release, freeze job, corrections, parent read.
 - [x] 3.9 Reports module R1: report engine, five reports (term results, marks sheet, assessment absences, student list, teaching assignments), CSV/XLSX/PDF export, My exports.
