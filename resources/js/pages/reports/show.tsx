@@ -15,6 +15,8 @@ import { Head } from '@inertiajs/react';
 
 const ALL = 'all';
 
+const choosePrompt = (label: string) => `Choose ${/^[aeiou]/i.test(label) ? 'an' : 'a'} ${label.toLowerCase()}`;
+
 export default function ReportShow(props: ReportShowProps) {
     const { report, filters, values, explicit, columns, sort, meta, rows, query, missing, canExport, csrf, errors } = props;
     const path = `/reports/${report.group}/${report.key}`;
@@ -89,7 +91,7 @@ export default function ReportShow(props: ReportShowProps) {
                     {selects.map((f) => (
                         <Select
                             key={f.key}
-                            value={values[f.key] ?? ALL}
+                            value={values[f.key] ?? (f.required ? undefined : ALL)}
                             onValueChange={(v) =>
                                 visit({
                                     [f.key]: v === ALL ? undefined : v,
@@ -99,7 +101,7 @@ export default function ReportShow(props: ReportShowProps) {
                             }
                         >
                             <SelectTrigger className="w-full sm:w-48" aria-label={`Filter by ${f.label.toLowerCase()}`}>
-                                <SelectValue placeholder={f.required ? `Choose ${f.label.toLowerCase()}` : `All (${f.label.toLowerCase()})`} />
+                                <SelectValue placeholder={f.required ? choosePrompt(f.label) : `All (${f.label.toLowerCase()})`} />
                             </SelectTrigger>
                             <SelectContent>
                                 {!f.required && <SelectItem value={ALL}>All ({f.label.toLowerCase()})</SelectItem>}

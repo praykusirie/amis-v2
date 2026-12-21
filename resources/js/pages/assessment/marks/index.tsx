@@ -77,7 +77,10 @@ export default function MarksIndex(props: MarksPageProps) {
                 </div>
 
                 {classes_note ? null : loading ? (
-                    <TableSkeleton columns={['Student', 'Mark', 'Mark', 'Mark']} label="Loading marks" />
+                    <TableSkeleton
+                        columns={['Student', ...(grid.columns.length > 0 ? grid.columns.map((c) => c.label) : ['Assessment'])]}
+                        label="Loading marks"
+                    />
                 ) : grid.state === 'ready' && term ? (
                     <Sheet key={`${term.id}-${selection.class_id}-${selection.subject_id}`} props={props} />
                 ) : (

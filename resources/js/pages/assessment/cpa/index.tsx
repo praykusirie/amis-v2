@@ -72,7 +72,7 @@ export default function CpaIndex(props: CpaPageProps) {
                 </div>
 
                 {classes_note ? null : loading ? (
-                    <TableSkeleton columns={['Student', 'Criterion', 'Criterion', 'Criterion']} label="Loading ratings" />
+                    <TableSkeleton columns={['Student', 'Criterion']} label="Loading ratings" />
                 ) : grid.state === 'ready' && term ? (
                     <Sheet key={`${term.id}-${selection.class_id}-${selection.subject_id}`} props={props} />
                 ) : (
