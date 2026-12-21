@@ -4,6 +4,8 @@ export interface ReportFilterOption {
     value: string;
     label: string;
     group?: string;
+    /** Subjects only: the class ids this subject applies to. */
+    classes?: string[];
 }
 
 export interface ReportFilter {

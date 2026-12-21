@@ -8,13 +8,14 @@ import { TableSkeleton } from '@/components/skeletons';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useOwnVisit } from '@/hooks/use-own-visit';
 import AppLayout from '@/layouts/app-layout';
 import { formatDateTime } from '@/lib/dates';
 import { postRatings } from '@/lib/marks-api';
 import { cellKey, cellsToSend, hasUnsaved, initRatings, pendingKeys, ratingsReducer, type RatingsState, type ServerRating } from '@/lib/ratings-grid';
 import { type BreadcrumbItem } from '@/types';
 import { type SkillPageProps } from '@/types/assessment';
-import { Head, router } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { CircleAlert, Lock } from 'lucide-react';
 import { useEffect, useReducer, useState } from 'react';
 
@@ -30,13 +31,10 @@ const emptyTitle: Record<string, string> = {
     no_term: 'No term yet',
 };
 
-const go = (classId: string) => router.get('/assessment/skills', classId ? { class_id: classId } : {}, { preserveScroll: true });
-
 export default function SkillsIndex(props: SkillPageProps) {
     const { term, classes, classes_note, grid, selection } = props;
-    const [loading, setLoading] = useState(false);
-    useEffect(() => router.on('start', () => setLoading(true)), []);
-    useEffect(() => router.on('finish', () => setLoading(false)), []);
+    const { loading, get } = useOwnVisit();
+    const go = (classId: string) => get('/assessment/skills', classId ? { class_id: classId } : {}, { preserveScroll: true });
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>

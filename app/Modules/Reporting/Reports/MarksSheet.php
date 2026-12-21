@@ -52,7 +52,7 @@ class MarksSheet extends BaseReport
             $this->yearFilter($c),
             $this->termFilter($c),
             new Filter('class_id', 'Class', 'id', FilterOptions::classes($c->scope(null)), null, true),
-            new Filter('subject_id', 'Subject', 'id', FilterOptions::subjects(), null, true),
+            new Filter('subject_id', 'Subject', 'id', FilterOptions::subjects($c->scope(null)), null, true),
             $this->searchFilter('Student'),
         ];
     }

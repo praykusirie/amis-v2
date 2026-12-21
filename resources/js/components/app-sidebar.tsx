@@ -4,6 +4,7 @@ import { NavSearch } from '@/components/nav-search';
 import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
 import { navigation } from '@/config/navigation';
+import { useSidebarScroll } from '@/hooks/use-sidebar-scroll';
 import { filterNav } from '@/lib/filter-nav';
 import { type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
@@ -14,6 +15,7 @@ export function AppSidebar() {
     const { state } = useSidebar();
     const groups = filterNav(navigation, auth.abilities);
     const collapsed = state === 'collapsed';
+    const scrollRef = useSidebarScroll();
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -30,7 +32,7 @@ export function AppSidebar() {
                 </div>
             </SidebarHeader>
 
-            <SidebarContent>
+            <SidebarContent ref={scrollRef}>
                 <NavMain groups={groups} />
             </SidebarContent>
 

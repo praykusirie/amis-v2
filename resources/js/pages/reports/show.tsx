@@ -10,10 +10,12 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTableQuery } from '@/hooks/use-table-query';
 import AppLayout from '@/layouts/app-layout';
-import { type ReportRow, type ReportShowProps } from '@/types/reports';
+import { type ReportFilterOption, type ReportRow, type ReportShowProps } from '@/types/reports';
 import { Head } from '@inertiajs/react';
 
 const ALL = 'all';
+
+const choosePrompt = (label: string) => `Choose ${/^[aeiou]/i.test(label) ? 'an' : 'a'} ${label.toLowerCase()}`;
 
 export default function ReportShow(props: ReportShowProps) {
     const { report, filters, values, explicit, columns, sort, meta, rows, query, missing, canExport, csrf, errors } = props;
@@ -25,8 +27,17 @@ export default function ReportShow(props: ReportShowProps) {
     const clear = () => visit(Object.fromEntries(filters.map((f) => [f.key, undefined])));
 
     // Terms are listed with their year; show only the chosen year's terms.
-    const optionsOf = (key: string, options: { value: string; label: string; group?: string }[]) =>
-        key === 'term_id' && values.year ? options.filter((o) => !o.group || o.group === values.year) : options;
+    const optionsOf = (key: string, options: ReportFilterOption[]) => {
+        if (key === 'term_id' && values.year) return options.filter((o) => !o.group || o.group === values.year);
+        if (key === 'subject_id' && values.class_id) return options.filter((o) => !o.classes || o.classes.includes(values.class_id));
+        return options;
+    };
+    // Changing the class drops a subject the new class does not have.
+    const onClassChange = (classId: string | undefined) => {
+        const subject = filters.find((f) => f.key === 'subject_id');
+        const fits = !values.subject_id || !classId || !!subject?.options.find((o) => o.value === values.subject_id)?.classes?.includes(classId);
+        return fits ? {} : { subject_id: undefined };
+    };
 
     const tableColumns: Column<ReportRow>[] = columns
         .filter((c) => c.visible)
@@ -54,7 +65,7 @@ export default function ReportShow(props: ReportShowProps) {
                     description={report.description}
                     action={
                         <div className="flex flex-wrap items-center gap-2">
-                            <SourceBadge source={meta.source} problem={meta.problem} />
+                            <SourceBadge source={meta.source} />
                             <ColumnChooser columns={columns} onChange={(keys) => visit({ cols: keys.join(',') })} />
                             {canExport && <ExportMenu action={`${path}/exports`} csrf={csrf} query={query} formats={report.formats} />}
                         </div>
@@ -80,11 +91,17 @@ export default function ReportShow(props: ReportShowProps) {
                     {selects.map((f) => (
                         <Select
                             key={f.key}
-                            value={values[f.key] ?? ALL}
-                            onValueChange={(v) => visit({ [f.key]: v === ALL ? undefined : v, ...(f.key === 'year' ? { term_id: undefined } : {}) })}
+                            value={values[f.key] ?? (f.required ? undefined : ALL)}
+                            onValueChange={(v) =>
+                                visit({
+                                    [f.key]: v === ALL ? undefined : v,
+                                    ...(f.key === 'year' ? { term_id: undefined } : {}),
+                                    ...(f.key === 'class_id' ? onClassChange(v === ALL ? undefined : v) : {}),
+                                })
+                            }
                         >
                             <SelectTrigger className="w-full sm:w-48" aria-label={`Filter by ${f.label.toLowerCase()}`}>
-                                <SelectValue placeholder={f.required ? `Choose ${f.label.toLowerCase()}` : `All (${f.label.toLowerCase()})`} />
+                                <SelectValue placeholder={f.required ? choosePrompt(f.label) : `All (${f.label.toLowerCase()})`} />
                             </SelectTrigger>
                             <SelectContent>
                                 {!f.required && <SelectItem value={ALL}>All ({f.label.toLowerCase()})</SelectItem>}

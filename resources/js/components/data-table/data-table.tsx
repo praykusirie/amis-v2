@@ -93,10 +93,11 @@ export function DataTable<T extends RowData>({
                     ))}
                 </ul>
 
-                <div className="bg-card hidden max-h-[70vh] overflow-auto rounded-lg border md:block">
+                {/* The page scrolls, not the table. The Table wrapper scrolls sideways only when the columns do not fit. */}
+                <div className="bg-card hidden overflow-hidden rounded-lg border md:block">
                     <Table>
                         <caption className="sr-only">{caption}</caption>
-                        <TableHeader className="bg-card sticky top-0 z-10 shadow-[0_1px_0_var(--border)]">
+                        <TableHeader className="bg-card shadow-[0_1px_0_var(--border)]">
                             {table.getHeaderGroups().map((group) => (
                                 <TableRow key={group.id}>
                                     {group.headers.map((header, i) => {
