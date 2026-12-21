@@ -49,7 +49,7 @@ class TermResults extends BaseReport
             $this->yearFilter($c),
             $this->termFilter($c),
             new Filter('class_id', 'Class', 'id', FilterOptions::classes($scope), null, true),
-            new Filter('subject_id', 'Subject', 'id', FilterOptions::subjects()),
+            new Filter('subject_id', 'Subject', 'id', FilterOptions::subjects($scope)),
             $this->searchFilter('Student'),
         ];
     }

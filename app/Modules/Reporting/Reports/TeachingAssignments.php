@@ -49,7 +49,7 @@ class TeachingAssignments extends BaseReport
             $this->yearFilter($c),
             new Filter('section_id', 'Section', 'select', FilterOptions::sections()),
             new Filter('class_id', 'Class', 'id', FilterOptions::classes($c->scope(null))),
-            new Filter('subject_id', 'Subject', 'id', FilterOptions::subjects()),
+            new Filter('subject_id', 'Subject', 'id', FilterOptions::subjects($c->scope(null))),
             $this->searchFilter('Teacher'),
         ];
     }
