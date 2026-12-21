@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Assessment\AssessmentServiceProvider;
+use App\Modules\Attendance\AttendanceServiceProvider;
 use App\Modules\Core\CoreServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Imports\ImportsServiceProvider;
@@ -11,6 +12,7 @@ return [
     AppServiceProvider::class,
     CoreServiceProvider::class,
     AssessmentServiceProvider::class,
+    AttendanceServiceProvider::class,
     IdentityServiceProvider::class,
     ImportsServiceProvider::class,
     ReportingServiceProvider::class,
