@@ -115,6 +115,27 @@ class MarkAccess
         return $this->permitted && $this->isPrimary($class) && ($this->primaryLeader || isset($this->staffOfClass[$class->id]));
     }
 
+    /**
+     * The whole-report comment: the homeroom or assistant of the class, and the leaders of its level (primary leaders,
+     * or secondary leaders and the deputy of the year band). Subject assignments give nothing here.
+     *
+     * @param  SchoolClass  $class  with yearGroup.section loaded
+     */
+    public function canWriteOverallComment(SchoolClass $class): bool
+    {
+        $class->loadMissing('yearGroup.section');
+        if (! $this->permitted) {
+            return false;
+        }
+        if ($this->isPrimary($class)) {
+            return $this->primaryLeader || isset($this->staffOfClass[$class->id]);
+        }
+
+        return $this->everywhere
+            || in_array($class->yearGroup->section->code, $this->bandSections, true)
+            || isset($this->staffOfClass[$class->id]);
+    }
+
     private function isPrimary(SchoolClass $class): bool
     {
         return EntryKinds::level($class->yearGroup->section->code) === 'primary';
