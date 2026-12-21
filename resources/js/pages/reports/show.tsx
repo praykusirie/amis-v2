@@ -54,7 +54,7 @@ export default function ReportShow(props: ReportShowProps) {
                     description={report.description}
                     action={
                         <div className="flex flex-wrap items-center gap-2">
-                            <SourceBadge source={meta.source} problem={meta.problem} />
+                            <SourceBadge source={meta.source} />
                             <ColumnChooser columns={columns} onChange={(keys) => visit({ cols: keys.join(',') })} />
                             {canExport && <ExportMenu action={`${path}/exports`} csrf={csrf} query={query} formats={report.formats} />}
                         </div>

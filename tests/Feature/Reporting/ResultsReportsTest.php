@@ -60,6 +60,18 @@ class ResultsReportsTest extends TestCase
         return $rows;
     }
 
+    public function test_no_data_source_is_reported_before_a_class_is_chosen(): void
+    {
+        $filters = ['year' => $this->year->id, 'term_id' => $this->term->term_id];
+        foreach (['term-results' => [], 'marks-sheet' => ['subject_id' => $this->physics->id]] as $report => $more) {
+            $meta = $this->props($this->actingAs($this->admin)->get($this->reportUrl('results', $report, $filters + $more)))['meta'];
+            $this->assertNull($meta['source'], $report);
+        }
+
+        $chosen = $this->props($this->open())['meta']['source'];
+        $this->assertSame('live', $chosen);
+    }
+
     public function test_live_term_shows_computed_finals_with_whole_class_competition_rank(): void
     {
         $response = $this->open()->assertOk();
