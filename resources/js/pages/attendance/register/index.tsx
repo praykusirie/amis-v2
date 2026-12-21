@@ -1,0 +1,364 @@
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { EmptyState } from '@/components/empty-state';
+import { FormField } from '@/components/form/form-field';
+import { SelectField } from '@/components/form/select-field';
+import { useUnsavedChanges } from '@/components/form/use-unsaved-changes';
+import { InlineSpinner } from '@/components/inline-spinner';
+import { PageHeader } from '@/components/page-header';
+import { TableSkeleton } from '@/components/skeletons';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import AppLayout from '@/layouts/app-layout';
+import { postAttendance } from '@/lib/attendance-api';
+import { applyServer, counts, dirtyRows, dropEdits, type Edits, markAllPresent, payload, STATUS_LABELS } from '@/lib/attendance-register';
+import { formatDate } from '@/lib/dates';
+import { cn } from '@/lib/utils';
+import { type BreadcrumbItem } from '@/types';
+import { type AttendanceStatus, type RegisterPageProps, type RegisterRow } from '@/types/attendance';
+import { Head, router } from '@inertiajs/react';
+import { CalendarOff, CircleAlert, Lock, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Attendance register', href: '/attendance/register' }];
+
+/** A chosen status gets a text label and a tint; the label is the signal, the tint only helps. */
+const TINT: Record<AttendanceStatus, string> = {
+    present: 'data-[state=on]:bg-success-bg data-[state=on]:text-success',
+    absent: 'data-[state=on]:bg-destructive/10 data-[state=on]:text-destructive',
+    late: 'data-[state=on]:bg-warning-bg data-[state=on]:text-warning',
+    excused: 'data-[state=on]:bg-info-bg data-[state=on]:text-info',
+};
+
+export default function RegisterIndex(props: RegisterPageProps) {
+    return <RegisterPage key={`${props.class_id}-${props.date}`} {...props} />;
+}
+
+function RegisterPage({ today, date, classes, class_id, state, message, term, rows: initial, can, locked }: RegisterPageProps) {
+    const [rows, setRows] = useState<RegisterRow[]>(initial);
+    const [edits, setEdits] = useState<Edits>({});
+    const [reason, setReason] = useState('');
+    const [reasonError, setReasonError] = useState<string>();
+    const [saving, setSaving] = useState(false);
+    const [loading, setLoading] = useState(false);
+    const [problem, setProblem] = useState<{ title: string; text: string } | null>(null);
+    const [clearing, setClearing] = useState<{ student?: RegisterRow } | null>(null);
+
+    const isToday = date === today;
+    const editable = (r: RegisterRow) => can.record && (isToday || r.status === null || can.correct);
+    const dirty = dirtyRows(rows, edits);
+    const needsReason = !isToday && dirty.some((r) => r.version > 0);
+    const tally = counts(rows, edits);
+    const anyRecorded = rows.some((r) => r.status !== null);
+    const unsaved = useUnsavedChanges(dirty.length > 0, saving);
+
+    function go(next: { class_id?: string; date?: string }) {
+        setLoading(true);
+        router.get(
+            '/attendance/register',
+            { class_id: next.class_id ?? class_id ?? undefined, date: next.date ?? date },
+            { preserveScroll: true, onFinish: () => setLoading(false) },
+        );
+    }
+
+    function setStatus(r: RegisterRow, status: AttendanceStatus | '') {
+        // A recorded row cannot be un-chosen here; clearing is its own action.
+        if (status === '' && r.status !== null) {
+            return;
+        }
+        setEdits((e) => ({ ...e, [r.student_id]: { status: status === '' ? null : status, note: e[r.student_id]?.note ?? r.note ?? '' } }));
+    }
+
+    async function save() {
+        setProblem(null);
+        setReasonError(undefined);
+        if (needsReason && reason.trim().length < 10) {
+            setReasonError('Give a reason of at least 10 characters for changing an earlier day.');
+
+            return;
+        }
+        setSaving(true);
+        const out = await postAttendance('register', {
+            class_id,
+            date,
+            rows: payload(rows, edits),
+            ...(needsReason ? { reason: reason.trim() } : {}),
+        });
+        setSaving(false);
+        if (out.ok) {
+            setRows((rs) => applyServer(rs, out.rows));
+            setEdits((e) =>
+                dropEdits(
+                    e,
+                    out.rows.map((r) => r.student_id),
+                ),
+            );
+            setReason('');
+            toast.success(
+                out.saved === 0 ? 'Nothing had changed.' : `Attendance saved for ${out.saved} ${out.saved === 1 ? 'student' : 'students'}.`,
+            );
+
+            return;
+        }
+        if (out.kind === 'conflict') {
+            setRows((rs) => applyServer(rs, out.rows));
+            setEdits((e) =>
+                dropEdits(
+                    e,
+                    out.rows.map((r) => r.student_id),
+                ),
+            );
+            setProblem({ title: 'Someone else changed this register', text: `${out.message} Your other choices are still here.` });
+        } else if (out.field === 'reason') {
+            setReasonError(out.message);
+        } else {
+            setProblem({ title: 'Not saved', text: out.message });
+        }
+    }
+
+    async function clear(student?: RegisterRow) {
+        const out = await postAttendance('register/clear', { class_id, date, ...(student ? { student_id: student.student_id } : {}) });
+        if (out.ok) {
+            const gone = student ? [student.student_id] : rows.map((r) => r.student_id);
+            setRows((rs) =>
+                rs.map((r) =>
+                    gone.includes(r.student_id) ? { ...r, status: null, note: null, version: 0, recorded_by: null, updated_at: null } : r,
+                ),
+            );
+            setEdits((e) => dropEdits(e, gone));
+            toast.success(student ? 'Attendance cleared for that student.' : 'Today’s register was cleared.');
+        } else {
+            setProblem({ title: 'Not cleared', text: out.message });
+        }
+    }
+
+    const classOptions = classes.map((c) => ({ value: String(c.id), label: `${c.name} · ${c.section}` }));
+
+    return (
+        <AppLayout breadcrumbs={breadcrumbs}>
+            <Head title="Attendance register" />
+            <div className="p-4 md:p-6">
+                <PageHeader
+                    title="Attendance register"
+                    description={`${term ? `${term.name}. ` : ''}Choose a status for each pupil, then press Save. Rows you leave as not recorded are not saved.`}
+                />
+
+                {classes.length > 0 && (
+                    <div className="mb-4 grid max-w-2xl gap-3 sm:grid-cols-2">
+                        <SelectField
+                            id="class_id"
+                            label="Class"
+                            value={String(class_id ?? '')}
+                            placeholder="Choose a class"
+                            options={classOptions}
+                            onChange={(v) => go({ class_id: v })}
+                        />
+                        <FormField id="date" label="Date">
+                            {(control) => (
+                                <div className="flex gap-2">
+                                    <Input
+                                        {...control}
+                                        type="date"
+                                        value={date}
+                                        max={today}
+                                        className="max-md:h-11"
+                                        onChange={(e) => e.target.value && go({ date: e.target.value })}
+                                    />
+                                    {!isToday && (
+                                        <Button type="button" variant="outline" className="max-md:h-11" onClick={() => go({ date: today })}>
+                                            Today
+                                        </Button>
+                                    )}
+                                </div>
+                            )}
+                        </FormField>
+                    </div>
+                )}
+
+                {problem && (
+                    <Alert variant="destructive" role="alert" className="mb-4">
+                        <CircleAlert className="size-4" aria-hidden />
+                        <AlertTitle>{problem.title}</AlertTitle>
+                        <AlertDescription>{problem.text}</AlertDescription>
+                    </Alert>
+                )}
+
+                {loading && <TableSkeleton columns={['Pupil', 'Status', 'Note']} label="Loading the register" />}
+
+                {!loading && state !== 'ready' && (
+                    <EmptyState
+                        icon={state === 'non_school' ? CalendarOff : undefined}
+                        title={
+                            {
+                                no_class: 'No class to show',
+                                no_term: 'No open term for this date',
+                                non_school: 'No register this day',
+                                future: 'Not yet',
+                                no_students: 'No pupils on this list',
+                            }[state]
+                        }
+                        description={message ?? undefined}
+                        action={state !== 'no_class' && !isToday ? <Button onClick={() => go({ date: today })}>Go to today</Button> : undefined}
+                    />
+                )}
+
+                {!loading && state === 'ready' && (
+                    <>
+                        {locked && (
+                            <Alert className="mb-4">
+                                <Lock className="size-4" aria-hidden />
+                                <AlertTitle>Read only</AlertTitle>
+                                <AlertDescription>This term is closed for changes. Ask an administrator to open an edit window.</AlertDescription>
+                            </Alert>
+                        )}
+                        {!can.record && !locked && (
+                            <Alert className="mb-4">
+                                <Lock className="size-4" aria-hidden />
+                                <AlertTitle>View only</AlertTitle>
+                                <AlertDescription>The class teachers record this register. You can see it.</AlertDescription>
+                            </Alert>
+                        )}
+
+                        <div className="mb-3 flex flex-wrap items-center gap-2" role="status">
+                            <span className="text-muted-foreground text-sm">
+                                {formatDate(date)} · Present {tally.present} · Absent {tally.absent} · Late {tally.late} · Excused {tally.excused} ·
+                                Not recorded {tally.none}
+                            </span>
+                            {can.record && (
+                                <span className="flex gap-2 sm:ml-auto">
+                                    <Button
+                                        variant="outline"
+                                        className="max-md:h-11"
+                                        disabled={tally.none === 0}
+                                        onClick={() => setEdits((e) => markAllPresent(rows, e, editable))}
+                                    >
+                                        All present
+                                    </Button>
+                                    {isToday && anyRecorded && (
+                                        <Button variant="outline" className="max-md:h-11" onClick={() => setClearing({})}>
+                                            <Trash2 className="size-4" aria-hidden /> Clear today
+                                        </Button>
+                                    )}
+                                </span>
+                            )}
+                        </div>
+
+                        <ul className="divide-y rounded-lg border" aria-label="Pupils">
+                            {rows.map((r) => {
+                                const edit = edits[r.student_id];
+                                const status = edit ? edit.status : r.status;
+                                const ok = editable(r);
+
+                                return (
+                                    <li
+                                        key={r.student_id}
+                                        className="grid gap-2 p-3 md:grid-cols-[minmax(10rem,1fr)_22rem_minmax(8rem,1fr)] md:items-center"
+                                    >
+                                        <div>
+                                            <p className="font-medium">{r.name}</p>
+                                            <p className="text-muted-foreground text-xs">
+                                                {r.admission_number}
+                                                {r.status === null ? ' · Not recorded' : r.recorded_by ? ` · Saved by ${r.recorded_by}` : ''}
+                                            </p>
+                                        </div>
+                                        <ToggleGroup
+                                            type="single"
+                                            variant="outline"
+                                            value={status ?? ''}
+                                            disabled={!ok}
+                                            aria-label={`Attendance for ${r.name}`}
+                                            className="grid w-full grid-cols-4"
+                                            onValueChange={(v) => setStatus(r, v as AttendanceStatus | '')}
+                                        >
+                                            {(Object.keys(STATUS_LABELS) as AttendanceStatus[]).map((s) => (
+                                                <ToggleGroupItem
+                                                    key={s}
+                                                    value={s}
+                                                    className={cn('h-11 px-1 text-xs sm:text-sm', TINT[s])}
+                                                    aria-label={`${STATUS_LABELS[s]}, ${r.name}`}
+                                                >
+                                                    {STATUS_LABELS[s]}
+                                                </ToggleGroupItem>
+                                            ))}
+                                        </ToggleGroup>
+                                        <div className="flex items-center gap-2">
+                                            <Input
+                                                aria-label={`Note for ${r.name}`}
+                                                placeholder="Note (optional)"
+                                                maxLength={255}
+                                                className="max-md:h-11"
+                                                disabled={!ok || status === null}
+                                                value={edit ? edit.note : (r.note ?? '')}
+                                                onChange={(e) =>
+                                                    setEdits((all) => ({ ...all, [r.student_id]: { status: status, note: e.target.value } }))
+                                                }
+                                            />
+                                            {isToday && can.record && r.status !== null && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    className="size-11 shrink-0"
+                                                    aria-label={`Clear ${r.name}`}
+                                                    onClick={() => setClearing({ student: r })}
+                                                >
+                                                    <Trash2 className="size-4" aria-hidden />
+                                                </Button>
+                                            )}
+                                        </div>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+
+                        {can.record && (
+                            <div className="bg-background sticky bottom-0 mt-4 flex flex-col gap-3 border-t py-3 sm:flex-row sm:items-end">
+                                {needsReason && (
+                                    <FormField
+                                        id="reason"
+                                        label="Reason for changing an earlier day"
+                                        required
+                                        error={reasonError}
+                                        className="sm:max-w-md sm:flex-1"
+                                    >
+                                        {(control) => (
+                                            <Input
+                                                {...control}
+                                                value={reason}
+                                                maxLength={255}
+                                                className="max-md:h-11"
+                                                onChange={(e) => setReason(e.target.value)}
+                                            />
+                                        )}
+                                    </FormField>
+                                )}
+                                <Button className="max-md:h-11 sm:ml-auto" disabled={dirty.length === 0 || saving} onClick={() => void save()}>
+                                    {saving ? (
+                                        <InlineSpinner label="Saving…" />
+                                    ) : dirty.length === 0 ? (
+                                        'Save attendance'
+                                    ) : (
+                                        `Save attendance (${dirty.length})`
+                                    )}
+                                </Button>
+                            </div>
+                        )}
+                    </>
+                )}
+            </div>
+
+            {unsaved.dialog}
+            <ConfirmDialog
+                open={clearing !== null}
+                onOpenChange={(o) => !o && setClearing(null)}
+                title={clearing?.student ? `Clear ${clearing.student.name}?` : 'Clear today’s register?'}
+                description="The saved attendance is removed and cannot be brought back. Pupils will show as not recorded."
+                confirmLabel="Clear"
+                cancelLabel="Keep"
+                destructive
+                onConfirm={() => clear(clearing?.student)}
+            />
+        </AppLayout>
+    );
+}
