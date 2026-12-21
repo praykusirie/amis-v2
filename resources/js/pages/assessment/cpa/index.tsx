@@ -8,13 +8,14 @@ import { TableSkeleton } from '@/components/skeletons';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useOwnVisit } from '@/hooks/use-own-visit';
 import AppLayout from '@/layouts/app-layout';
 import { formatDateTime } from '@/lib/dates';
 import { postRatings } from '@/lib/marks-api';
 import { cellKey, cellsToSend, hasUnsaved, initRatings, pendingKeys, ratingsReducer, type RatingsState, type ServerRating } from '@/lib/ratings-grid';
 import { type BreadcrumbItem } from '@/types';
 import { type CpaPageProps } from '@/types/assessment';
-import { Head, router } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { CircleAlert, Lock } from 'lucide-react';
 import { useEffect, useReducer, useState } from 'react';
 
@@ -30,16 +31,13 @@ const emptyTitle: Record<string, string> = {
     no_term: 'No term yet',
 };
 
-const go = (query: Record<string, string | number | null | undefined>) =>
-    router.get('/assessment/cpa', Object.fromEntries(Object.entries(query).filter(([, v]) => v !== null && v !== undefined && v !== '')), {
-        preserveScroll: true,
-    });
-
 export default function CpaIndex(props: CpaPageProps) {
     const { term, classes, classes_note, grid, selection } = props;
-    const [loading, setLoading] = useState(false);
-    useEffect(() => router.on('start', () => setLoading(true)), []);
-    useEffect(() => router.on('finish', () => setLoading(false)), []);
+    const { loading, get } = useOwnVisit();
+    const go = (query: Record<string, string | number | null | undefined>) =>
+        get('/assessment/cpa', Object.fromEntries(Object.entries(query).filter(([, v]) => v !== null && v !== undefined && v !== '')), {
+            preserveScroll: true,
+        });
 
     const subjects = classes.find((c) => c.id === selection.class_id)?.subjects ?? [];
 

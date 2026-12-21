@@ -8,13 +8,14 @@ import { TableSkeleton } from '@/components/skeletons';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useOwnVisit } from '@/hooks/use-own-visit';
 import AppLayout from '@/layouts/app-layout';
 import { formatDateTime } from '@/lib/dates';
 import { postMarks, type MarksResponse } from '@/lib/marks-api';
 import { cellKey, cellsToSend, gridReducer, hasUnsaved, initGrid, pendingKeys, type GridState, type ServerCell } from '@/lib/marks-grid';
 import { type BreadcrumbItem } from '@/types';
 import { type MarkResult, type MarksPageProps } from '@/types/assessment';
-import { Head, router } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { CircleAlert, Lock } from 'lucide-react';
 import { useEffect, useReducer, useRef, useState, type KeyboardEvent } from 'react';
 
@@ -30,16 +31,13 @@ const emptyTitle: Record<string, string> = {
     no_term: 'No term yet',
 };
 
-const go = (query: Record<string, string | number | null | undefined>) =>
-    router.get('/assessment/marks', Object.fromEntries(Object.entries(query).filter(([, v]) => v !== null && v !== undefined && v !== '')), {
-        preserveScroll: true,
-    });
-
 export default function MarksIndex(props: MarksPageProps) {
     const { terms, term, classes, classes_note, grid, selection } = props;
-    const [loading, setLoading] = useState(false);
-    useEffect(() => router.on('start', () => setLoading(true)), []);
-    useEffect(() => router.on('finish', () => setLoading(false)), []);
+    const { loading, get } = useOwnVisit();
+    const go = (query: Record<string, string | number | null | undefined>) =>
+        get('/assessment/marks', Object.fromEntries(Object.entries(query).filter(([, v]) => v !== null && v !== undefined && v !== '')), {
+            preserveScroll: true,
+        });
 
     const subjects = classes.find((c) => c.id === selection.class_id)?.subjects ?? [];
 
