@@ -212,7 +212,7 @@ function Sheet({ props }: { props: CpaPageProps }) {
                 </div>
             )}
 
-            <div className="overflow-x-auto rounded-lg border">
+            <div className="relative overflow-x-auto rounded-lg border">
                 <table className="w-full min-w-max border-collapse text-sm">
                     <thead>
                         <tr className="bg-muted/50">

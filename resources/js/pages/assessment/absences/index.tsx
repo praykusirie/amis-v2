@@ -89,7 +89,7 @@ function AbsencesPage({ term, classes, sheet, selection }: AbsencePageProps) {
                 )}
 
                 {sheet && sheet.students.length > 0 && (
-                    <div className="overflow-x-auto rounded-lg border">
+                    <div className="relative overflow-x-auto rounded-lg border">
                         <table className="w-full min-w-max border-collapse text-sm">
                             <thead>
                                 <tr className="bg-muted/50">

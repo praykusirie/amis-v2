@@ -2,6 +2,7 @@ import { EmptyState } from '@/components/empty-state';
 import { PaginationBar } from '@/components/pagination-bar';
 import { TableSkeleton } from '@/components/skeletons';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useTableFits } from '@/hooks/use-table-fits';
 import { cn } from '@/lib/utils';
 import { type Paginated } from '@/types';
 import { createColumnHelper, tableFeatures, useTable, type RowData } from '@tanstack/react-table';
@@ -65,6 +66,7 @@ export function DataTable<T extends RowData>({
     );
     const data = useMemo(() => rows ?? [], [rows]);
     const table = useTable({ features, columns: tableColumns, data });
+    const [wrapperRef, fits] = useTableFits();
 
     if (rows === undefined)
         return <TableSkeleton columns={[...columns.map((c) => c.header), ...(actions ? [''] : [])]} label={`Loading ${caption.toLowerCase()}`} />;
@@ -93,11 +95,11 @@ export function DataTable<T extends RowData>({
                     ))}
                 </ul>
 
-                {/* The page scrolls, not the table. The Table wrapper scrolls sideways only when the columns do not fit. */}
-                <div className="bg-card hidden overflow-hidden rounded-lg border md:block">
-                    <Table>
+                {/* The page scrolls, not the table. When the columns fit, the header sticks to the top (a scrolling wrapper would break sticky); when they do not, the wrapper scrolls sideways and the header scrolls with the page. */}
+                <div ref={wrapperRef} className={cn('bg-card hidden rounded-lg border md:block', fits ? 'overflow-clip' : 'overflow-x-auto')}>
+                    <Table containerClassName="overflow-visible">
                         <caption className="sr-only">{caption}</caption>
-                        <TableHeader className="bg-card shadow-[0_1px_0_var(--border)]">
+                        <TableHeader className={cn('bg-card shadow-[0_1px_0_var(--border)]', fits && 'sticky top-0 z-10')}>
                             {table.getHeaderGroups().map((group) => (
                                 <TableRow key={group.id}>
                                     {group.headers.map((header, i) => {

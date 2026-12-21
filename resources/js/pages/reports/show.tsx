@@ -100,7 +100,7 @@ export default function ReportShow(props: ReportShowProps) {
                                 })
                             }
                         >
-                            <SelectTrigger className="w-full sm:w-48" aria-label={`Filter by ${f.label.toLowerCase()}`}>
+                            <SelectTrigger className="w-full" aria-label={`Filter by ${f.label.toLowerCase()}`}>
                                 <SelectValue placeholder={f.required ? choosePrompt(f.label) : `All (${f.label.toLowerCase()})`} />
                             </SelectTrigger>
                             <SelectContent>

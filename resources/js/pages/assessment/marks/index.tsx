@@ -49,7 +49,7 @@ export default function MarksIndex(props: MarksPageProps) {
 
                 {classes_note && <EmptyState title="No classes to choose from" description={classes_note} />}
 
-                <div className={`mb-4 grid gap-3 sm:grid-cols-3 ${classes_note ? 'hidden' : ''}`}>
+                <div className={`mb-4 grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))] ${classes_note ? 'hidden' : ''}`}>
                     <SelectField
                         id="class_id"
                         label="Class"
@@ -239,7 +239,7 @@ function Sheet({ props }: { props: MarksPageProps }) {
                 </div>
             )}
 
-            <div className="overflow-x-auto rounded-lg border">
+            <div className="relative overflow-x-auto rounded-lg border">
                 <table className="w-full min-w-max border-collapse text-sm">
                     <thead>
                         <tr className="bg-muted/50">
