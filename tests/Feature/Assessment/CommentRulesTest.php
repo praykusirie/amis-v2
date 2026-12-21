@@ -5,6 +5,7 @@ namespace Tests\Feature\Assessment;
 use App\Modules\Assessment\Actions\StoreCommentRuleAction;
 use App\Modules\Assessment\Models\CommentRule;
 use App\Modules\Assessment\Models\GradeScale;
+use App\Modules\Assessment\Support\CommentLimits;
 use App\Modules\Core\Models\AuditEvent;
 use App\Modules\Core\Models\Section;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -129,5 +130,26 @@ class CommentRulesTest extends TestCase
         $this->assertSame('New wording for {name}.', $events[1]->after_json['template_text']);
         $this->assertTrue($events[1]->before_json['is_active']);
         $this->assertFalse($events[1]->after_json['is_active']);
+    }
+
+    public function test_a_rule_loaded_fresh_from_the_database_can_be_changed(): void
+    {
+        // Regression: the policy reads the rule's scale; a rule not made in this request has it unloaded
+        // and strict mode refuses a lazy load.
+        $head = $this->makeUser('head_of_primary', 'primary');
+        $id = $this->store($this->data($this->primaryScale), $head)->id;
+
+        $changed = $this->store(['template_text' => 'Fresh wording for {name}.'], $head, CommentRule::findOrFail($id));
+
+        $this->assertSame('Fresh wording for {name}.', $changed->template_text);
+    }
+
+    public function test_a_comment_cannot_point_at_an_inactive_rule(): void
+    {
+        $rule = CommentRule::factory()->create(['grade_scale_id' => $this->primaryScale->id, 'is_active' => false]);
+
+        $this->assertTrue(validator(['x' => $rule->id], ['x' => CommentLimits::fieldRules('')['comment_rule_id']])->fails());
+        $rule->update(['is_active' => true]);
+        $this->assertTrue(validator(['x' => $rule->id], ['x' => CommentLimits::fieldRules('')['comment_rule_id']])->passes());
     }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Modules\Assessment\Support;
 
+use Illuminate\Validation\Rule;
+
 /**
  * Every length limit for comments, in one place. Minimums apply when a person writes a comment,
  * never to imported rows, so nothing here is checked on read.
@@ -46,7 +48,7 @@ class CommentLimits
             $prefix.'auto_comment' => ['nullable', 'string', 'max:'.self::FIELD_MAX],
             $prefix.'framework_codes' => ['nullable', 'array', 'max:'.self::CODES_MAX],
             $prefix.'framework_codes.*' => ['string', 'max:'.self::CODE_LENGTH],
-            $prefix.'comment_rule_id' => ['nullable', 'integer', 'exists:comment_rules,id'],
+            $prefix.'comment_rule_id' => ['nullable', 'integer', Rule::exists('comment_rules', 'id')->where('is_active', true)],
         ];
     }
 

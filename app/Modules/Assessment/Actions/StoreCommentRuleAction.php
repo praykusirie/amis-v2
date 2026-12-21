@@ -8,6 +8,7 @@ use App\Modules\Assessment\Models\GradeScale;
 use App\Modules\Assessment\Services\CommentRuleRenderer;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Services\AuditService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -48,10 +49,15 @@ class StoreCommentRuleAction
                 if (CommentRule::where(['grade_scale_id' => $scale->id, 'grade_label' => $label])->lockForUpdate()->exists()) {
                     $this->refuse('grade_label', 'This grade already has a comment rule. Change that one.');
                 }
-                $created = CommentRule::create([
-                    'grade_scale_id' => $scale->id, 'grade_label' => $label, 'template_text' => $text,
-                    'is_active' => (bool) ($data['is_active'] ?? true), 'created_by' => $actor->id, 'updated_by' => $actor->id,
-                ]);
+                try {
+                    $created = CommentRule::create([
+                        'grade_scale_id' => $scale->id, 'grade_label' => $label, 'template_text' => $text,
+                        'is_active' => (bool) ($data['is_active'] ?? true), 'created_by' => $actor->id, 'updated_by' => $actor->id,
+                    ]);
+                } catch (UniqueConstraintViolationException) {
+                    // Two people added this grade at the same moment; the key stopped the second.
+                    $this->refuse('grade_label', 'This grade already has a comment rule. Change that one.');
+                }
                 AuditService::log($actor, 'comment_rule.created', CommentRule::class, $created->id, null, $this->snapshot($created));
 
                 return $created;
