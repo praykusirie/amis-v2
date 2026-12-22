@@ -5,6 +5,7 @@ namespace Tests\Feature\Assessment;
 use App\Models\User;
 use App\Modules\Assessment\Actions\ReleaseSectionResultsAction;
 use App\Modules\Assessment\Actions\WithdrawReleaseAction;
+use App\Modules\Assessment\Jobs\FreezeSectionResultsJob;
 use App\Modules\Assessment\Models\NumericScore;
 use App\Modules\Assessment\Models\ResultRelease;
 use App\Modules\Assessment\Models\ResultSnapshot;
@@ -19,6 +20,7 @@ use App\Modules\Core\Models\Student;
 use App\Modules\Core\Models\Subject;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use InvalidArgumentException;
 use Tests\Support\MarksWorld;
 use Tests\TestCase;
@@ -101,27 +103,27 @@ class ReleaseFlowTest extends TestCase
         $this->assertSame([2, 1, 1], [$row['totals']['pupils'], $row['totals']['pupils_without_marks'], $row['totals']['results']]);
     }
 
-    public function test_a_section_with_unfrozen_results_cannot_be_released_yet(): void
+    public function test_a_section_with_unfrozen_results_starts_the_freeze_job_and_stays_hidden(): void
     {
+        Queue::fake();
         $this->markResult($this->student, false);
 
-        $this->expectException(InvalidArgumentException::class);
-        try {
-            $this->release();
-        } finally {
-            $this->assertSame(0, ResultRelease::count());
-            $this->assertFalse((bool) $this->closed->fresh()->results_released);
-        }
+        $release = $this->release();
+
+        $this->assertSame(['freezing', 1, 0], [$release->status, $release->pupils_total, ResultRelease::visible()->count()]);
+        $this->assertFalse((bool) $this->closed->fresh()->results_released, 'the term flag follows the flip, not the request');
+        Queue::assertPushed(FreezeSectionResultsJob::class, 1);
     }
 
-    public function test_unfrozen_results_of_another_section_do_not_block_this_one(): void
+    public function test_unfrozen_results_of_another_section_do_not_hold_this_one_back(): void
     {
+        Queue::fake();
         $this->markResult($this->student, true);
         $this->markResult($this->enrolStudent($this->classOf('Year 12', null)), false, $this->makeSubject('Maths', 'a_level'));
 
-        $this->assertTrue($this->release('igcse')->isVisible());
-        $this->expectException(InvalidArgumentException::class);
-        $this->release('a_level');
+        $this->assertTrue($this->release('igcse')->isVisible(), 'nothing to freeze in igcse: released at once');
+        $this->assertSame('freezing', $this->release('a_level')->status);
+        Queue::assertPushed(FreezeSectionResultsJob::class, 1);
     }
 
     public function test_r5_a_section_cannot_be_released_twice_and_the_pair_is_unique(): void

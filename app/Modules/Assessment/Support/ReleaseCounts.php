@@ -25,6 +25,18 @@ class ReleaseCounts
         return DB::query()->fromSub($pairs, 'pairs')->count();
     }
 
+    /** Pupils of this section with at least one score row that has no snapshot yet. */
+    public static function unfrozenPupils(int $levelTermId, int $sectionId): int
+    {
+        $pupils = DB::table('numeric_scores as n')
+            ->join('subjects as sub', 'sub.id', '=', 'n.subject_id')
+            ->leftJoin('result_snapshots as s', fn ($j) => $j->on('s.student_id', '=', 'n.student_id')->on('s.subject_id', '=', 'n.subject_id')->on('s.level_term_id', '=', 'n.level_term_id'))
+            ->where('n.level_term_id', $levelTermId)->where('sub.section_id', $sectionId)->whereNull('s.id')
+            ->select('n.student_id')->distinct();
+
+        return DB::query()->fromSub($pupils, 'pupils')->count();
+    }
+
     /**
      * Per class: pupils on the roll, pupils with at least one mark, results (pupil and subject with a mark) and how many are frozen.
      *

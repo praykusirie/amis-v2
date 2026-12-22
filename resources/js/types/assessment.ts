@@ -225,6 +225,10 @@ export interface ReleaseSectionRow {
     withdraw_reason: string | null;
     classes: ReleaseClassRow[];
     totals: { pupils: number; pupils_without_marks: number; results: number; frozen: number; classes_with_marks: number };
+    progress: { total: number; done: number; results: number } | null;
+    /** Results of a released section that could not be frozen (shown to staff only). */
+    not_frozen: number | null;
+    can_retry: boolean;
     blocked: string | null;
     can_release: boolean;
     can_withdraw: boolean;
