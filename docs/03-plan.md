@@ -68,6 +68,10 @@ Exit: secondary finals match v1 calculations on a sample; primary matches the Ap
 - [x] 3.6 Comment rules, report-comment data model only (PR #89). Follow-ups: 3.6b rules admin screen, rules and remarks import slice (one must exist before Phase 4).
 - [ ] 3.7 Marks import (the Results and All Results screens moved into Reports, task 3.9).
 - [ ] 3.8 Release, freeze job, corrections, parent read.
+  - [ ] 3.8a Release record per level term and section, release screen, rules, audit, withdraw, guard on ratings and comments.
+  - [ ] 3.8b Freeze job and `WriteSnapshotsAction` (the one snapshot writer).
+  - [ ] 3.8c Corrections after release (new snapshot version with a reason).
+  - [ ] 3.8d Parent read layer (released, linked, not withdrawn, latest version).
 - [x] 3.9 Reports module R1: report engine, five reports (term results, marks sheet, assessment absences, student list, teaching assignments), CSV/XLSX/PDF export, My exports.
 
 ## Phase 4 – Report cards and dispatch (3 weeks)
