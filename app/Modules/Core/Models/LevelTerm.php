@@ -3,14 +3,17 @@
 namespace App\Modules\Core\Models;
 
 use App\Models\User;
+use App\Modules\Assessment\Models\ResultRelease;
 use App\Modules\Core\Factories\LevelTermFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
  * @property Carbon|null $unlock_until
+ * @property bool|null $section_frozen set by ResultsDataset only
  */
 class LevelTerm extends Model
 {
@@ -46,6 +49,12 @@ class LevelTerm extends Model
     public function term(): BelongsTo
     {
         return $this->belongsTo(Term::class);
+    }
+
+    /** @return HasMany<ResultRelease, $this> */
+    public function releases(): HasMany
+    {
+        return $this->hasMany(ResultRelease::class);
     }
 
     /** @return BelongsTo<User, $this> */

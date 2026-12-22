@@ -119,6 +119,13 @@ export const navigation: AppNavGroup[] = [
                 keywords: ['absent', 'absence', 'primary', 'homeroom'],
             },
             {
+                title: 'Release Results',
+                routeName: 'assessment.releases.index',
+                icon: ShieldCheck,
+                permission: 'level_terms.manage',
+                keywords: ['release', 'publish', 'withdraw', 'parents', 'freeze', 'results'],
+            },
+            {
                 title: 'Assessment Schemes',
                 routeName: 'assessment.schemes.index',
                 icon: Calculator,

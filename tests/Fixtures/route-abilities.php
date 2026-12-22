@@ -56,8 +56,6 @@ return [
         'level-terms.close' => $any('level_terms.manage'),
         'level-terms.assessment-period' => $ability('roles', ['super_admin', 'admin', 'head_of_primary'], ['body' => ['period' => 'midterm']]),
         'level-terms.switch-current' => $any('level_terms.manage'),
-        'level-terms.release-results' => $any('level_terms.manage'),
-        'level-terms.unrelease-results' => $any('level_terms.manage'),
         'level-terms.open-edit-window' => $ability('roles', ['super_admin', 'admin']),
         'level-terms.close-edit-window' => $ability('roles', ['super_admin', 'admin']),
 
@@ -113,6 +111,9 @@ return [
         'assessment.marks.store' => ['kind' => 'exempt', 'reason' => 'ownership rules (class, subject, window), not a role; covered by SaveMarksTest and MarkAccessTest'],
         'assessment.marks.absence' => ['kind' => 'exempt', 'reason' => 'primary homeroom, assistant and leaders by class, not a role; covered by AbsenceTest and PrimaryAccessTest'],
         'assessment.marks.clear' => ['kind' => 'exempt', 'reason' => 'same ownership rules as saving; covered by ClearMarksTest'],
+        'assessment.releases.index' => $ability('roles', ['super_admin', 'admin', 'head_of_primary', 'head_of_secondary', 'deputy_lower_secondary', 'deputy_upper_secondary']),
+        'assessment.releases.store' => ['kind' => 'exempt', 'reason' => 'named roles by section scope, not a permission; covered by ReleaseAccessTest'],
+        'assessment.releases.withdraw' => ['kind' => 'exempt', 'reason' => 'same section rule as release, with a reason; covered by ReleaseAccessTest and WithdrawReleaseTest'],
         'assessment.schemes.index' => $any('settings.manage'),
         'assessment.schemes.create' => $any('settings.manage'),
         'assessment.schemes.store' => $any('settings.manage'),

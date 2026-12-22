@@ -9,6 +9,7 @@ use App\Modules\Assessment\Models\LevelTermScheme;
 use App\Modules\Assessment\Models\SchemeCpaCriterion;
 use App\Modules\Assessment\Models\SchemeSubjectYearGroup;
 use App\Modules\Assessment\Services\EntryWindow;
+use App\Modules\Assessment\Services\ReleaseGuard;
 use App\Modules\Assessment\Services\ResolveTermScheme;
 use App\Modules\Assessment\Support\EntryKinds;
 use App\Modules\Assessment\Support\MarkRoster;
@@ -72,6 +73,7 @@ abstract class RatingWriteAction
             }
 
             app(EntryWindow::class)->assertOpen($levelTerm->id, $actor);
+            app(ReleaseGuard::class)->assertNotReleased($levelTerm->id, $section->id);
 
             $link = $this->schemes->resolve($levelTerm, $class->yearGroup, 'cpa', $actor->id);
             // A new scheme version moves unlocked links; this read waits for it and sees the result.

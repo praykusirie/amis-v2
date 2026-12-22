@@ -3,9 +3,11 @@
 namespace Tests\Support;
 
 use App\Modules\Assessment\Models\NumericScore;
+use App\Modules\Assessment\Models\ResultRelease;
 use App\Modules\Assessment\Models\ResultSnapshot;
 use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Models\SchoolClass;
+use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Student;
 use App\Modules\Core\Models\Subject;
 use Illuminate\Support\Facades\DB;
@@ -48,6 +50,9 @@ trait ReportsWorld
     {
         $term ??= $this->term;
         $term->update(['status' => 'closed', 'results_released' => true]);
+        foreach (Section::all() as $section) {
+            ResultRelease::factory()->create(['level_term_id' => $term->id, 'section_id' => $section->id]);
+        }
 
         return $term;
     }

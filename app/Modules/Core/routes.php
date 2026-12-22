@@ -48,8 +48,6 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::post('level-terms/{levelTerm}/open', [LevelTermController::class, 'open'])->name('level-terms.open');
     Route::post('level-terms/{levelTerm}/close', [LevelTermController::class, 'close'])->name('level-terms.close');
     Route::post('level-terms/{levelTerm}/switch-current', [LevelTermController::class, 'switchCurrent'])->name('level-terms.switch-current');
-    Route::post('level-terms/{levelTerm}/release-results', [LevelTermController::class, 'releaseResults'])->name('level-terms.release-results');
-    Route::post('level-terms/{levelTerm}/unrelease-results', [LevelTermController::class, 'unreleaseResults'])->name('level-terms.unrelease-results');
     Route::post('level-terms/{levelTerm}/open-edit-window', [LevelTermController::class, 'openEditWindow'])->name('level-terms.open-edit-window');
     Route::post('level-terms/{levelTerm}/close-edit-window', [LevelTermController::class, 'closeEditWindow'])->name('level-terms.close-edit-window');
     Route::post('level-terms/{levelTerm}/assessment-period', [LevelTermController::class, 'setAssessmentPeriod'])->name('level-terms.assessment-period');

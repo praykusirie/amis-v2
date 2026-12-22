@@ -2,9 +2,12 @@
 
 namespace App\Modules\Legacy\Steps;
 
+use App\Modules\Assessment\Actions\ReleaseSectionResultsAction;
+use App\Modules\Assessment\Models\ResultRelease;
+use App\Modules\Assessment\Support\EntryKinds;
 use App\Modules\Core\Actions\CloseTermAction;
-use App\Modules\Core\Actions\ReleaseResultsAction;
 use App\Modules\Core\Models\LevelTerm;
+use App\Modules\Core\Models\Section;
 use App\Modules\Legacy\Services\SheetTerm1Rows;
 use App\Modules\Legacy\Support\ImportContext;
 use App\Modules\Legacy\Support\ReviewFile;
@@ -54,7 +57,10 @@ class Term1StateStep
         }
         if ($decisions["termstate|release-{$level}-term-1"] === 'yes') {
             $fresh = LevelTerm::findOrFail($lt->id);
-            if ($fresh->results_released) {
+            // The v1 term import can set the term flag without any section record, so the records decide, not the flag.
+            $pending = Section::all()->filter(fn (Section $s) => EntryKinds::level($s->code) === $level
+                && ! ResultRelease::where(['level_term_id' => $fresh->id, 'section_id' => $s->id])->whereNull('withdrawn_at')->exists());
+            if ($pending->isEmpty()) {
                 $r->count('state', 'ALREADY_RELEASED');
             } elseif ($fresh->status !== 'closed') {
                 $r->count('state', 'RELEASE_REFUSED_NOT_CLOSED');
@@ -63,7 +69,9 @@ class Term1StateStep
             } elseif ($this->unfrozen($lt) > 0) {
                 $r->count('state', 'RELEASE_REFUSED_UNFROZEN');
             } else {
-                app(ReleaseResultsAction::class)->execute($fresh, $c->actor);
+                foreach ($pending as $section) {
+                    app(ReleaseSectionResultsAction::class)->execute($fresh, $section, $c->actor);
+                }
                 $r->count('state', 'RESULTS_RELEASED');
             }
         }

@@ -78,7 +78,9 @@ final class ResultsDataset
 
             return $d;
         }
-        $levelTerm = LevelTerm::where('term_id', $term->id)->where('level', EntryKinds::level($code))->first();
+        // One query: "frozen" is whether this section's results are out (a withdrawn release stays frozen, so staff never see a recompute).
+        $levelTerm = LevelTerm::where('term_id', $term->id)->where('level', EntryKinds::level($code))
+            ->withExists(['releases as section_frozen' => fn ($q) => $q->where('section_id', $class->yearGroup->section_id)->whereIn('status', ['freezing', 'released'])])->first();
         if ($levelTerm === null) {
             $d->problem = 'This term is not set up for this class level.';
 
@@ -88,7 +90,7 @@ final class ResultsDataset
         $d->class = $class;
         $d->levelTerm = $levelTerm;
         $d->yearId = (int) $term->academic_year_id;
-        $d->frozen = (bool) $levelTerm->results_released;
+        $d->frozen = (bool) $levelTerm->section_frozen;
         $scope = $c->scope($d->yearId);
         $d->seesAll = $scope->allSubjects($class->id);
 

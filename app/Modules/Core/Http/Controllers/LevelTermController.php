@@ -7,10 +7,8 @@ use App\Modules\Core\Actions\CloseEditWindowAction;
 use App\Modules\Core\Actions\CloseTermAction;
 use App\Modules\Core\Actions\OpenEditWindowAction;
 use App\Modules\Core\Actions\OpenTermAction;
-use App\Modules\Core\Actions\ReleaseResultsAction;
 use App\Modules\Core\Actions\SetAssessmentPeriodAction;
 use App\Modules\Core\Actions\SwitchCurrentTermAction;
-use App\Modules\Core\Actions\UnreleaseResultsAction;
 use App\Modules\Core\Http\Requests\LevelTermActionRequest;
 use App\Modules\Core\Http\Requests\SetAssessmentPeriodRequest;
 use App\Modules\Core\Models\LevelTerm;
@@ -51,28 +49,6 @@ class LevelTermController extends Controller
         $levelTerm->loadMissing('term');
 
         return back()->with('message', "{$levelTerm->term->name} is now the current term for ".ucfirst($levelTerm->level).'.');
-    }
-
-    public function releaseResults(LevelTermActionRequest $request, LevelTerm $levelTerm, ReleaseResultsAction $action): RedirectResponse
-    {
-        try {
-            $action->execute($levelTerm, $request->user());
-        } catch (\InvalidArgumentException $e) {
-            return redirect()->back()->withErrors(['level_term' => $e->getMessage()]);
-        }
-
-        return back();
-    }
-
-    public function unreleaseResults(LevelTermActionRequest $request, LevelTerm $levelTerm, UnreleaseResultsAction $action): RedirectResponse
-    {
-        try {
-            $action->execute($levelTerm, $request->user());
-        } catch (\InvalidArgumentException $e) {
-            return redirect()->back()->withErrors(['level_term' => $e->getMessage()]);
-        }
-
-        return back();
     }
 
     public function openEditWindow(LevelTermActionRequest $request, LevelTerm $levelTerm, OpenEditWindowAction $action): RedirectResponse

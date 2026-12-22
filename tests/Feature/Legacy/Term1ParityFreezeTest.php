@@ -3,6 +3,7 @@
 namespace Tests\Feature\Legacy;
 
 use App\Modules\Assessment\Models\NumericScore;
+use App\Modules\Assessment\Models\ResultRelease;
 use App\Modules\Assessment\Models\ResultSnapshot;
 use App\Modules\Assessment\Models\SchemeComponent;
 use App\Modules\Assessment\Services\CalculationService;
@@ -202,6 +203,7 @@ class Term1ParityFreezeTest extends Term1TestCase
         $this->assertStringContainsString('ALREADY_CLOSED 1', $out);
         $fresh = $this->lt['secondary']->fresh();
         $this->assertSame(['closed', true, true], [$fresh->status, (bool) $fresh->is_locked, (bool) $fresh->results_released]);
+        $this->assertSame(3, ResultRelease::visible()->where('level_term_id', $fresh->id)->count(), 'one release record per secondary section, written by the same action as a school release');
         $this->assertSame('open', $this->lt['primary']->fresh()->status, 'the other level is untouched');
         $this->assertSame($pointers, CurrentLevelTerm::count(), 'the current-term pointer is never moved');
 
