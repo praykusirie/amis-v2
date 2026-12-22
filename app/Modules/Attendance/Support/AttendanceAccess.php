@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Who may see and who may record the register of one class. The policy and the page list both ask here, so they cannot disagree.
- * Record: attendance.daily.manage AND (admin or super_admin, a class_staff row for the class, or a head of that class's section). Deputies and reception only view.
+ * Record: attendance.daily.manage AND (admin or super_admin, a class_staff row for the class, or a head of that class's section, or a deputy of its band). Reception only views.
  */
 class AttendanceAccess
 {
@@ -31,7 +31,7 @@ class AttendanceAccess
     public function canRecord(SchoolClass $class): bool
     {
         return $this->user->is_active && $this->user->can('attendance.daily.manage')
-            && ($this->isAdmin() || isset($this->staffOf()[$class->id]) || $this->headOf($class));
+            && ($this->isAdmin() || isset($this->staffOf()[$class->id]) || $this->headOf($class) || $this->deputyOf($class));
     }
 
     /** A head records for the classes of the sections they are assigned (a class teacher may be away). Deputies are not heads here. @param  SchoolClass  $class  with yearGroup.section loaded */
@@ -39,6 +39,19 @@ class AttendanceAccess
     {
         return $this->user->hasRole(['head_of_primary', 'head_of_secondary'])
             && in_array($class->yearGroup->section->code, $this->user->sections()->pluck('sections.code')->all(), true);
+    }
+
+    /** A deputy records for the classes of their band, like marks entry; deputy.all_classes widens it to every secondary class. @param  SchoolClass  $class  with yearGroup.section loaded */
+    private function deputyOf(SchoolClass $class): bool
+    {
+        $code = $class->yearGroup->section->code;
+        foreach (MarkAccess::DEPUTY_BANDS as $role => $band) {
+            if ($this->user->hasRole($role) && ($this->user->can('deputy.all_classes') ? in_array($code, ['lower_secondary', 'igcse', 'a_level'], true) : in_array($code, $band, true))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Change a row that was already recorded on an earlier day (with a reason). */

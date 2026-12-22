@@ -184,6 +184,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'attendance.daily.manage' => [
             'super_admin', 'admin',
             'head_of_primary', 'head_of_secondary',
+            'deputy_lower_secondary', 'deputy_upper_secondary',
             'homeroom_teacher', 'assistant_teacher',
         ],
 

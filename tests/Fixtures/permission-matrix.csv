@@ -29,7 +29,7 @@ admission.view,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,allo
 admission.manage,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,allow,deny,deny,,,,,DESIGN5+USER,
 admission.review,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5,
 attendance.daily.view,allow,allow,allow,allow,allow,allow,allow,allow,deny,deny,deny,allow,deny,deny,,,,,DESIGN5+USER,
-attendance.daily.manage,allow,allow,allow,allow,deny,deny,allow,allow,deny,deny,deny,deny,deny,deny,,,,,DESIGN5+USER,
+attendance.daily.manage,allow,allow,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,,,,,DESIGN5+USER,
 manage_student_sis_data,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5+USER,
 trash.view,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5,
 trash.restore,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,DESIGN5,
