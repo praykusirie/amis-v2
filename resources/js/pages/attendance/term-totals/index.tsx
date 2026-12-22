@@ -238,7 +238,7 @@ export default function TermTotalsIndex({ classes, terms, class_id, term_id, sta
                 open={confirm === 'class'}
                 onOpenChange={(o) => !o && setConfirm(null)}
                 title={`Sync term totals for ${className}?`}
-                description="This fills days of school and days absent from the saved registers. Late counts as present, and excused is not absent. Numbers someone typed in, or imported from the old system, are kept as they are and are never changed by a sync."
+                description="This fills days of school and days absent from the saved registers. Late counts as present, and excused is not absent. Numbers someone typed in, or imported from the old system, are kept as they are and a sync never changes them. Blank boxes are filled. A pupil with no saved register day stays blank."
                 confirmLabel="Sync term totals"
                 cancelLabel="Do not sync"
                 onConfirm={() => post('/attendance/term-totals/sync', { class_id, term_id })}

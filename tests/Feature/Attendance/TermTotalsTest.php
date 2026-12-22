@@ -133,7 +133,7 @@ class TermTotalsTest extends TestCase
         $this->assertSame(1, AuditEvent::where('action', 'attendance.totals.synced')->count());
     }
 
-    public function test_r32_sync_never_overwrites_a_manual_or_legacy_field_even_when_it_is_blank(): void
+    public function test_r32_sync_never_overwrites_a_typed_or_imported_number_but_fills_a_blank(): void
     {
         [$a, $b] = [$this->enrolStudent($this->y3), $this->enrolStudent($this->y3)];
         $this->record($this->y3, '2027-02-08', [$a->id => 'absent', $b->id => 'absent']);
@@ -142,8 +142,22 @@ class TermTotalsTest extends TestCase
 
         $this->sync($this->homeroomOf($this->y3), $this->y3)->assertRedirect();
 
-        $this->assertSame([1, 9], [$this->totals($a)->days_of_school, $this->totals($a)->days_absent]); // auto field refreshed, manual kept
-        $this->assertSame([61, null], [$this->totals($b)->days_of_school, $this->totals($b)->days_absent]); // legacy kept, a legacy blank stays blank
+        $this->assertSame([1, 9], [$this->totals($a)->days_of_school, $this->totals($a)->days_absent]); // auto number refreshed, typed number kept
+        $this->assertSame([61, 1], [$this->totals($b)->days_of_school, $this->totals($b)->days_absent]); // imported number kept, imported blank filled
+        $this->assertSame(['legacy', 'auto'], [$this->totals($b)->days_of_school_source, $this->totals($b)->days_absent_source]);
+    }
+
+    public function test_r32_a_pupil_with_no_counted_school_day_gets_no_row_and_keeps_an_imported_blank(): void
+    {
+        [$a, $b, $c] = [$this->enrolStudent($this->y3), $this->enrolStudent($this->y3), $this->enrolStudent($this->y3)];
+        ReportAttendance::factory()->legacy(null, 4)->create(['student_id' => $b->id, 'term_id' => $this->termRow->id]);
+        ReportAttendance::factory()->create(['student_id' => $c->id, 'term_id' => $this->termRow->id, 'days_of_school' => 5, 'days_absent' => 1]);
+
+        $this->sync($this->homeroomOf($this->y3), $this->y3)->assertRedirect();
+
+        $this->assertNull($this->totals($a)); // nothing recorded: no row, so a card prints blank and not "0"
+        $this->assertSame([null, 4], [$this->totals($b)->days_of_school, $this->totals($b)->days_absent]);
+        $this->assertSame([null, null], [$this->totals($c)->days_of_school, $this->totals($c)->days_absent]); // an auto number with no register behind it goes blank
     }
 
     public function test_r32_an_auto_blank_is_filled(): void

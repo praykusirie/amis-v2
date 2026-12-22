@@ -31,14 +31,21 @@ export default function ReportShow(props: ReportShowProps) {
     // Terms are listed with their year; show only the chosen year's terms.
     const optionsOf = (key: string, options: ReportFilterOption[]) => {
         if (key === 'term_id' && values.year) return options.filter((o) => !o.group || o.group === values.year);
-        if (key === 'subject_id' && values.class_id) return options.filter((o) => !o.classes || o.classes.includes(values.class_id));
+        // Options that list their classes (subjects, students) show only those of the chosen class; students need a class first.
+        if (options.some((o) => o.classes)) {
+            if (!values.class_id) return key === 'student_id' ? [] : options;
+            return options.filter((o) => !o.classes || o.classes.includes(values.class_id));
+        }
         return options;
     };
-    // Changing the class drops a subject the new class does not have.
+    // Changing the class drops a chosen subject or student the new class does not have.
     const onClassChange = (classId: string | undefined) => {
-        const subject = filters.find((f) => f.key === 'subject_id');
-        const fits = !values.subject_id || !classId || !!subject?.options.find((o) => o.value === values.subject_id)?.classes?.includes(classId);
-        return fits ? {} : { subject_id: undefined };
+        const drop: Record<string, undefined> = {};
+        for (const f of filters.filter((f) => f.options.some((o) => o.classes))) {
+            const chosen = values[f.key];
+            if (chosen && classId && !f.options.find((o) => o.value === chosen)?.classes?.includes(classId)) drop[f.key] = undefined;
+        }
+        return drop;
     };
 
     const tableColumns: Column<ReportRow>[] = columns

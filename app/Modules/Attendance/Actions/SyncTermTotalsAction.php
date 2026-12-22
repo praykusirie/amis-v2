@@ -13,8 +13,10 @@ use Illuminate\Support\Facades\DB;
 class SyncTermTotalsAction extends TermTotalsWriteAction
 {
     /**
-     * Fills the term totals of one class from its registers. Only a field whose source is 'auto' is written; a manual or legacy field
-     * is left as it is even when blank. Nothing is written when nothing changed, and then nothing is audited. The audit keeps counts only.
+     * Fills the term totals of one class from its registers. A blank field is filled whatever its source (the number then comes from the
+     * registers, so its source becomes auto); a field that has a number is rewritten only when its source is auto. A typed or imported number
+     * is never changed. A pupil with no counted school day has nothing to print, so no row is created and an auto number goes back to blank.
+     * Nothing is audited when nothing changed. The audit keeps counts only.
      *
      * @return array{students: int, created: int, written: int, kept: int}
      */
@@ -34,24 +36,36 @@ class SyncTermTotalsAction extends TermTotalsWriteAction
             $written = 0;
             $kept = 0;
             foreach ($ids as $id) {
+                $target = $computed[$id]['days_of_school'] > 0 ? $computed[$id] : ['days_of_school' => null, 'days_absent' => null];
                 $row = $stored->get($id);
                 if ($row === null) {
-                    $new[] = ['student_id' => $id, 'term_id' => $term->id] + $computed[$id] + ['updated_by' => $actor->id, 'created_at' => now(), 'updated_at' => now()];
-                    $written += 2;
+                    if ($target['days_of_school'] !== null) {
+                        $new[] = ['student_id' => $id, 'term_id' => $term->id] + $target + ['updated_by' => $actor->id, 'created_at' => now(), 'updated_at' => now()];
+                        $written += 2;
+                    }
 
                     continue;
                 }
                 $changes = [];
+                $fields = 0;
                 foreach (ReportAttendance::FIELDS as $field) {
-                    if ($row->{$field.'_source'} !== 'auto') {
+                    $value = $row->{$field};
+                    if ($value === null) {
+                        if ($target[$field] !== null) {
+                            $changes[$field] = $target[$field];
+                            $changes[$field.'_source'] = 'auto';
+                            $fields++;
+                        }
+                    } elseif ($row->{$field.'_source'} !== 'auto') {
                         $kept++;
-                    } elseif ($row->{$field} !== $computed[$id][$field]) {
-                        $changes[$field] = $computed[$id][$field];
+                    } elseif ($value !== $target[$field]) {
+                        $changes[$field] = $target[$field];
+                        $fields++;
                     }
                 }
                 if ($changes !== []) {
                     $row->update($changes + ['updated_by' => $actor->id]);
-                    $written += count($changes);
+                    $written += $fields;
                 }
             }
             if ($new !== []) {
