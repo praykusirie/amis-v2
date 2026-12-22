@@ -14,6 +14,15 @@ export interface RegisterRow extends ServerRow {
     admission_number: string;
 }
 
+export interface TrashEntry {
+    id: number;
+    date: string;
+    cleared_by: string | null;
+    cleared_at: string;
+    days_left: number;
+    counts: Partial<Record<AttendanceStatus, number>>;
+}
+
 export interface RegisterPageProps {
     today: string;
     date: string;
@@ -23,7 +32,8 @@ export interface RegisterPageProps {
     message: string | null;
     term: { id: number; name: string } | null;
     rows: RegisterRow[];
-    can: { record: boolean; correct: boolean };
+    can: { record: boolean; correct: boolean; restore: boolean };
+    trash: TrashEntry[];
     locked: boolean;
 }
 

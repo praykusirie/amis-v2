@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Attendance\Actions\SaveRegisterAction;
 use App\Modules\Attendance\Models\DailyAttendance;
 use App\Modules\Core\Models\SchoolClass;
+use App\Modules\Core\Models\Section;
 use App\Modules\Identity\Models\UserPermissionRevoke;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -54,17 +55,28 @@ class AttendanceAccessMatrixTest extends TestCase
 
     public function test_who_may_record_a_class(): void
     {
-        $this->assertMatrix('record', $this->y3, ['super_admin', 'admin', 'homeroom_y3', 'assistant_y3']);
-        $this->assertMatrix('record', $this->y4, ['super_admin', 'admin', 'homeroom_y4']);
-        $this->assertMatrix('record', $this->y10, ['super_admin', 'admin', 'homeroom_y10']);
-        $this->assertMatrix('record', $this->y8, ['super_admin', 'admin']);
+        $this->assertMatrix('record', $this->y3, ['super_admin', 'admin', 'head_of_primary', 'homeroom_y3', 'assistant_y3']);
+        $this->assertMatrix('record', $this->y4, ['super_admin', 'admin', 'head_of_primary', 'homeroom_y4']);
+        $this->assertMatrix('record', $this->y10, ['super_admin', 'admin', 'head_of_secondary', 'homeroom_y10']);
+        $this->assertMatrix('record', $this->y8, ['super_admin', 'admin', 'head_of_secondary']);
     }
 
-    public function test_heads_deputies_and_reception_only_view(): void
+    public function test_deputies_and_reception_only_view(): void
     {
-        foreach (['head_of_primary', 'head_of_secondary', 'deputy_lower', 'deputy_upper', 'reception'] as $name) {
+        foreach (['deputy_lower', 'deputy_upper', 'reception'] as $name) {
             foreach ([$this->y3, $this->y8, $this->y10] as $class) {
                 $this->assertFalse(Gate::forUser($this->u[$name])->allows('record', [DailyAttendance::class, $class]), $name);
+            }
+        }
+    }
+
+    public function test_even_with_the_record_permission_granted_deputies_and_reception_only_view(): void
+    {
+        foreach (['deputy_lower', 'deputy_upper', 'reception'] as $name) {
+            $this->u[$name]->givePermissionTo(Permission::findByName('attendance.daily.manage'));
+            $this->u[$name]->sections()->sync(Section::pluck('id'));
+            foreach ([$this->y3, $this->y8, $this->y10] as $class) {
+                $this->assertFalse(Gate::forUser($this->u[$name]->fresh())->allows('record', [DailyAttendance::class, $class]), $name);
             }
         }
     }
@@ -105,7 +117,7 @@ class AttendanceAccessMatrixTest extends TestCase
 
         $this->expectException(AuthorizationException::class);
         app(SaveRegisterAction::class)->execute(
-            ['class_id' => $this->y3->id, 'date' => self::TODAY, 'rows' => [$this->rowFor($student)]], $this->u['head_of_primary'],
+            ['class_id' => $this->y3->id, 'date' => self::TODAY, 'rows' => [$this->rowFor($student)]], $this->u['deputy_lower'],
         );
     }
 

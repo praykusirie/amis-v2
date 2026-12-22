@@ -92,6 +92,7 @@ return [
         'attendance.register.index' => $any('attendance.daily.view'),
         'attendance.register.store' => ['kind' => 'exempt', 'reason' => 'admin or class staff of that class, not a role; covered by AttendanceAccessMatrixTest and SaveRegisterTest'],
         'attendance.register.clear' => ['kind' => 'exempt', 'reason' => 'same ownership rules as saving, today only; covered by ClearRegisterTest'],
+        'attendance.trash.restore' => ['kind' => 'exempt', 'reason' => 'needs trash.restore AND the right to record that class, not a role; covered by AttendanceTrashTest'],
         'attendance.closures.index' => $any('attendance.daily.view'),
         'attendance.closures.store' => ['kind' => 'exempt', 'reason' => 'admin and super_admin only, not a permission list; covered by SchoolClosureTest'],
         'attendance.closures.destroy' => ['kind' => 'exempt', 'reason' => 'admin and super_admin only; covered by SchoolClosureTest'],
