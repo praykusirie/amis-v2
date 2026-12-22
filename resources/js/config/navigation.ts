@@ -166,6 +166,13 @@ export const navigation: AppNavGroup[] = [
                 keywords: ['register', 'absent', 'present', 'late', 'daily', 'roll call'],
             },
             {
+                title: 'Term totals',
+                routeName: 'attendance.term-totals.index',
+                icon: Calculator,
+                permission: 'attendance.daily.view',
+                keywords: ['days of school', 'days absent', 'term attendance', 'report card', 'sync'],
+            },
+            {
                 title: 'School closures',
                 routeName: 'attendance.closures.index',
                 icon: CalendarOff,
@@ -188,8 +195,8 @@ export const navigation: AppNavGroup[] = [
                 title: 'Attendance reports',
                 routeName: 'reports.attendance',
                 icon: FileSpreadsheet,
-                permission: 'results.save',
-                keywords: ['absences', 'absent', 'attendance'],
+                permission: ['results.save', 'attendance.daily.view'],
+                keywords: ['absences', 'absent', 'attendance', 'register', 'snapshot', 'history', 'export'],
             },
             {
                 title: 'Students and classes',
