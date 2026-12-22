@@ -81,6 +81,7 @@ saved by homeroom or assistant teachers. Per-student history. Alerts for unrecor
 consecutive absences. Export. Clearing limited to today. Term totals feeding reports.
 
 - [x] 5.1 Attendance data model and class register (`daily_attendance`, `school_closures`): record by homeroom, assistant or admin; view-only for heads, deputies and reception; today-only clearing; admin correction with a reason; closures; audit counts only.
+- [x] 5.1b Heads (own sections) and deputies (own band) record attendance (owner decision 2026-12-22); any day may be cleared by whoever may record the class and is kept in a 90-day Trash (`daily_attendance_trash`) with restore and a daily purge command.
 - [ ] 5.2 Reception dashboard (day, week, month), all-classes snapshot, per-student history, alerts for unrecorded classes and consecutive absences.
 - [ ] 5.3 Term totals (`report_attendance`) feeding report cards, and the attendance exports.
 

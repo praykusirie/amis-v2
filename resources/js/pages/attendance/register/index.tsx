@@ -16,7 +16,7 @@ import { applyServer, counts, dirtyRows, dropEdits, type Edits, markAllPresent, 
 import { formatDate } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
-import { type AttendanceStatus, type RegisterPageProps, type RegisterRow } from '@/types/attendance';
+import { type AttendanceStatus, type RegisterPageProps, type RegisterRow, type TrashEntry } from '@/types/attendance';
 import { Head, router } from '@inertiajs/react';
 import { CalendarOff, CircleAlert, Lock, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -33,10 +33,26 @@ const TINT: Record<AttendanceStatus, string> = {
 };
 
 export default function RegisterIndex(props: RegisterPageProps) {
-    return <RegisterPage key={`${props.class_id}-${props.date}`} {...props} />;
+    // After a restore the saved rows change on the server, so the page starts again from the new props.
+    const [generation, setGeneration] = useState(0);
+
+    return <RegisterPage key={`${props.class_id}-${props.date}-${generation}`} {...props} onRestored={() => setGeneration((g) => g + 1)} />;
 }
 
-function RegisterPage({ today, date, classes, class_id, state, message, term, rows: initial, can, locked }: RegisterPageProps) {
+function RegisterPage({
+    today,
+    date,
+    classes,
+    class_id,
+    state,
+    message,
+    term,
+    rows: initial,
+    can,
+    locked,
+    trash,
+    onRestored,
+}: RegisterPageProps & { onRestored: () => void }) {
     const [rows, setRows] = useState<RegisterRow[]>(initial);
     const [edits, setEdits] = useState<Edits>({});
     const [reason, setReason] = useState('');
@@ -45,6 +61,7 @@ function RegisterPage({ today, date, classes, class_id, state, message, term, ro
     const [loading, setLoading] = useState(false);
     const [problem, setProblem] = useState<{ title: string; text: string } | null>(null);
     const [clearing, setClearing] = useState<{ student?: RegisterRow } | null>(null);
+    const [restoring, setRestoring] = useState<TrashEntry | null>(null);
 
     const isToday = date === today;
     const editable = (r: RegisterRow) => can.record && (isToday || r.status === null || can.correct);
@@ -128,7 +145,8 @@ function RegisterPage({ today, date, classes, class_id, state, message, term, ro
                 ),
             );
             setEdits((e) => dropEdits(e, gone));
-            toast.success(student ? 'Attendance cleared for that student.' : 'Today’s register was cleared.');
+            toast.success(student ? 'Moved to Trash for 90 days.' : 'The register was moved to Trash for 90 days.');
+            router.reload({ only: ['trash'] });
         } else {
             setProblem({ title: 'Not cleared', text: out.message });
         }
@@ -236,9 +254,9 @@ function RegisterPage({ today, date, classes, class_id, state, message, term, ro
                                     >
                                         All present
                                     </Button>
-                                    {isToday && anyRecorded && (
+                                    {anyRecorded && (
                                         <Button variant="outline" className="max-md:h-11" onClick={() => setClearing({})}>
-                                            <Trash2 className="size-4" aria-hidden /> Clear today
+                                            <Trash2 className="size-4" aria-hidden /> Clear register
                                         </Button>
                                     )}
                                 </span>
@@ -295,7 +313,7 @@ function RegisterPage({ today, date, classes, class_id, state, message, term, ro
                                                     setEdits((all) => ({ ...all, [r.student_id]: { status: status, note: e.target.value } }))
                                                 }
                                             />
-                                            {isToday && can.record && r.status !== null && (
+                                            {can.record && r.status !== null && (
                                                 <Button
                                                     variant="ghost"
                                                     size="icon"
@@ -346,15 +364,71 @@ function RegisterPage({ today, date, classes, class_id, state, message, term, ro
                         )}
                     </>
                 )}
+
+                {trash.length > 0 && (
+                    <section className="mt-8" aria-labelledby="trash-heading">
+                        <h2 id="trash-heading" className="text-lg font-semibold">
+                            Trash
+                        </h2>
+                        <p className="text-muted-foreground mb-3 text-sm">Cleared registers of this class are kept for 90 days.</p>
+                        <ul className="divide-y rounded-lg border" aria-label="Cleared registers">
+                            {trash.map((t) => (
+                                <li key={t.id} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
+                                    <div>
+                                        <p className="font-medium">{formatDate(t.date)}</p>
+                                        <p className="text-muted-foreground text-xs">
+                                            Cleared by {t.cleared_by ?? 'a former user'} on {formatDate(t.cleared_at)} · {t.days_left}{' '}
+                                            {t.days_left === 1 ? 'day' : 'days'} left ·{' '}
+                                            {(Object.keys(STATUS_LABELS) as AttendanceStatus[])
+                                                .filter((s) => t.counts[s])
+                                                .map((s) => `${STATUS_LABELS[s]} ${t.counts[s]}`)
+                                                .join(', ')}
+                                        </p>
+                                    </div>
+                                    {can.restore ? (
+                                        <Button variant="outline" className="max-md:h-11" onClick={() => setRestoring(t)}>
+                                            Restore
+                                        </Button>
+                                    ) : (
+                                        <span className="text-muted-foreground text-xs">Ask a head or administrator to restore</span>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
             </div>
 
             {unsaved.dialog}
             <ConfirmDialog
+                open={restoring !== null}
+                onOpenChange={(o) => !o && setRestoring(null)}
+                title={`Restore the register for ${restoring ? formatDate(restoring.date) : ''}?`}
+                description="The cleared attendance comes back exactly as it was. If attendance was recorded again for that day, the restore is refused."
+                confirmLabel="Restore"
+                cancelLabel="Keep in Trash"
+                onConfirm={() =>
+                    new Promise<void>((done) =>
+                        router.post(
+                            `/attendance/trash/${restoring?.id}/restore`,
+                            {},
+                            {
+                                preserveScroll: true,
+                                onSuccess: () => onRestored(),
+                                onError: (errors) =>
+                                    setProblem({ title: 'Not restored', text: Object.values(errors)[0] ?? 'The register could not be restored.' }),
+                                onFinish: () => done(),
+                            },
+                        ),
+                    )
+                }
+            />
+            <ConfirmDialog
                 open={clearing !== null}
                 onOpenChange={(o) => !o && setClearing(null)}
-                title={clearing?.student ? `Clear ${clearing.student.name}?` : 'Clear today’s register?'}
-                description="The saved attendance is removed and cannot be brought back. Pupils will show as not recorded."
-                confirmLabel="Clear"
+                title={clearing?.student ? `Clear ${clearing.student.name}?` : 'Clear this register?'}
+                description="The saved attendance goes to Trash for 90 days and these pupils show as not recorded. Someone allowed to restore can bring it back from the Trash on this page."
+                confirmLabel="Move to Trash"
                 cancelLabel="Keep"
                 destructive
                 onConfirm={() => clear(clearing?.student)}

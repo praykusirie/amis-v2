@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Attendance\Actions\SaveRegisterAction;
 use App\Modules\Attendance\Models\DailyAttendance;
 use App\Modules\Core\Models\SchoolClass;
+use App\Modules\Core\Models\Section;
 use App\Modules\Identity\Models\UserPermissionRevoke;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -54,19 +55,43 @@ class AttendanceAccessMatrixTest extends TestCase
 
     public function test_who_may_record_a_class(): void
     {
-        $this->assertMatrix('record', $this->y3, ['super_admin', 'admin', 'homeroom_y3', 'assistant_y3']);
-        $this->assertMatrix('record', $this->y4, ['super_admin', 'admin', 'homeroom_y4']);
-        $this->assertMatrix('record', $this->y10, ['super_admin', 'admin', 'homeroom_y10']);
-        $this->assertMatrix('record', $this->y8, ['super_admin', 'admin']);
+        $this->assertMatrix('record', $this->y3, ['super_admin', 'admin', 'head_of_primary', 'homeroom_y3', 'assistant_y3']);
+        $this->assertMatrix('record', $this->y4, ['super_admin', 'admin', 'head_of_primary', 'homeroom_y4']);
+        $this->assertMatrix('record', $this->y10, ['super_admin', 'admin', 'head_of_secondary', 'deputy_upper', 'homeroom_y10']);
+        $this->assertMatrix('record', $this->y8, ['super_admin', 'admin', 'head_of_secondary', 'deputy_lower']);
     }
 
-    public function test_heads_deputies_and_reception_only_view(): void
+    public function test_reception_only_views_even_with_the_record_permission_and_every_section(): void
     {
-        foreach (['head_of_primary', 'head_of_secondary', 'deputy_lower', 'deputy_upper', 'reception'] as $name) {
-            foreach ([$this->y3, $this->y8, $this->y10] as $class) {
-                $this->assertFalse(Gate::forUser($this->u[$name])->allows('record', [DailyAttendance::class, $class]), $name);
-            }
+        $this->u['reception']->givePermissionTo(Permission::findByName('attendance.daily.manage'));
+        $this->u['reception']->sections()->sync(Section::pluck('id'));
+        foreach ([$this->y3, $this->y8, $this->y10] as $class) {
+            $this->assertFalse(Gate::forUser($this->u['reception']->fresh())->allows('record', [DailyAttendance::class, $class]));
         }
+    }
+
+    public function test_a_deputy_records_only_inside_their_band(): void
+    {
+        $this->assertMatrix('record', $this->y8, ['super_admin', 'admin', 'head_of_secondary', 'deputy_lower']);
+        $this->assertMatrix('record', $this->y10, ['super_admin', 'admin', 'head_of_secondary', 'deputy_upper', 'homeroom_y10']);
+        $this->assertMatrix('record', $this->y3, ['super_admin', 'admin', 'head_of_primary', 'homeroom_y3', 'assistant_y3']);
+    }
+
+    public function test_deputy_all_classes_widens_a_deputy_to_every_secondary_class_but_not_primary(): void
+    {
+        $this->u['deputy_lower']->givePermissionTo(Permission::findByName('deputy.all_classes'));
+        $gate = Gate::forUser($this->u['deputy_lower']->fresh());
+
+        $this->assertTrue($gate->allows('record', [DailyAttendance::class, $this->y10]));
+        $this->assertTrue($gate->allows('record', [DailyAttendance::class, $this->y8]));
+        $this->assertFalse($gate->allows('record', [DailyAttendance::class, $this->y3]));
+    }
+
+    public function test_a_deputy_without_the_record_permission_cannot_record(): void
+    {
+        UserPermissionRevoke::create(['user_id' => $this->u['deputy_lower']->id, 'permission_id' => Permission::findByName('attendance.daily.manage')->id]);
+
+        $this->assertFalse(Gate::forUser($this->u['deputy_lower']->fresh())->allows('record', [DailyAttendance::class, $this->y8]));
     }
 
     public function test_who_may_view_a_class(): void
@@ -87,7 +112,7 @@ class AttendanceAccessMatrixTest extends TestCase
         $this->u['deputy_lower']->givePermissionTo(Permission::findByName('deputy.all_classes'));
 
         $this->assertTrue(Gate::forUser($this->u['deputy_lower'])->allows('viewRegister', [DailyAttendance::class, $this->y3]));
-        $this->assertFalse(Gate::forUser($this->u['deputy_lower'])->allows('record', [DailyAttendance::class, $this->y3]));
+        $this->assertFalse(Gate::forUser($this->u['deputy_lower'])->allows('record', [DailyAttendance::class, $this->y3]), 'view widens, record stays secondary');
     }
 
     public function test_an_inactive_account_or_a_revoked_permission_is_refused(): void
@@ -105,7 +130,7 @@ class AttendanceAccessMatrixTest extends TestCase
 
         $this->expectException(AuthorizationException::class);
         app(SaveRegisterAction::class)->execute(
-            ['class_id' => $this->y3->id, 'date' => self::TODAY, 'rows' => [$this->rowFor($student)]], $this->u['head_of_primary'],
+            ['class_id' => $this->y3->id, 'date' => self::TODAY, 'rows' => [$this->rowFor($student)]], $this->u['deputy_lower'],
         );
     }
 

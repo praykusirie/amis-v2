@@ -197,7 +197,7 @@ class RolesPermissionsTest extends TestCase
         $deputiesPermissions = [
             'academic_years.view',
             'accounts.manage', 'admission.manage', 'admission.view',
-            'attendance.daily.view',
+            'attendance.daily.manage', 'attendance.daily.view',
             'classes.manage', 'classes.view',
             'guardians.manage', 'guardians.view',
             'level_terms.manage', 'level_terms.view',

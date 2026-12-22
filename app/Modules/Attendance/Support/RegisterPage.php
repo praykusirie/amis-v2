@@ -4,6 +4,7 @@ namespace App\Modules\Attendance\Support;
 
 use App\Models\User;
 use App\Modules\Attendance\Models\DailyAttendance;
+use App\Modules\Attendance\Models\DailyAttendanceTrash;
 use App\Modules\Core\Models\SchoolClass;
 use Illuminate\Support\Carbon;
 
@@ -28,7 +29,8 @@ class RegisterPage
             'message' => null,
             'term' => null,
             'rows' => [],
-            'can' => ['record' => false, 'correct' => false],
+            'can' => ['record' => false, 'correct' => false, 'restore' => false],
+            'trash' => [],
             'locked' => false,
         ];
         if ($class === null) {
@@ -53,7 +55,8 @@ class RegisterPage
 
         $props['term'] = ['id' => $term->id, 'name' => $term->name];
         $props['locked'] = $locked;
-        $props['can'] = ['record' => $record, 'correct' => $record && $access->canCorrectPast()];
+        $props['can'] = ['record' => $record, 'correct' => $record && $access->canCorrectPast(), 'restore' => $record && $user->can('trash.restore')];
+        $props['trash'] = $access->canRecord($class) ? $this->trash($class) : [];
         $props['rows'] = $students->map(function ($s) use ($stored) {
             $row = $stored->get($s->id);
 
@@ -69,5 +72,21 @@ class RegisterPage
         }
 
         return $props;
+    }
+
+    /**
+     * Cleared registers of this class still inside their 90 days. One query for the entries, the clearer's name from one eager load.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function trash(SchoolClass $class): array
+    {
+        return DailyAttendanceTrash::with('clearedBy:id,name')->where('class_id', $class->id)->whereNull('restored_at')
+            ->where('purge_after', '>', now())->orderByDesc('cleared_at')->limit(50)->get()
+            ->map(fn (DailyAttendanceTrash $t) => [
+                'id' => $t->id, 'date' => $t->attendance_date->toDateString(), 'cleared_by' => $t->clearedBy?->name,
+                'cleared_at' => $t->cleared_at->toIso8601String(), 'days_left' => (int) ceil(now()->diffInDays($t->purge_after, false)),
+                'counts' => collect($t->payload)->pluck('status')->countBy()->all(),
+            ])->all();
     }
 }

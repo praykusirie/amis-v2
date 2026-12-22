@@ -3,6 +3,7 @@
 namespace Tests\Feature\Attendance;
 
 use App\Modules\Attendance\Models\DailyAttendance;
+use App\Modules\Attendance\Models\DailyAttendanceTrash;
 use App\Modules\Core\Models\AuditEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\AttendanceWorld;
@@ -33,15 +34,15 @@ class ClearRegisterTest extends TestCase
         $this->assertSame(2, AuditEvent::where('action', 'attendance.cleared')->count());
     }
 
-    public function test_an_earlier_day_is_never_cleared_not_even_by_an_admin(): void
+    public function test_any_earlier_day_can_be_cleared_by_whoever_may_record_it(): void
     {
         $teacher = $this->homeroomOf($this->y3);
         $a = $this->enrolStudent($this->y3);
         $this->saveRegister($teacher, $this->y3, [$this->rowFor($a)], '2027-02-08')->assertOk();
 
-        $this->clearRegister($teacher, $this->y3, '2027-02-08')->assertUnprocessable()->assertJsonValidationErrors('date');
-        $this->clearRegister($this->makeUser('admin'), $this->y3, '2027-02-08')->assertUnprocessable();
-        $this->assertSame(1, DailyAttendance::count());
+        $this->clearRegister($teacher, $this->y3, '2027-02-08')->assertOk()->assertJsonPath('cleared', 1);
+        $this->assertSame(0, DailyAttendance::count());
+        $this->assertSame(1, DailyAttendanceTrash::count());
     }
 
     public function test_only_people_who_may_record_the_class_clear_it(): void
@@ -49,7 +50,8 @@ class ClearRegisterTest extends TestCase
         $a = $this->enrolStudent($this->y3);
         $this->saveRegister($this->homeroomOf($this->y3), $this->y3, [$this->rowFor($a)])->assertOk();
 
-        $this->clearRegister($this->makeUser('head_of_primary', 'primary'), $this->y3)->assertForbidden();
+        $this->clearRegister($this->makeUser('head_of_secondary', 'igcse'), $this->y3)->assertForbidden();
+        $this->clearRegister($this->makeUser('deputy_lower_secondary', 'lower_secondary'), $this->y3)->assertForbidden();
         $this->clearRegister($this->homeroomOf($this->y4), $this->y3)->assertForbidden();
         $this->clearRegister($this->makeUser('admission_officer'), $this->y3)->assertForbidden();
         $this->assertSame(1, DailyAttendance::count());
