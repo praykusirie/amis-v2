@@ -61,7 +61,7 @@ final class FilterOptions
             ->groupBy('subject_id')->map(fn ($rows) => $rows->pluck('class_id')->map(fn ($id) => (int) $id)->all());
 
         $options = [];
-        foreach (Subject::with('section:id,name')->where('is_active', true)->orderBy('name')->get() as $subject) {
+        foreach (Subject::with('section:id,name')->where('is_active', true)->orderBy('name')->orderBy('id')->get() as $subject) {
             $applies = $classes
                 ->filter(function (SchoolClass $c) use ($scope, $subject, $taken) {
                     $allowed = $scope->subjectIds($c->id);
