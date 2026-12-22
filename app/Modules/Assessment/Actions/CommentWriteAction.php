@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Assessment\Models\ReportComment;
 use App\Modules\Assessment\Models\SubjectComment;
 use App\Modules\Assessment\Services\CommentFreeze;
+use App\Modules\Assessment\Services\ReleaseGuard;
 use App\Modules\Assessment\Support\CommentAudit;
 use App\Modules\Assessment\Support\EntryKinds;
 use App\Modules\Assessment\Support\MarkRoster;
@@ -75,6 +76,7 @@ abstract class CommentWriteAction
             }
 
             app(CommentFreeze::class)->assertWritable($levelTerm->id, $actor, array_map(fn (array $c) => (int) $c['student_id'], $cells));
+            app(ReleaseGuard::class)->assertNotReleased($levelTerm->id, $section->id);
 
             $roster = array_flip($subject === null
                 ? MarkRoster::classStudentIds($class, $yearId)

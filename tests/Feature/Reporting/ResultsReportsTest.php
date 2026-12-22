@@ -3,6 +3,7 @@
 namespace Tests\Feature\Reporting;
 
 use App\Models\User;
+use App\Modules\Assessment\Models\ResultRelease;
 use App\Modules\Core\Models\Enrollment;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
@@ -108,6 +109,24 @@ class ResultsReportsTest extends TestCase
         // Ben has score rows (60) but no snapshot: shown as not frozen, never computed.
         $this->assertSame('Not frozen', $rows['Ben'][$key]);
         $this->assertNotSame(60, $rows['Ben'][$key]);
+    }
+
+    public function test_frozen_follows_the_release_of_the_classs_own_section(): void
+    {
+        $this->term->update(['status' => 'closed']);
+        $source = fn () => $this->props($this->open()->assertOk())['meta']['source'];
+
+        ResultRelease::factory()->create(['level_term_id' => $this->term->id, 'section_id' => Section::where('code', 'a_level')->value('id')]);
+        $this->assertNotSame('frozen', $source(), 'another section is out, this class is not');
+
+        $release = ResultRelease::factory()->create(['level_term_id' => $this->term->id, 'section_id' => $this->class->yearGroup->section_id]);
+        $this->assertSame('frozen', $source());
+
+        $release->update(['withdrawn_at' => now(), 'withdraw_reason' => 'Checking a grade']);
+        $this->assertSame('frozen', $source(), 'a withdrawal hides parents only; staff never see a recompute');
+
+        $release->update(['status' => 'failed']);
+        $this->assertNotSame('frozen', $source(), 'a failed freeze is not frozen');
     }
 
     public function test_a_released_term_ignores_scores_changed_after_the_freeze(): void

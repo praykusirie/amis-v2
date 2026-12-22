@@ -220,32 +220,6 @@ class LevelTermTest extends TestCase
         $this->assertNotNull($lt->unlock_until);
     }
 
-    // ── ReleaseResultsAction: guard on open term ──────────────────────────────
-
-    public function test_release_results_refused_on_open_term(): void
-    {
-        $user = $this->userWithSections('primary');
-        $this->grantPermissions($user, 'level_terms.manage');
-        $this->actingAs($user);
-
-        $lt = $this->makeLevelTerm('primary', 'open');
-
-        $this->post(route('level-terms.release-results', $lt))->assertSessionHasErrors();
-    }
-
-    public function test_release_results_succeeds_on_closed_term(): void
-    {
-        $user = $this->userWithSections('primary');
-        $this->grantPermissions($user, 'level_terms.manage');
-        $this->actingAs($user);
-
-        $lt = $this->makeLevelTerm('primary', 'closed');
-
-        $this->post(route('level-terms.release-results', $lt))->assertRedirect();
-
-        $this->assertDatabaseHas('level_terms', ['id' => $lt->id, 'results_released' => true]);
-    }
-
     // ── LevelTermPolicy: section-scoping edge cases ───────────────────────────
 
     public function test_deputy_with_early_years_section_can_manage_primary_level_term(): void

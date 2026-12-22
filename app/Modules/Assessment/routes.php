@@ -4,6 +4,7 @@ use App\Modules\Assessment\Http\Controllers\CpaController;
 use App\Modules\Assessment\Http\Controllers\GradeScaleController;
 use App\Modules\Assessment\Http\Controllers\MarkController;
 use App\Modules\Assessment\Http\Controllers\RatingScaleController;
+use App\Modules\Assessment\Http\Controllers\ResultReleaseController;
 use App\Modules\Assessment\Http\Controllers\SchemeController;
 use App\Modules\Assessment\Http\Controllers\SkillController;
 use App\Modules\Assessment\Http\Controllers\TermSchemeController;
@@ -27,6 +28,10 @@ Route::middleware(['web', 'auth'])->prefix('assessment')->name('assessment.')->g
     Route::get('term-schemes', [TermSchemeController::class, 'index'])->name('term-schemes.index');
     Route::post('term-schemes', [TermSchemeController::class, 'store'])->name('term-schemes.store');
     Route::post('term-schemes/defaults', [TermSchemeController::class, 'storeDefault'])->name('term-schemes.defaults.store');
+
+    Route::get('releases', [ResultReleaseController::class, 'index'])->name('releases.index');
+    Route::post('releases', [ResultReleaseController::class, 'store'])->middleware('throttle:30,1')->name('releases.store');
+    Route::post('releases/{release}/withdraw', [ResultReleaseController::class, 'withdraw'])->middleware('throttle:30,1')->name('releases.withdraw');
 
     Route::get('marks', [MarkController::class, 'index'])->name('marks.index');
     Route::get('absences', [MarkController::class, 'absences'])->name('absences.index');
