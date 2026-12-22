@@ -7,6 +7,7 @@ import { FilterChips } from '@/components/reports/filter-chips';
 import { SourceBadge } from '@/components/reports/source-badge';
 import { Toolbar } from '@/components/toolbar';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTableQuery } from '@/hooks/use-table-query';
 import AppLayout from '@/layouts/app-layout';
@@ -22,7 +23,8 @@ export default function ReportShow(props: ReportShowProps) {
     const path = `/reports/${report.group}/${report.key}`;
     const { busy, visit } = useTableQuery(path, query);
     const text = filters.find((f) => f.kind === 'text');
-    const selects = filters.filter((f) => f.kind !== 'text');
+    const dates = filters.filter((f) => f.kind === 'date');
+    const selects = filters.filter((f) => f.kind !== 'text' && f.kind !== 'date');
     const hasFilters = Object.keys(explicit).length > 0;
     const clear = () => visit(Object.fromEntries(filters.map((f) => [f.key, undefined])));
 
@@ -88,6 +90,20 @@ export default function ReportShow(props: ReportShowProps) {
                     resultCount={missing.length === 0 ? rows.total : undefined}
                     resultNoun="rows"
                 >
+                    {dates.map((f) => (
+                        <div key={f.key} className="flex flex-col gap-1">
+                            <label htmlFor={`filter-${f.key}`} className="text-muted-foreground text-xs">
+                                {f.label}
+                            </label>
+                            <Input
+                                id={`filter-${f.key}`}
+                                type="date"
+                                className="max-md:h-11"
+                                value={values[f.key] ?? ''}
+                                onChange={(e) => e.target.value && visit({ [f.key]: e.target.value })}
+                            />
+                        </div>
+                    ))}
                     {selects.map((f) => (
                         <Select
                             key={f.key}

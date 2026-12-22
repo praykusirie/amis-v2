@@ -20,8 +20,8 @@ use App\Modules\Reporting\Support\Sort;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * (c) The assessments a student was marked absent for, in one class and term. These are the absence marks of the marks sheets;
- * daily attendance does not exist until the attendance module, so this is not a register.
+ * (c) The assessments a student was marked absent for, in one class and term. These are the absence marks of the marks sheets,
+ * not the daily register (see the attendance reports next to it).
  */
 class AssessmentAbsences extends BaseReport
 {
@@ -42,7 +42,7 @@ class AssessmentAbsences extends BaseReport
 
     public function description(): string
     {
-        return 'Which students were marked absent for which assessment. Daily attendance reports come with the attendance module.';
+        return 'Which students were marked absent for which assessment. Daily attendance is in the other attendance reports.';
     }
 
     public function ability(): string
