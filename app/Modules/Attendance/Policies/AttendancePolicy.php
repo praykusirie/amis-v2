@@ -4,7 +4,9 @@ namespace App\Modules\Attendance\Policies;
 
 use App\Models\User;
 use App\Modules\Attendance\Support\AttendanceAccess;
+use App\Modules\Attendance\Support\StudentHistory;
 use App\Modules\Core\Models\SchoolClass;
+use App\Modules\Core\Models\Student;
 
 /** The register page works per class. Every answer comes from AttendanceAccess, the same place the class list is built. */
 class AttendancePolicy
@@ -20,6 +22,12 @@ class AttendancePolicy
         $class->loadMissing('yearGroup.section');
 
         return (new AttendanceAccess($user))->canView($class);
+    }
+
+    /** One student's history: the viewer must be allowed to open a class the student is on or was recorded in. */
+    public function viewHistory(User $user, Student $student): bool
+    {
+        return $user->is_active && $user->can('attendance.daily.view') && StudentHistory::canView($user, $student);
     }
 
     public function record(User $user, SchoolClass $class): bool

@@ -18,3 +18,9 @@ export function formatDateTime(value: string | null | undefined): string {
         hourCycle: 'h23',
     });
 }
+
+/** Time of day in school time, 24 hour. */
+export function formatTime(value: string | null | undefined): string {
+    if (!value) return '—';
+    return new Date(value).toLocaleTimeString('en-GB', { timeZone: 'Africa/Dar_es_Salaam', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+}

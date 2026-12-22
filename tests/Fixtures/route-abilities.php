@@ -89,6 +89,8 @@ return [
         'reports.exports.store' => ['kind' => 'exempt', 'reason' => 'needs files.download plus the report ability and scope; covered by ReportExportsTest'],
         'reports.exports.download' => ['kind' => 'exempt', 'reason' => 'signed URL plus owner and files.download; covered by ReportExportsTest'],
         'reports.exports.destroy' => ['kind' => 'exempt', 'reason' => 'owner plus files.download; covered by ReportExportsTest'],
+        'attendance.dashboard.index' => $any('attendance.daily.view'),
+        'attendance.students.history' => ['kind' => 'exempt', 'reason' => 'needs attendance.daily.view AND a class the student is on, not a role; covered by StudentHistoryTest'],
         'attendance.register.index' => $any('attendance.daily.view'),
         'attendance.register.store' => ['kind' => 'exempt', 'reason' => 'admin or class staff of that class, not a role; covered by AttendanceAccessMatrixTest and SaveRegisterTest'],
         'attendance.register.clear' => ['kind' => 'exempt', 'reason' => 'same ownership rules as saving, today only; covered by ClearRegisterTest'],

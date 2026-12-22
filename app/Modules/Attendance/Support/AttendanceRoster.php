@@ -19,14 +19,31 @@ class AttendanceRoster
     /** @return Collection<int, Student> sorted by name */
     public static function students(SchoolClass $class, Term $term, string $date): Collection
     {
-        $ids = Enrollment::where('class_id', $class->id)
-            ->where('academic_year_id', $term->academic_year_id)
+        $ids = self::onRoll([$class->id], $term->academic_year_id, $date)->pluck('student_id');
+
+        return Student::whereIn('id', $ids)->orderBy('first_name')->orderBy('last_name')->get();
+    }
+
+    /**
+     * The enrolments on the register of these classes on one date. The dashboard counts with this same query, so it cannot disagree with the register.
+     *
+     * @param  list<int>  $classIds
+     * @return Builder<Enrollment>
+     */
+    public static function onRoll(array $classIds, int $academicYearId, string $date): Builder
+    {
+        return Enrollment::whereIn('class_id', $classIds)
+            ->where('academic_year_id', $academicYearId)
             ->where('starts_on', '<=', $date)
             ->where(fn (Builder $q) => $q->whereNull('ends_on')
                 ->orWhere('ends_on', '>', $date)
-                ->orWhere(fn (Builder $q) => $q->where('status', 'left')->where('ends_on', '>=', $date)))
-            ->pluck('student_id');
+                ->orWhere(fn (Builder $q) => $q->where('status', 'left')->where('ends_on', '>=', $date)));
+    }
 
-        return Student::whereIn('id', $ids)->orderBy('first_name')->orderBy('last_name')->get();
+    /** The same rule for rows already loaded (week and month views count many days from one query). Keep in step with onRoll. @param  object{status: string, starts_on: string, ends_on: ?string}  $e */
+    public static function covers(object $e, string $date): bool
+    {
+        return $e->starts_on <= $date
+            && ($e->ends_on === null || $e->ends_on > $date || ($e->status === 'left' && $e->ends_on >= $date));
     }
 }

@@ -165,6 +165,7 @@ class AppShellTest extends TestCase
             'assessment.term-schemes.index',
             'assessment.grade-scales.index',
             'assessment.rating-scales.index',
+            'attendance.dashboard.index',
             'attendance.register.index',
             'attendance.closures.index',
             'reports.results',
