@@ -203,3 +203,35 @@ export interface SkillPageProps {
     grid: SkillGridData;
     selection: { class_id: number | null };
 }
+
+export interface ReleaseClassRow {
+    class_id: number;
+    name: string;
+    pupils: number;
+    pupils_with_marks: number;
+    pupils_without_marks: number;
+    subjects: number;
+    results: number;
+    frozen: number;
+}
+
+export interface ReleaseSectionRow {
+    id: number;
+    name: string;
+    state: 'not_released' | 'freezing' | 'released' | 'withdrawn' | 'failed';
+    release_id: number | null;
+    released_at: string | null;
+    withdrawn_at: string | null;
+    withdraw_reason: string | null;
+    classes: ReleaseClassRow[];
+    totals: { pupils: number; pupils_without_marks: number; results: number; frozen: number; classes_with_marks: number };
+    blocked: string | null;
+    can_release: boolean;
+    can_withdraw: boolean;
+}
+
+export interface ReleaseTermOption {
+    id: number;
+    label: string;
+    status: 'open' | 'closed';
+}
