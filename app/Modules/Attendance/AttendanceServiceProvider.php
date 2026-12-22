@@ -4,8 +4,10 @@ namespace App\Modules\Attendance;
 
 use App\Modules\Attendance\Console\PurgeTrashCommand;
 use App\Modules\Attendance\Models\DailyAttendance;
+use App\Modules\Attendance\Models\ReportAttendance;
 use App\Modules\Attendance\Models\SchoolClosure;
 use App\Modules\Attendance\Policies\AttendancePolicy;
+use App\Modules\Attendance\Policies\ReportAttendancePolicy;
 use App\Modules\Attendance\Policies\SchoolClosurePolicy;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Gate;
@@ -22,5 +24,6 @@ class AttendanceServiceProvider extends ServiceProvider
 
         Gate::policy(DailyAttendance::class, AttendancePolicy::class);
         Gate::policy(SchoolClosure::class, SchoolClosurePolicy::class);
+        Gate::policy(ReportAttendance::class, ReportAttendancePolicy::class);
     }
 }
