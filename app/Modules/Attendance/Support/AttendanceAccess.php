@@ -25,12 +25,15 @@ class AttendanceAccess
     /** @var list<string>|null */
     private ?array $leaderSections = null;
 
+    /** @var array<string, bool> */
+    private array $permitted = [];
+
     public function __construct(private User $user) {}
 
     /** Record, backfill or clear the register of this class: admins, its class staff, and a head inside their own sections. */
     public function canRecord(SchoolClass $class): bool
     {
-        return $this->user->is_active && $this->user->can('attendance.daily.manage')
+        return $this->user->is_active && $this->permits('attendance.daily.manage')
             && ($this->isAdmin() || isset($this->staffOf()[$class->id]) || $this->headOf($class) || $this->deputyOf($class));
     }
 
@@ -46,7 +49,7 @@ class AttendanceAccess
     {
         $code = $class->yearGroup->section->code;
         foreach (MarkAccess::DEPUTY_BANDS as $role => $band) {
-            if ($this->user->hasRole($role) && ($this->user->can('deputy.all_classes') ? in_array($code, ['lower_secondary', 'igcse', 'a_level'], true) : in_array($code, $band, true))) {
+            if ($this->user->hasRole($role) && ($this->permits('deputy.all_classes') ? in_array($code, ['lower_secondary', 'igcse', 'a_level'], true) : in_array($code, $band, true))) {
                 return true;
             }
         }
@@ -57,13 +60,13 @@ class AttendanceAccess
     /** Change a row that was already recorded on an earlier day (with a reason). */
     public function canCorrectPast(): bool
     {
-        return $this->user->is_active && $this->user->can('attendance.daily.manage') && $this->isAdmin();
+        return $this->user->is_active && $this->permits('attendance.daily.manage') && $this->isAdmin();
     }
 
     /** @param  SchoolClass  $class  with yearGroup.section loaded */
     public function canView(SchoolClass $class): bool
     {
-        if (! $this->user->is_active || ! $this->user->can('attendance.daily.view')) {
+        if (! $this->user->is_active || ! $this->permits('attendance.daily.view')) {
             return false;
         }
 
@@ -75,7 +78,7 @@ class AttendanceAccess
 
     public function canManageClosures(): bool
     {
-        return $this->user->is_active && $this->user->can('attendance.daily.manage') && $this->isAdmin();
+        return $this->user->is_active && $this->permits('attendance.daily.manage') && $this->isAdmin();
     }
 
     /** @return Collection<int, SchoolClass> active classes this person may open, in year order */
@@ -84,6 +87,12 @@ class AttendanceAccess
         return SchoolClass::with('yearGroup.section')->where('is_active', true)->get()
             ->filter(fn (SchoolClass $c) => $this->canView($c))
             ->sortBy(fn (SchoolClass $c) => [$c->yearGroup->section_id, $c->yearGroup->sort_order, $c->stream])->values();
+    }
+
+    /** One permission lookup per person, not one per class: the revoke check behind can() is a query, and the dashboard asks about every class. */
+    private function permits(string $permission): bool
+    {
+        return $this->permitted[$permission] ??= $this->user->can($permission);
     }
 
     private function isAdmin(): bool
@@ -113,7 +122,7 @@ class AttendanceAccess
                 $codes = [...$codes, ...$band];
             }
         }
-        if ($this->user->hasRole(['deputy_lower_secondary', 'deputy_upper_secondary']) && $this->user->can('deputy.all_classes')) {
+        if ($this->user->hasRole(['deputy_lower_secondary', 'deputy_upper_secondary']) && $this->permits('deputy.all_classes')) {
             $codes = [...$codes, 'early_years', 'primary', 'lower_secondary', 'igcse', 'a_level'];
         }
 

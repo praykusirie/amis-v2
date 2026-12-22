@@ -8,6 +8,7 @@ import {
     CalendarCog,
     CalendarDays,
     CalendarOff,
+    ChartColumn,
     ClipboardList,
     FileDown,
     FileSpreadsheet,
@@ -150,6 +151,13 @@ export const navigation: AppNavGroup[] = [
     {
         title: 'Attendance',
         items: [
+            {
+                title: 'Dashboard',
+                routeName: 'attendance.dashboard.index',
+                icon: ChartColumn,
+                permission: 'attendance.daily.view',
+                keywords: ['attendance dashboard', 'snapshot', 'unrecorded', 'absent', 'alerts', 'reception', 'week', 'month'],
+            },
             {
                 title: 'Attendance register',
                 routeName: 'attendance.register.index',

@@ -1,3 +1,4 @@
+import { StudentHistorySheet } from '@/components/attendance/student-history-sheet';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { FormField } from '@/components/form/form-field';
@@ -62,6 +63,7 @@ function RegisterPage({
     const [problem, setProblem] = useState<{ title: string; text: string } | null>(null);
     const [clearing, setClearing] = useState<{ student?: RegisterRow } | null>(null);
     const [restoring, setRestoring] = useState<TrashEntry | null>(null);
+    const [history, setHistory] = useState<{ id: number; name: string } | null>(null);
 
     const isToday = date === today;
     const editable = (r: RegisterRow) => can.record && (isToday || r.status === null || can.correct);
@@ -280,6 +282,14 @@ function RegisterPage({
                                                 {r.admission_number}
                                                 {r.status === null ? ' · Not recorded' : r.recorded_by ? ` · Saved by ${r.recorded_by}` : ''}
                                             </p>
+                                            <Button
+                                                variant="link"
+                                                className="h-auto p-0 text-xs max-md:h-11"
+                                                aria-label={`Attendance history of ${r.name}`}
+                                                onClick={() => setHistory({ id: r.student_id, name: r.name })}
+                                            >
+                                                History
+                                            </Button>
                                         </div>
                                         <ToggleGroup
                                             type="single"
@@ -400,6 +410,7 @@ function RegisterPage({
             </div>
 
             {unsaved.dialog}
+            <StudentHistorySheet student={history} onClose={() => setHistory(null)} />
             <ConfirmDialog
                 open={restoring !== null}
                 onOpenChange={(o) => !o && setRestoring(null)}

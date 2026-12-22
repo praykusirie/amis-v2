@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Attendance\Support\HomeCards;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -11,7 +12,9 @@ Route::get('/', function () {
 
 Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', function () {
-        return Inertia::render('dashboard');
+        return Inertia::render('dashboard', [
+            'attendance_cards' => Inertia::defer(fn () => app(HomeCards::class)->for(request()->user()), 'attendance'),
+        ]);
     })->name('dashboard');
 });
 
