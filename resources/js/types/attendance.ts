@@ -139,3 +139,30 @@ export interface HomeCard {
     href: string;
     action: string;
 }
+
+export type TotalsSource = 'auto' | 'manual' | 'legacy';
+
+export interface TotalsRow {
+    student_id: number;
+    name: string;
+    admission_number: string;
+    days_of_school: number | null;
+    days_absent: number | null;
+    days_of_school_source: TotalsSource | null;
+    days_absent_source: TotalsSource | null;
+    updated_by: string | null;
+    updated_at: string | null;
+}
+
+export interface TermTotalsPageProps {
+    classes: { id: number; name: string; section: string }[];
+    terms: { id: number; name: string }[];
+    class_id: number | null;
+    term_id: number | null;
+    state: 'ready' | 'no_class' | 'no_term' | 'no_students';
+    message: string | null;
+    rows: TotalsRow[];
+    locked: boolean;
+    can: { sync: boolean; edit: boolean; section: boolean };
+    section: { id: number; name: string } | null;
+}

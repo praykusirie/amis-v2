@@ -195,6 +195,7 @@ final class ReportSpec
         return match ($filter->kind) {
             'select' => in_array($value, array_column($filter->options, 'value'), true),
             'id' => ctype_digit($value) && (int) $value > 0 && strlen($value) < 12,
+            'date' => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m) === 1 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]),
             default => mb_strlen($value) <= 100,
         };
     }

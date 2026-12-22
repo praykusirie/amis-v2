@@ -3,13 +3,13 @@
 namespace App\Modules\Reporting\Support;
 
 /**
- * A typed filter. select: the value must be one of the options. id: a positive id whose scope the definition checks.
+ * A typed filter. select: the value must be one of the options. id: a positive id whose scope the definition checks. date: a real Y-m-d date.
  * text: free text up to 100 characters. A default is applied when the URL has no value.
  */
 final class Filter
 {
     /**
-     * @param  'select'|'id'|'text'  $kind
+     * @param  'select'|'id'|'text'|'date'  $kind
      * @param  list<array{value: string, label: string, group?: string, classes?: list<string>}>  $options
      */
     public function __construct(

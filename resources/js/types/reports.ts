@@ -11,7 +11,7 @@ export interface ReportFilterOption {
 export interface ReportFilter {
     key: string;
     label: string;
-    kind: 'select' | 'id' | 'text';
+    kind: 'select' | 'id' | 'text' | 'date';
     options: ReportFilterOption[];
     default: string | null;
     required: boolean;

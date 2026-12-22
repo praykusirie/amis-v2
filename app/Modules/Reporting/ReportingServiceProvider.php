@@ -8,7 +8,10 @@ use App\Modules\Reporting\Models\ReportExport;
 use App\Modules\Reporting\Policies\ReportExportPolicy;
 use App\Modules\Reporting\Policies\ReportPolicy;
 use App\Modules\Reporting\Reports\AssessmentAbsences;
+use App\Modules\Reporting\Reports\AttendanceRegisterRange;
+use App\Modules\Reporting\Reports\AttendanceSnapshotByDate;
 use App\Modules\Reporting\Reports\MarksSheet;
+use App\Modules\Reporting\Reports\StudentAttendanceHistory;
 use App\Modules\Reporting\Reports\StudentList;
 use App\Modules\Reporting\Reports\TeachingAssignments;
 use App\Modules\Reporting\Reports\TermResults;
@@ -20,7 +23,7 @@ use Illuminate\Support\ServiceProvider;
 class ReportingServiceProvider extends ServiceProvider
 {
     /** One line per report. A new report is a definition class plus its line here. */
-    public const REPORTS = [TermResults::class, MarksSheet::class, AssessmentAbsences::class, StudentList::class, TeachingAssignments::class];
+    public const REPORTS = [TermResults::class, MarksSheet::class, AssessmentAbsences::class, AttendanceRegisterRange::class, AttendanceSnapshotByDate::class, StudentAttendanceHistory::class, StudentList::class, TeachingAssignments::class];
 
     public function register(): void
     {
