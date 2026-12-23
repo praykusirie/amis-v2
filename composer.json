@@ -75,6 +75,11 @@
         "optimize-autoloader": true,
         "preferred-install": "dist",
         "sort-packages": true,
+        "audit": {
+            "ignore": {
+                "GHSA-84qc-g7hh-cwgg": "Staff-only XLSX upload DoS (openspout PKSA-fzw3-cjhk-3239); fix needs openspout 5 / PHP 8.4. Owner decision 2026-12-23. Upgrade planned after 4 Jan 2027; review by 2027-02-01."
+            }
+        },
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
