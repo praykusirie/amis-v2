@@ -72,3 +72,11 @@ export function postRatings(
 ): Promise<Outcome<RatingsResponse, ServerRating>> {
     return postJson<RatingsResponse, ServerRating>(path, body, 'You may not rate this class and subject.', 'The ratings could not be saved.');
 }
+
+/** One JSON post to the comment routes (save or suggest); the same failure kinds as marks. */
+export function postComments<Data>(
+    path: 'comments/class' | 'comments/subject' | 'comments/class/suggest' | 'comments/subject/suggest',
+    body: Record<string, unknown>,
+): Promise<Outcome<Data, never>> {
+    return postJson<Data, never>(path, body, 'You may not write comments for this class.', 'The comments could not be saved.');
+}

@@ -264,3 +264,55 @@ export interface CorrectionDetail {
     history: CorrectionHistoryRow[];
     latest: CorrectionHistoryRow | null;
 }
+
+export interface CommentClassOption {
+    id: number;
+    name: string;
+    level: 'primary' | 'secondary';
+    /** Subject comment pages only: the subjects the user may comment on in this class. */
+    subjects?: { id: number; name: string }[];
+}
+
+export interface CommentGridData {
+    state: 'ready' | 'no_selection' | 'no_students';
+    message: string | null;
+    editable: boolean;
+    level: 'primary' | 'secondary' | null;
+    limits: { notes_min: number; notes_max: number; field_max: number } | null;
+    students: {
+        id: number;
+        name: string;
+        admission_number: string;
+        cell: {
+            version: number;
+            class_teacher_notes: string | null;
+            strengths: string | null;
+            areas_for_improvement: string | null;
+            auto_comment: string | null;
+            comment_rule_id: number | null;
+        } | null;
+    }[];
+}
+
+export interface CommentPageProps {
+    classes: CommentClassOption[];
+    /** Why the class list is empty; null when it is not. */
+    note: string | null;
+    term: { id: number } | null;
+    grid: CommentGridData;
+    selection: { class_id: number | null; subject_id?: number | null };
+}
+
+export interface CommentRuleGrade {
+    label: string;
+    descriptor: string | null;
+    rule: { id: number; template_text: string; is_active: boolean } | null;
+}
+
+export interface CommentRuleScale {
+    id: number;
+    name: string;
+    version: number;
+    section: string | null;
+    grades: CommentRuleGrade[];
+}
