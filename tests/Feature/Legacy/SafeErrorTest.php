@@ -5,6 +5,7 @@ namespace Tests\Feature\Legacy;
 use App\Modules\Legacy\Support\SafeError;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\LegacyFixture;
 
 /** A failed legacy command prints the SQLSTATE, driver number and names, never SQL, bindings or values. */
 class SafeErrorTest extends TeachingTestCase
@@ -65,6 +66,7 @@ class SafeErrorTest extends TeachingTestCase
     {
         $this->assignments([[3, 1, 1, null]]);
         $this->teachingFoundation();
+        LegacyFixture::schemaChanged();
         DB::connection('legacy')->getSchemaBuilder()->drop('teacher_assignments');
 
         [$code, $out] = $this->v1('assignments');

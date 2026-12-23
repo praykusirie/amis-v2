@@ -86,6 +86,7 @@ class TeachingSafetyTest extends TeachingTestCase
         }
         $outputs[] = $this->applyStep('subjects', 'v1-subjects-review.csv', ['OPT' => 'no', 'VARIANT' => 'keep'])[1];
         $this->assertSame($before, $legacy(), 'the source tables are untouched');
+        LegacyFixture::schemaChanged();
         DB::connection('legacy')->getSchemaBuilder()->drop('teacher_assignments');
         $outputs[] = $this->v1('assignments')[1];
         $forced = end($outputs);
