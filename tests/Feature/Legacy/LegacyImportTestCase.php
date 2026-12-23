@@ -45,7 +45,6 @@ abstract class LegacyImportTestCase extends TestCase
 
     protected function tearDown(): void
     {
-        LegacyFixture::drop();
         foreach (glob($this->reviewDir.'/*') ?: [] as $f) {
             @unlink($f);
         }

@@ -21,11 +21,27 @@ final class LegacyFixture
         'Alice Teacher', 'alice@school.test', 'Pa Alpha', 'Jose Ngowi',
     ];
 
+    /** True once this process has built the lg_ tables and nothing has changed their shape since. */
+    private static bool $built = false;
+
+    /**
+     * Points the legacy connection at the test database and leaves every lg_ table EMPTY.
+     * The tables are built once per process; a test that changes their shape must call schemaChanged().
+     */
     public static function connect(): void
     {
         // PHP here has no sqlite driver, so the v1 copy lives in the test database under a table prefix (no name clashes).
         config(['database.connections.legacy' => ['prefix' => 'lg_'] + config('database.connections.'.config('database.default'))]);
         DB::purge('legacy');
+        if (self::$built) {
+            try {
+                self::empty();
+
+                return;
+            } catch (\Illuminate\Database\QueryException) {
+                // A table is missing or changed behind our back: rebuild everything below.
+            }
+        }
         self::drop();
         $s = Schema::connection('legacy');
         $s->create('academic_stages', fn (Blueprint $t) => [$t->integer('id'), $t->string('stage_key'), $t->string('stage_name')]);
@@ -53,6 +69,20 @@ final class LegacyFixture
         $s->create('report_attendance', fn (Blueprint $t) => [$t->integer('student_id'), $t->string('academic_year'), $t->string('term'), $t->integer('days_of_school')->nullable(), $t->integer('days_absent')->nullable()]);
         $s->create('report_comments', fn (Blueprint $t) => [$t->integer('id'), $t->integer('student_id'), $t->string('academic_year'), $t->string('term')]);
         $s->create('examination_submissions', fn (Blueprint $t) => [$t->integer('id'), $t->integer('reviewed_by')->nullable()]);
+        self::$built = true;
+    }
+
+    /** A test that drops or re-creates an lg_ table calls this, so the next connect() rebuilds all of them. */
+    public static function schemaChanged(): void
+    {
+        self::$built = false;
+    }
+
+    private static function empty(): void
+    {
+        foreach (self::TABLES as $t) {
+            DB::connection('legacy')->table($t)->delete();
+        }
     }
 
     public const TABLES = ['academic_stages', 'academic_years', 'terms', 'classes', 'users', 'user_permissions', 'homeroom_assignments', 'students', 'student_enrollments', 'trash_items', 'parent_accounts', 'parent_student_relations', 'tbl_students', 'tbl_guardians', 'subjects', 'teacher_assignments', 'student_subject_assignments', 'student_subjects', 'examination_submissions', 'assessment_scores', 'report_attendance', 'report_comments'];

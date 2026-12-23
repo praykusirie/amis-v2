@@ -194,6 +194,7 @@ class ProbeTest extends LegacyImportTestCase
     public function test_an_error_prints_the_class_only_never_the_message(): void
     {
         $this->seedV1Teaching();
+        LegacyFixture::schemaChanged();
         DB::connection('legacy')->getSchemaBuilder()->drop('classes');
         LegacyFixture::insert('students', ['id' => 5000, 'admission_no' => 'X', 'full_name' => 'Secret Person', 'class_id' => 1]);
         DB::connection('legacy')->statement('DROP TABLE lg_teacher_assignments');
