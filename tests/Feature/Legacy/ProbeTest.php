@@ -173,7 +173,8 @@ class ProbeTest extends LegacyImportTestCase
         $this->assertSame(1, Artisan::call('legacy:probe', ['--source' => 'v1', '--confirm-target' => 'amis_v2_real'], $out));
         $this->assertStringContainsString('REFUSED CONFIRM_TARGET_MISMATCH', $out->fetch());
 
-        config(['legacy.denied_targets' => TargetGuard::DENIED]);
+        // A parallel run connects to amis_v2_test_<n>, so the database in use joins the real list.
+        config(['legacy.denied_targets' => [...TargetGuard::DENIED, strtolower(TargetGuard::connectedDatabase())]]);
         [$code, $text] = $this->probe('v1');
         $this->assertSame(1, $code);
         $this->assertStringContainsString('REFUSED TARGET_NOT_ALLOWED', $text);
