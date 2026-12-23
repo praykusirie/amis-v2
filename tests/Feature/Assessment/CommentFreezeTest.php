@@ -120,10 +120,16 @@ class CommentFreezeTest extends TestCase
         $this->assertSame(self::NOTE, ReportComment::first()->class_teacher_notes);
     }
 
-    public function test_no_comment_route_or_page_exists_in_this_task(): void
+    /** Task 3.6 asserted there was no comment route at all; 4a adds the screens, so this now pins exactly those (no clear or delete route yet). */
+    public function test_the_only_comment_routes_are_the_4a_screens(): void
     {
-        $routes = collect(Route::getRoutes()->getRoutes())->filter(fn ($r) => str_contains($r->uri(), 'comment'));
+        $routes = collect(Route::getRoutes()->getRoutes())->filter(fn ($r) => str_contains($r->uri(), 'comment'))
+            ->map(fn ($r) => $r->getName())->sort()->values()->all();
 
-        $this->assertTrue($routes->isEmpty());
+        $this->assertSame([
+            'assessment.class-comments.index', 'assessment.class-comments.store', 'assessment.class-comments.suggest',
+            'assessment.comment-rules.index', 'assessment.comment-rules.store', 'assessment.comment-rules.update',
+            'assessment.subject-comments.index', 'assessment.subject-comments.store', 'assessment.subject-comments.suggest',
+        ], $routes);
     }
 }

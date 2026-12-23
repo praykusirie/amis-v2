@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Assessment\Http\Controllers\ClassCommentController;
+use App\Modules\Assessment\Http\Controllers\CommentRuleController;
 use App\Modules\Assessment\Http\Controllers\CpaController;
 use App\Modules\Assessment\Http\Controllers\GradeScaleController;
 use App\Modules\Assessment\Http\Controllers\MarkController;
@@ -8,6 +10,7 @@ use App\Modules\Assessment\Http\Controllers\ResultCorrectionController;
 use App\Modules\Assessment\Http\Controllers\ResultReleaseController;
 use App\Modules\Assessment\Http\Controllers\SchemeController;
 use App\Modules\Assessment\Http\Controllers\SkillController;
+use App\Modules\Assessment\Http\Controllers\SubjectCommentController;
 use App\Modules\Assessment\Http\Controllers\TermSchemeController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,6 +37,18 @@ Route::middleware(['web', 'auth'])->prefix('assessment')->name('assessment.')->g
     Route::post('releases', [ResultReleaseController::class, 'store'])->middleware('throttle:30,1')->name('releases.store');
     Route::post('releases/{release}/retry', [ResultReleaseController::class, 'retry'])->middleware('throttle:30,1')->name('releases.retry');
     Route::post('releases/{release}/withdraw', [ResultReleaseController::class, 'withdraw'])->middleware('throttle:30,1')->name('releases.withdraw');
+
+    // Comment rules are switched off, never deleted: there is no destroy route.
+    Route::get('comment-rules', [CommentRuleController::class, 'index'])->name('comment-rules.index');
+    Route::post('comment-rules', [CommentRuleController::class, 'store'])->middleware('throttle:30,1')->name('comment-rules.store');
+    Route::put('comment-rules/{rule}', [CommentRuleController::class, 'update'])->middleware('throttle:30,1')->name('comment-rules.update');
+
+    Route::get('comments/class', [ClassCommentController::class, 'index'])->name('class-comments.index');
+    Route::post('comments/class', [ClassCommentController::class, 'store'])->middleware('throttle:60,1')->name('class-comments.store');
+    Route::post('comments/class/suggest', [ClassCommentController::class, 'suggest'])->middleware('throttle:30,1')->name('class-comments.suggest');
+    Route::get('comments/subject', [SubjectCommentController::class, 'index'])->name('subject-comments.index');
+    Route::post('comments/subject', [SubjectCommentController::class, 'store'])->middleware('throttle:60,1')->name('subject-comments.store');
+    Route::post('comments/subject/suggest', [SubjectCommentController::class, 'suggest'])->middleware('throttle:30,1')->name('subject-comments.suggest');
 
     Route::get('corrections', [ResultCorrectionController::class, 'index'])->name('corrections.index');
     Route::post('corrections', [ResultCorrectionController::class, 'store'])->middleware('throttle:60,1')->name('corrections.store');
