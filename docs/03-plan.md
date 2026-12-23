@@ -129,5 +129,6 @@ v1 permission import strategy:
 ## Phase 14 – Hardening and go-live (2–3 weeks)
 Security review (OWASP checklist), performance pass, accessibility pass, backups and restore test,
 staging UAT with teachers, parallel run, final import, domain switch, monitoring.
+- [ ] Upgrade openspout to 5.x with PHP 8.4 on dev and server, retest imports, the Term 1 importer and exports, then remove the `composer.json` audit ignore for GHSA-84qc-g7hh-cwgg (review by 2027-02-01).
 TODO (from 0.7a): extend Content-Security-Policy with a strict `script-src` directive (requires
 inventory of all inline scripts and CDN origins; deferred until the UI is stable).
