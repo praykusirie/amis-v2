@@ -10,6 +10,7 @@ use App\Modules\Assessment\Models\SchemeComponent;
 use App\Modules\Assessment\Models\SchemeReportSubject;
 use App\Modules\Assessment\Services\CalculationService;
 use App\Modules\Assessment\Services\EntryWindow;
+use App\Modules\Assessment\Services\ReleaseGuard;
 use App\Modules\Assessment\Services\ResolveTermScheme;
 use App\Modules\Assessment\Support\EntryKinds;
 use App\Modules\Assessment\Support\MarkRoster;
@@ -74,6 +75,7 @@ abstract class MarkWriteAction
                 $this->refuse('subject_id', 'This subject is not taught in this class.');
             }
 
+            app(ReleaseGuard::class)->assertMarksOpen($levelTerm->id, (int) $section->id);
             app(EntryWindow::class)->assertOpen($levelTerm->id, $actor);
 
             $link = $this->schemes->resolve($levelTerm, $class->yearGroup, 'numeric', $actor->id);

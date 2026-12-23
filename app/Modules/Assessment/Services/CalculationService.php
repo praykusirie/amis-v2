@@ -32,6 +32,24 @@ class CalculationService
             $results[$s->student_id][$s->subject_id] = $this->frozen($s);
         }
 
+        foreach ($this->liveResults($levelTermId, $studentIds) as $studentId => $subjects) {
+            foreach ($subjects as $subjectId => $result) {
+                $results[$studentId][$subjectId] ??= $result;
+            }
+        }
+
+        return $results;
+    }
+
+    /**
+     * Computed from the scores whatever snapshots exist: what a correction freezes as the next version.
+     *
+     * @param  list<int>  $studentIds
+     * @return array<int, array<int, array<string, mixed>>> student id => subject id => result
+     */
+    public function liveResults(int $levelTermId, array $studentIds): array
+    {
+        $results = [];
         $scores = NumericScore::with('component.version.components', 'component.version.gradeScale.bands', 'component.version.scheme')
             ->where('level_term_id', $levelTermId)
             ->whereIn('student_id', $studentIds)
@@ -39,7 +57,7 @@ class CalculationService
 
         foreach ($scores->groupBy(['student_id', 'subject_id']) as $studentId => $subjects) {
             foreach ($subjects as $subjectId => $rows) {
-                $results[$studentId][$subjectId] ??= $this->computed($rows);
+                $results[$studentId][$subjectId] = $this->computed($rows);
             }
         }
 
