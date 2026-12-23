@@ -34,6 +34,12 @@ class ResultReleasePolicy
         return $this->release($user, $release->levelTerm, $release->section);
     }
 
+    /** Try the freeze again: the same right as releasing and withdrawing. */
+    public function retry(User $user, ResultRelease $release): bool
+    {
+        return $this->withdraw($user, $release);
+    }
+
     private function inScope(User $user, Section $section): bool
     {
         if ($user->hasRole(['super_admin', 'admin'])) {

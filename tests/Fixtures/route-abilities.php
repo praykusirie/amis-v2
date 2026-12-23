@@ -113,6 +113,7 @@ return [
         'assessment.marks.clear' => ['kind' => 'exempt', 'reason' => 'same ownership rules as saving; covered by ClearMarksTest'],
         'assessment.releases.index' => $ability('roles', ['super_admin', 'admin', 'head_of_primary', 'head_of_secondary', 'deputy_lower_secondary', 'deputy_upper_secondary']),
         'assessment.releases.store' => ['kind' => 'exempt', 'reason' => 'named roles by section scope, not a permission; covered by ReleaseAccessTest'],
+        'assessment.releases.retry' => ['kind' => 'exempt', 'reason' => 'same section rule as release; covered by ReleaseAccessTest and FreezeJobTest'],
         'assessment.releases.withdraw' => ['kind' => 'exempt', 'reason' => 'same section rule as release, with a reason; covered by ReleaseAccessTest and WithdrawReleaseTest'],
         'assessment.schemes.index' => $any('settings.manage'),
         'assessment.schemes.create' => $any('settings.manage'),

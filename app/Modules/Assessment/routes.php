@@ -31,6 +31,7 @@ Route::middleware(['web', 'auth'])->prefix('assessment')->name('assessment.')->g
 
     Route::get('releases', [ResultReleaseController::class, 'index'])->name('releases.index');
     Route::post('releases', [ResultReleaseController::class, 'store'])->middleware('throttle:30,1')->name('releases.store');
+    Route::post('releases/{release}/retry', [ResultReleaseController::class, 'retry'])->middleware('throttle:30,1')->name('releases.retry');
     Route::post('releases/{release}/withdraw', [ResultReleaseController::class, 'withdraw'])->middleware('throttle:30,1')->name('releases.withdraw');
 
     Route::get('marks', [MarkController::class, 'index'])->name('marks.index');

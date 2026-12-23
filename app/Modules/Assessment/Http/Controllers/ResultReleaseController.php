@@ -5,8 +5,10 @@ namespace App\Modules\Assessment\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Assessment\Actions\ReleaseSectionResultsAction;
+use App\Modules\Assessment\Actions\RetryFreezeAction;
 use App\Modules\Assessment\Actions\WithdrawReleaseAction;
 use App\Modules\Assessment\Http\Requests\ReleaseSectionRequest;
+use App\Modules\Assessment\Http\Requests\RetryFreezeRequest;
 use App\Modules\Assessment\Http\Requests\WithdrawReleaseRequest;
 use App\Modules\Assessment\Models\ResultRelease;
 use App\Modules\Assessment\Support\EntryKinds;
@@ -58,6 +60,17 @@ class ResultReleaseController extends Controller
         return back()->with('message', 'Results released.');
     }
 
+    public function retry(RetryFreezeRequest $request, ResultRelease $release, RetryFreezeAction $action): RedirectResponse
+    {
+        try {
+            $action->execute($release, $request->user());
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['release' => $e->getMessage()]);
+        }
+
+        return back()->with('message', 'Freezing started again.');
+    }
+
     public function withdraw(WithdrawReleaseRequest $request, ResultRelease $release, WithdrawReleaseAction $action): RedirectResponse
     {
         try {
@@ -86,17 +99,12 @@ class ResultReleaseController extends Controller
             /** @var ResultRelease|null $release */
             $release = $releases->get($section->id);
             $classes = ReleaseCounts::classes($levelTerm, $section);
-            $unfrozen = ReleaseCounts::unfrozen($levelTerm->id, $section->id);
             $state = match (true) {
                 $release === null => 'not_released',
                 $release->withdrawn_at !== null => 'withdrawn',
                 default => $release->status,
             };
-            $blocked = match (true) {
-                $levelTerm->status !== 'closed' => 'Close the term before releasing results.',
-                $unfrozen > 0 => 'Some results are not frozen yet, so this section cannot be released.',
-                default => null,
-            };
+            $blocked = $levelTerm->status !== 'closed' ? 'Close the term before releasing results.' : null;
             $rows[] = [
                 'id' => $section->id,
                 'name' => $section->name,
@@ -113,6 +121,9 @@ class ResultReleaseController extends Controller
                     'frozen' => array_sum(array_column($classes, 'frozen')),
                     'classes_with_marks' => count(array_filter($classes, fn (array $c) => $c['results'] > 0)),
                 ],
+                'progress' => $release === null || $release->status === 'released' ? null : ['total' => $release->pupils_total, 'done' => $release->pupils_done, 'results' => $release->snapshots_written],
+                'not_frozen' => $release?->status === 'released' ? $release->skipped_not_calculable : null,
+                'can_retry' => $release !== null && RetryFreezeAction::canRetry($release) && $user->can('retry', $release),
                 'blocked' => in_array($state, ['not_released', 'withdrawn'], true) ? $blocked : null,
                 'can_release' => in_array($state, ['not_released', 'withdrawn'], true) && $blocked === null,
                 'can_withdraw' => $release !== null && $state !== 'withdrawn' && $release->status !== 'failed' && $user->can('withdraw', $release),

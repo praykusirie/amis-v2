@@ -9,6 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
@@ -81,16 +82,36 @@ function WithdrawDialog({ section, onClose }: { section: ReleaseSectionRow; onCl
     );
 }
 
+function FreezePanel({ progress, stale }: { progress: NonNullable<ReleaseSectionRow['progress']>; stale: boolean }) {
+    const percent = progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100);
+
+    return (
+        <div role="status" className="space-y-2 rounded-lg border p-3 text-sm">
+            <p className="font-medium">
+                Freezing results: {progress.done} of {progress.total} pupils
+            </p>
+            <Progress value={percent} aria-label="Freezing progress" />
+            <p className="text-muted-foreground">
+                {stale
+                    ? 'This has not moved for a while. Try again to restart it.'
+                    : 'Parents see nothing until every result is frozen. You may leave this page; it keeps going and updates here.'}
+            </p>
+        </div>
+    );
+}
+
 function SectionCard({
     section,
     termLabel,
     onRelease,
     onWithdraw,
+    onRetry,
 }: {
     section: ReleaseSectionRow;
     termLabel: string;
     onRelease: () => void;
     onWithdraw: () => void;
+    onRetry: () => void;
 }) {
     const state = STATES[section.state];
     const t = section.totals;
@@ -128,6 +149,24 @@ function SectionCard({
                         <dd className="text-lg font-semibold tabular-nums">{t.pupils_without_marks}</dd>
                     </div>
                 </dl>
+                {section.state === 'freezing' && section.progress && <FreezePanel progress={section.progress} stale={section.can_retry} />}
+                {section.state === 'failed' && (
+                    <Alert variant="destructive">
+                        <CircleAlert aria-hidden />
+                        <AlertTitle>Freezing stopped</AlertTitle>
+                        <AlertDescription>
+                            Parents cannot see these results yet.{' '}
+                            {section.can_retry ? 'Try again; what is already frozen is kept.' : 'Ask an administrator to try again.'}
+                        </AlertDescription>
+                    </Alert>
+                )}
+                {section.state === 'released' && section.not_frozen ? (
+                    <Alert>
+                        <Info aria-hidden />
+                        <AlertTitle>{section.not_frozen} results could not be frozen</AlertTitle>
+                        <AlertDescription>Parents do not see them. They are usually results marked under two scheme versions.</AlertDescription>
+                    </Alert>
+                ) : null}
                 <p className="text-muted-foreground flex items-start gap-2 text-sm">
                     <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
                     Missing marks do not stop a release. They are shown so you know what parents will not see.
@@ -163,12 +202,17 @@ function SectionCard({
                     </div>
                 )}
             </CardContent>
-            {(section.state === 'not_released' || section.state === 'withdrawn' || section.can_withdraw) && (
+            {(section.state === 'not_released' || section.state === 'withdrawn' || section.can_withdraw || section.can_retry) && (
                 <CardFooter className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-end">
                     {section.blocked && (section.state === 'not_released' || section.state === 'withdrawn') && (
                         <p id={`blocked-${section.id}`} className="text-muted-foreground flex items-center gap-2 text-sm sm:mr-auto">
                             <CircleAlert className="size-4 shrink-0" aria-hidden /> {section.blocked}
                         </p>
+                    )}
+                    {section.can_retry && (
+                        <Button onClick={onRetry} className="max-md:h-11">
+                            Try again
+                        </Button>
                     )}
                     {section.can_withdraw && (
                         <Button variant="outline" onClick={onWithdraw} className="max-md:h-11">
@@ -201,6 +245,15 @@ export default function ReleasesIndex({ terms, selected, sections }: Props) {
         const stop = router.on('finish', () => setLoading(false));
         return stop;
     }, []);
+
+    const freezing = sections.some((s) => s.state === 'freezing');
+    useEffect(() => {
+        if (!freezing) {
+            return;
+        }
+        const timer = setInterval(() => router.reload({ only: ['sections'] }), 3000);
+        return () => clearInterval(timer);
+    }, [freezing]);
 
     function chooseTerm(id: string) {
         router.get('/assessment/releases', { level_term: id }, { preserveState: true, onStart: () => setLoading(true) });
@@ -262,6 +315,7 @@ export default function ReleasesIndex({ terms, selected, sections }: Props) {
                                     termLabel={selected.label}
                                     onRelease={() => setReleasing(s)}
                                     onWithdraw={() => setWithdrawing(s)}
+                                    onRetry={() => router.post(`/assessment/releases/${s.release_id}/retry`, {}, { preserveScroll: true })}
                                 />
                             ))
                         )}
@@ -274,7 +328,7 @@ export default function ReleasesIndex({ terms, selected, sections }: Props) {
                     open
                     onOpenChange={(open) => !open && setReleasing(null)}
                     title={`Release ${releasing.name} results?`}
-                    description={`${selected.label}. Parents of ${releasing.totals.pupils} pupils will be able to see the results that exist now. ${releasing.totals.pupils_without_marks} pupils have no marks yet.`}
+                    description={`${selected.label}. Results are frozen first, then parents of ${releasing.totals.pupils} pupils can see them. ${releasing.totals.pupils_without_marks} pupils have no marks yet.`}
                     confirmLabel="Release results"
                     cancelLabel="Not yet"
                     onConfirm={() =>
