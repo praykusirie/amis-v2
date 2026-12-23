@@ -79,6 +79,7 @@ Templates per section; queued PDF generation and class zips; homeroom comment re
 publish; email/SMS dispatch with logs and retries; signed parent download links.
 
 - [x] 4a Comment screens: rules admin screen (3.6b), class and subject comment grids, read-only auto-suggest.
+- [ ] chore suite-speed: memory limit in phpunit.xml and the hook, v1 fixture built once per process (suite 892 s to 780 s).
 - [ ] 4a2 Import v1 `comment_rules` (rules only, run by the owner).
 - [ ] 4b Templates (7 layouts), assets, single-card PDF; the Dompdf timing test comes first.
 - [ ] 4c Class generation job, zips, progress screen.
