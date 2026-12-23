@@ -239,3 +239,28 @@ export interface ReleaseTermOption {
     label: string;
     status: 'open' | 'closed';
 }
+
+export interface CorrectionCell {
+    component_id: number;
+    label: string;
+    value: number | null;
+    version: number;
+}
+
+export interface CorrectionHistoryRow {
+    version: number;
+    at: string | null;
+    by: string | null;
+    reason: string | null;
+    changes: { component_id: number; label: string; old: number | null; new: number }[];
+    final: number | null;
+    grade: string | null;
+}
+
+export interface CorrectionDetail {
+    student: { id: number; name: string; admission_number: string | null; class: string };
+    subject_id: number;
+    cells: CorrectionCell[];
+    history: CorrectionHistoryRow[];
+    latest: CorrectionHistoryRow | null;
+}

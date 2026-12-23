@@ -126,6 +126,13 @@ export const navigation: AppNavGroup[] = [
                 keywords: ['release', 'publish', 'withdraw', 'parents', 'freeze', 'results'],
             },
             {
+                title: 'Correct Results',
+                routeName: 'assessment.corrections.index',
+                icon: ShieldCheck,
+                permission: 'level_terms.manage',
+                keywords: ['correct', 'correction', 'fix', 'mistake', 'released', 'marks', 'version'],
+            },
+            {
                 title: 'Assessment Schemes',
                 routeName: 'assessment.schemes.index',
                 icon: Calculator,

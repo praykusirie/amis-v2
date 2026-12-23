@@ -10,6 +10,19 @@ use App\Modules\Assessment\Models\ResultRelease;
  */
 class ReleaseGuard
 {
+    /**
+     * Marks of a released section change only through a correction (a new snapshot version), so the grid is refused even inside an edit
+     * window and even after a withdrawal: the snapshots stay the truth, and a live score must not drift from them.
+     *
+     * @throws EntryLockedException
+     */
+    public function assertMarksOpen(int $levelTermId, int $sectionId): void
+    {
+        if (ResultRelease::where(['level_term_id' => $levelTermId, 'section_id' => $sectionId])->whereIn('status', ['freezing', 'released'])->exists()) {
+            throw new EntryLockedException('Results are released. Use a correction.');
+        }
+    }
+
     /** @throws EntryLockedException */
     public function assertNotReleased(int $levelTermId, int $sectionId): void
     {

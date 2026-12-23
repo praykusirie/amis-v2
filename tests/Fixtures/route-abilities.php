@@ -112,6 +112,8 @@ return [
         'assessment.marks.absence' => ['kind' => 'exempt', 'reason' => 'primary homeroom, assistant and leaders by class, not a role; covered by AbsenceTest and PrimaryAccessTest'],
         'assessment.marks.clear' => ['kind' => 'exempt', 'reason' => 'same ownership rules as saving; covered by ClearMarksTest'],
         'assessment.releases.index' => $ability('roles', ['super_admin', 'admin', 'head_of_primary', 'head_of_secondary', 'deputy_lower_secondary', 'deputy_upper_secondary']),
+        'assessment.corrections.index' => $ability('roles', ['super_admin', 'admin', 'head_of_primary', 'head_of_secondary', 'deputy_lower_secondary', 'deputy_upper_secondary']),
+        'assessment.corrections.store' => ['kind' => 'exempt', 'reason' => 'named roles by section scope plus results.save, re-checked in the action; covered by CorrectionAccessTest'],
         'assessment.releases.store' => ['kind' => 'exempt', 'reason' => 'named roles by section scope, not a permission; covered by ReleaseAccessTest'],
         'assessment.releases.retry' => ['kind' => 'exempt', 'reason' => 'same section rule as release; covered by ReleaseAccessTest and FreezeJobTest'],
         'assessment.releases.withdraw' => ['kind' => 'exempt', 'reason' => 'same section rule as release, with a reason; covered by ReleaseAccessTest and WithdrawReleaseTest'],

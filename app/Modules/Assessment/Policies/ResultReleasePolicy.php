@@ -40,12 +40,15 @@ class ResultReleasePolicy
         return $this->withdraw($user, $release);
     }
 
-    private function inScope(User $user, Section $section): bool
+    public function inScope(User $user, Section $section): bool
     {
         if ($user->hasRole(['super_admin', 'admin'])) {
             return true;
         }
-        if ($user->hasRole(['head_of_primary', 'head_of_secondary']) && $user->sections()->whereKey($section->id)->exists()) {
+        // A head holds their own level only, even if the section list says more.
+        $level = EntryKinds::level($section->code);
+        $head = ($level === 'primary' && $user->hasRole('head_of_primary')) || ($level === 'secondary' && $user->hasRole('head_of_secondary'));
+        if ($head && $user->sections()->whereKey($section->id)->exists()) {
             return true;
         }
         foreach (MarkAccess::DEPUTY_BANDS as $role => $band) {
