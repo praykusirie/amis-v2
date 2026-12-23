@@ -44,6 +44,11 @@ test('a dirty PHP file alone still triggers the suite', (r) => { r.write('app/Se
 test('a changed test file triggers the suite', (r) => { r.write('tests/OldTest.php', '<?php // t\n'); r.git('add', '-A'); r.git('commit', '-q', '-m', 't'); hook(r, 'git push origin task/x'); eq(suiteRuns(r), 1); });
 test('missing base ref: runs the suite (fail safe)', (r) => { r.git('update-ref', '-d', 'refs/remotes/origin/master'); hook(r, 'git push origin task/x'); eq(suiteRuns(r), 1); });
 test('non-Bash tool input is ignored', (r) => { const o = r.runHook('pre-push-check.mjs', JSON.stringify({ tool_name: 'Read', tool_input: { command: 'git push' } })); eq(decision(o), 'allow'); eq(suiteRuns(r), 0); });
+test('default suite runs in parallel with 4 processes', () => {
+  const src = readFileSync(new URL('../../.claude/hooks/pre-push-check.mjs', import.meta.url), 'utf8');
+  ok(/'--parallel', '--processes=4'/.test(src), 'default suite is not parallel');
+  ok(/SUITE_TIMEOUT_MS = 800000/.test(src), 'limit changed');
+});
 test('default suite memory limit matches phpunit.xml', () => {
   const here = (f) => readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
   const xml = here('phpunit.xml').match(/<ini name="memory_limit" value="([^"]+)"/)?.[1];
