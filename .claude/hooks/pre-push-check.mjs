@@ -4,7 +4,7 @@
 //  - Only fires when a command segment starts with `git push` or `gh pr create` (text inside echo/commit messages does not).
 //  - Skips the suite when nothing PHP-relevant differs from the base branch (docs, skills, hook scripts only).
 //  - A pass is cached against HEAD plus the content of dirty files, so a repeated push right after a green run is free.
-//  - Suite time is about 350 to 480 s on the dev PC (1,288 tests, 2026-12-18); the limit is 600 s (user-approved 2026-12-18, was 420 s). The settings.json hook timeout (630 s) must stay above it.
+//  - Suite time is about 890 s on the dev PC (1,961 tests, 2026-12-23; was 350 to 480 s at 1,288 tests). The dev PC php.ini caps memory at 128M and the run peaks near 200 MB, so the suite command passes memory_limit=512M (same value as phpunit.xml); the limit is 600 s (user-approved 2026-12-18, was 420 s). The settings.json hook timeout (630 s) must stay above it.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -26,7 +26,7 @@ const deny = (reason) => {
   process.exit(0);
 };
 
-const suite = loadOverride().suite ?? ['php', 'artisan', 'test', '--compact'];
+const suite = loadOverride().suite ?? ['php', '-d', 'memory_limit=512M', 'artisan', 'test', '--compact'];
 const timeoutMs = Number(argValue('timeout-ms') ?? SUITE_TIMEOUT_MS);
 const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8' }).trim(); } catch { return null; } };
 
@@ -42,7 +42,7 @@ try { if (JSON.parse(readFileSync(CACHE, 'utf8')).key === key) process.exit(0); 
 
 const [bin, ...args] = suite;
 const r = await run(bin, args, { timeoutMs });
-if (r.timedOut) deny(`Full test suite did not finish within ${Math.round(timeoutMs / 1000)} s (measured: about 250 to 320 s on the dev PC), so the push was not allowed. Run it yourself and look for a hang: php artisan test --compact`);
+if (r.timedOut) deny(`Full test suite did not finish within ${Math.round(timeoutMs / 1000)} s (measured: about 890 s on the dev PC at 1,961 tests), so the push was not allowed. Run it yourself and look for a hang: php artisan test --compact`);
 if (r.code !== 0) deny(`Full test suite failed, push blocked. Fix these, then push again:\n\n${tail(r.out)}`);
 
 mkdirSync('.claude', { recursive: true });
