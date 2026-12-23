@@ -2,6 +2,7 @@
 
 namespace Tests\Support;
 
+use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -38,7 +39,7 @@ final class LegacyFixture
                 self::empty();
 
                 return;
-            } catch (\Illuminate\Database\QueryException) {
+            } catch (QueryException) {
                 // A table is missing or changed behind our back: rebuild everything below.
             }
         }
