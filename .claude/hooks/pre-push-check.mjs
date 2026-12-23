@@ -4,13 +4,13 @@
 //  - Only fires when a command segment starts with `git push` or `gh pr create` (text inside echo/commit messages does not).
 //  - Skips the suite when nothing PHP-relevant differs from the base branch (docs, skills, hook scripts only).
 //  - A pass is cached against HEAD plus the content of dirty files, so a repeated push right after a green run is free.
-//  - Suite time is about 890 s on the dev PC (1,961 tests, 2026-12-23; was 350 to 480 s at 1,288 tests). The dev PC php.ini caps memory at 128M and the run peaks near 200 MB, so the suite command passes memory_limit=512M (same value as phpunit.xml); the limit is 900 s (user-approved 2026-12-23, was 600 s). The settings.json hook timeout (930 s) must stay above it.
+//  - The suite runs in parallel (--parallel --processes=4, one amis_v2_test_<n> database per worker; the owner granted amis_app rights on amis_v2_test_%). Measured 2026-12-24 on the dev PC: 657 to 717 s for 1,965 tests (sequential: 780 s). php.ini caps memory at 128M and a run peaks near 200 MB, so the command passes memory_limit=512M (same value as phpunit.xml). The limit is 800 s (user: the 900 s of 2026-12-23 was temporary); do not raise it without asking. The settings.json hook timeout (830 s) must stay above it.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { run, tail, dirtyFiles, isIgnoredDir, contentHash, loadOverride, argValue } from './lib/run.mjs';
 
-export const SUITE_TIMEOUT_MS = 900000;
+export const SUITE_TIMEOUT_MS = 800000;
 const CACHE = '.claude/.prepush-pass.json';
 
 let input = {};
@@ -26,7 +26,7 @@ const deny = (reason) => {
   process.exit(0);
 };
 
-const suite = loadOverride().suite ?? ['php', '-d', 'memory_limit=512M', 'artisan', 'test', '--compact'];
+const suite = loadOverride().suite ?? ['php', '-d', 'memory_limit=512M', 'artisan', 'test', '--parallel', '--processes=4', '--compact'];
 const timeoutMs = Number(argValue('timeout-ms') ?? SUITE_TIMEOUT_MS);
 const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8' }).trim(); } catch { return null; } };
 
@@ -42,7 +42,7 @@ try { if (JSON.parse(readFileSync(CACHE, 'utf8')).key === key) process.exit(0); 
 
 const [bin, ...args] = suite;
 const r = await run(bin, args, { timeoutMs });
-if (r.timedOut) deny(`Full test suite did not finish within ${Math.round(timeoutMs / 1000)} s (measured: about 890 s on the dev PC at 1,961 tests), so the push was not allowed. Run it yourself and look for a hang: php artisan test --compact`);
+if (r.timedOut) deny(`Full test suite did not finish within ${Math.round(timeoutMs / 1000)} s (measured: 657 to 717 s on the dev PC at 1,965 tests, run in parallel), so the push was not allowed. Run it yourself and look for a hang: php artisan test --parallel --processes=4 --compact`);
 if (r.code !== 0) deny(`Full test suite failed, push blocked. Fix these, then push again:\n\n${tail(r.out)}`);
 
 mkdirSync('.claude', { recursive: true });

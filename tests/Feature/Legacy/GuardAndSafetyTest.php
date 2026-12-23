@@ -15,7 +15,8 @@ class GuardAndSafetyTest extends LegacyImportTestCase
 {
     public function test_the_real_guard_refuses_the_test_database_even_when_confirmed(): void
     {
-        config(['legacy.denied_targets' => TargetGuard::DENIED]);
+        // A parallel run connects to amis_v2_test_<n>, so the database in use joins the real list.
+        config(['legacy.denied_targets' => [...TargetGuard::DENIED, strtolower(TargetGuard::connectedDatabase())]]);
         $before = $this->snapshot();
 
         [$code, $out] = $this->v1('structure', true);
