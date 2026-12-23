@@ -78,7 +78,7 @@ Exit: secondary finals match v1 calculations on a sample; primary matches the Ap
 Templates per section; queued PDF generation and class zips; homeroom comment required; approval;
 publish; email/SMS dispatch with logs and retries; signed parent download links.
 
-- [ ] 4a Comment screens: rules admin screen (3.6b), class and subject comment grids, read-only auto-suggest.
+- [x] 4a Comment screens: rules admin screen (3.6b), class and subject comment grids, read-only auto-suggest.
 - [ ] 4a2 Import v1 `comment_rules` (rules only, run by the owner).
 - [ ] 4b Templates (7 layouts), assets, single-card PDF; the Dompdf timing test comes first.
 - [ ] 4c Class generation job, zips, progress screen.
