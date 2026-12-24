@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Reporting\Http\Controllers\ReportBrandingController;
+use App\Modules\Reporting\Http\Controllers\ReportCardController;
 use App\Modules\Reporting\Http\Controllers\ReportController;
 use App\Modules\Reporting\Http\Controllers\ReportExportController;
 use App\Modules\Reporting\Support\ReportGroup;
@@ -18,6 +19,10 @@ Route::middleware(['web', 'auth'])->prefix('reports')->group(function () {
     Route::post('branding/assets', [ReportBrandingController::class, 'storeAsset'])->middleware('throttle:20,1')->name('reports.branding.assets.store');
     Route::get('branding/assets/{asset}', [ReportBrandingController::class, 'showAsset'])->name('reports.branding.assets.show');
     Route::delete('branding/assets/{asset}', [ReportBrandingController::class, 'destroyAsset'])->name('reports.branding.assets.destroy');
+
+    Route::get('cards', [ReportCardController::class, 'index'])->name('reports.cards.index');
+    Route::post('cards', [ReportCardController::class, 'store'])->middleware('throttle:20,1')->name('reports.cards.store');
+    Route::get('cards/{card}/pdf', [ReportCardController::class, 'pdf'])->name('reports.cards.pdf');
 
     $groups = array_map(fn (ReportGroup $g) => $g->value, ReportGroup::cases());
     foreach ($groups as $group) {

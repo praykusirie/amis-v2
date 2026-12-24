@@ -6,8 +6,10 @@ use App\Modules\Core\Models\Setting;
 use App\Modules\Reporting\Contracts\ReportDefinition;
 use App\Modules\Reporting\Jobs\CleanupExpiredReportExportsJob;
 use App\Modules\Reporting\Models\ReportAsset;
+use App\Modules\Reporting\Models\ReportCard;
 use App\Modules\Reporting\Models\ReportExport;
 use App\Modules\Reporting\Policies\ReportAssetPolicy;
+use App\Modules\Reporting\Policies\ReportCardPolicy;
 use App\Modules\Reporting\Policies\ReportExportPolicy;
 use App\Modules\Reporting\Policies\ReportPolicy;
 use App\Modules\Reporting\Policies\ReportSettingPolicy;
@@ -41,6 +43,7 @@ class ReportingServiceProvider extends ServiceProvider
         Gate::policy(ReportDefinition::class, ReportPolicy::class);
         Gate::policy(ReportExport::class, ReportExportPolicy::class);
         Gate::policy(ReportAsset::class, ReportAssetPolicy::class);
+        Gate::policy(ReportCard::class, ReportCardPolicy::class);
         Gate::policy(Setting::class, ReportSettingPolicy::class);
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
