@@ -35,7 +35,11 @@ export default function Cards({ classes, terms, students, selected, card }: Card
 
     function prepare() {
         setBusy(true);
-        router.post('/reports/cards', { student_id: selected.student_id, term_id: selected.term_id }, { preserveScroll: true, onFinish: () => setBusy(false) });
+        router.post(
+            '/reports/cards',
+            { student_id: selected.student_id, term_id: selected.term_id },
+            { preserveScroll: true, onFinish: () => setBusy(false) },
+        );
     }
 
     return (
@@ -47,7 +51,10 @@ export default function Cards({ classes, terms, students, selected, card }: Card
                     description="Prepare and look at one card at a time. A card made before the results are released carries a DRAFT mark and cannot be approved."
                 />
                 {classes.length === 0 ? (
-                    <EmptyState title="No classes to show" description="Report cards need the whole class in your access: a homeroom teacher, a head, a deputy or an administrator." />
+                    <EmptyState
+                        title="No classes to show"
+                        description="Report cards need the whole class in your access: a homeroom teacher, a head, a deputy or an administrator."
+                    />
                 ) : (
                     <Card>
                         <CardHeader>
@@ -56,7 +63,12 @@ export default function Cards({ classes, terms, students, selected, card }: Card
                         </CardHeader>
                         <CardContent className="grid gap-4 md:grid-cols-3">
                             <FormField id="class_id" label="Class">
-                                <select id="class_id" className={SELECT} value={selected.class_id ?? ''} onChange={(e) => choose({ class_id: Number(e.target.value) || null, student_id: null })}>
+                                <select
+                                    id="class_id"
+                                    className={SELECT}
+                                    value={selected.class_id ?? ''}
+                                    onChange={(e) => choose({ class_id: Number(e.target.value) || null, student_id: null })}
+                                >
                                     <option value="">Choose a class</option>
                                     {classes.map((c) => (
                                         <option key={c.id} value={c.id}>
@@ -66,7 +78,12 @@ export default function Cards({ classes, terms, students, selected, card }: Card
                                 </select>
                             </FormField>
                             <FormField id="term_id" label="Term">
-                                <select id="term_id" className={SELECT} value={selected.term_id ?? ''} onChange={(e) => choose({ term_id: Number(e.target.value) || null, student_id: null })}>
+                                <select
+                                    id="term_id"
+                                    className={SELECT}
+                                    value={selected.term_id ?? ''}
+                                    onChange={(e) => choose({ term_id: Number(e.target.value) || null, student_id: null })}
+                                >
                                     <option value="">Choose a term</option>
                                     {terms.map((t) => (
                                         <option key={t.id} value={t.id}>
