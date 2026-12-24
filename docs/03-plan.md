@@ -84,7 +84,7 @@ publish; email/SMS dispatch with logs and retries; signed parent download links.
 - [ ] chore branch-guard: a git pre-commit hook (.githooks/pre-commit, install with git config core.hooksPath .githooks) refuses commits on master or main.
 - [x] 4a2 Import v1 `comment_rules` (rules only, run by the owner). (PR #104)
 - [ ] 4b Templates (5 layouts: ey_skill3, ey_skill4, primary_y1_2, primary_y3_6, secondary), assets, single-card PDF; the Dompdf timing test came first (0.36 s a card).
-  - [ ] 4b1 Layout rows (`report_templates`), `settings` (head names, motto), `report_assets` (logos, stamp, signatures), upload screen, `reports.templates.manage`, `ext-gd` requirement.
+  - [x] 4b1 Layout rows (`report_templates`), `settings` (head names, motto), `report_assets` (logos, stamp, signatures), upload screen, `reports.templates.manage`, `ext-gd` requirement.
   - [ ] 4b2 Render action and job, `report_cards` (versions, `data_hash`), staff preview page for the five layouts.
 - [ ] 4c Class generation job, zips, progress screen.
 - [ ] 4d Approval, publish, card lock (replaces `ReleaseGuard`), `ParentResults::visibleTermIds`, `ParentReportCards`.
