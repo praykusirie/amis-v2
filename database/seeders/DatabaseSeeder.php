@@ -14,6 +14,7 @@ class DatabaseSeeder extends Seeder
             AcademicYearSeeder::class,
             YearGroupSeeder::class,
             AssessmentSchemeSeeder::class,
+            ReportingSeeder::class,
         ]);
     }
 }

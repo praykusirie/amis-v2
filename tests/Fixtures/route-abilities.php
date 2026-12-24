@@ -83,6 +83,12 @@ return [
         'reports.students' => $any('students.view'),
         'reports.teaching' => $any('classes.view'),
         'reports.exports.index' => $any('files.download'),
+        // report branding (4b1): the page needs either permission; the image routes and the upload are checked per image or kind in the action
+        'reports.branding.index' => $any(['reports.templates.manage', 'reports.generate']),
+        'reports.branding.settings' => $any('reports.templates.manage', ['body' => ['settings' => ['reports_school_name' => 'x', 'reports_primary_head_name' => 'x', 'reports_secondary_head_name' => 'x', 'reports_school_motto' => 'x']]]),
+        'reports.branding.assets.store' => ['kind' => 'exempt', 'reason' => 'a multipart upload; the kind decides the permission (branding kinds need reports.templates.manage, a signature needs reports.generate); covered by ReportBrandingTest'],
+        'reports.branding.assets.show' => ['kind' => 'exempt', 'reason' => 'ability depends on the image (own signature or reports.templates.manage); covered by ReportBrandingTest'],
+        'reports.branding.assets.destroy' => ['kind' => 'exempt', 'reason' => 'ability depends on the image (own signature or reports.templates.manage); covered by ReportBrandingTest'],
         'reports.show' => ['kind' => 'exempt', 'reason' => 'ability and scope depend on the report and class, not a role; covered by ReportScopeMatrixTest and ReportEngineTest'],
         'reports.exports.store' => ['kind' => 'exempt', 'reason' => 'needs files.download plus the report ability and scope; covered by ReportExportsTest'],
         'reports.exports.download' => ['kind' => 'exempt', 'reason' => 'signed URL plus owner and files.download; covered by ReportExportsTest'],

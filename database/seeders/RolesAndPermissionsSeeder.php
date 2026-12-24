@@ -96,6 +96,8 @@ class RolesAndPermissionsSeeder extends Seeder
             'homeroom_teacher', 'assistant_teacher',
             // subject_teacher is intentionally excluded: spec does not give them reports.generate
         ],
+        // Report branding and settings: logos, stamp, head signatures, head names, motto (4b). Same holders as branding.manage.
+        'reports.templates.manage' => ['super_admin', 'admin', 'head_of_primary', 'head_of_secondary'],
         'reports.twm_toggle' => [
             'super_admin', 'admin',
             'head_of_primary', 'head_of_secondary',
