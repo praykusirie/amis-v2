@@ -1,0 +1,15 @@
+#!/bin/sh
+# Refuses a commit made while master or main is checked out, so work always lands on a task/ or chore/ branch.
+# Install once per clone: git config core.hooksPath .githooks
+# Only commits are affected. Switching, pulling, merging on GitHub and pushing are not. A person who really must commit
+# on master sets AMIS_ALLOW_MASTER_COMMIT=1 for that one command.
+branch=$(git symbolic-ref --short -q HEAD)
+case "$branch" in
+  master | main)
+    if [ "$AMIS_ALLOW_MASTER_COMMIT" != "1" ]; then
+      echo "Refusing to commit on $branch. Create a branch first: git switch -c task/<id>-<slug> (or chore/<slug>)." >&2
+      exit 1
+    fi
+    ;;
+esac
+exit 0
