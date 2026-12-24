@@ -82,7 +82,7 @@ publish; email/SMS dispatch with logs and retries; signed parent download links.
 - [x] chore suite-speed: memory limit in phpunit.xml and the hook, v1 fixture built once per process (suite 892 s to 780 s). (PR #103)
   - The 900 s pre-push limit (hook timeout 930 s) is TEMPORARY: the owner accepted it only because the suite takes about 780 s. Do not raise it again without asking. Revisit parallel (PR #106, kept as a draft: about 15 percent faster, one OpenSpout flake in six runs) or a smaller pre-push set only when the sequential suite passes 850 s, and tell the owner then.
 - [ ] chore branch-guard: a git pre-commit hook (.githooks/pre-commit, install with git config core.hooksPath .githooks) refuses commits on master or main.
-- [ ] 4a2 Import v1 `comment_rules` (rules only, run by the owner).
+- [x] 4a2 Import v1 `comment_rules` (rules only, run by the owner). (PR #104)
 - [ ] 4b Templates (7 layouts), assets, single-card PDF; the Dompdf timing test comes first.
 - [ ] 4c Class generation job, zips, progress screen.
 - [ ] 4d Approval, publish, card lock (replaces `ReleaseGuard`), `ParentResults::visibleTermIds`, `ParentReportCards`.
