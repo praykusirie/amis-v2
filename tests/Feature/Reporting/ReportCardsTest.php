@@ -457,4 +457,17 @@ class ReportCardsTest extends TestCase
         $this->actingAs($this->admin)->post('/reports/cards', ['student_id' => $student->id, 'term_id' => $this->term->term_id])->assertForbidden();
         $this->assertSame(0, ReportCard::count());
     }
+
+    public function test_each_layout_prints_the_comment_label_of_the_real_card(): void
+    {
+        $labels = ReportTemplate::pluck('config', 'key')->map(fn ($c) => $c['comment_label']);
+
+        $this->assertSame([
+            'ey_skill3' => "Teacher's Overall Remarks",
+            'ey_skill4' => "Teacher's Overall Remarks",
+            'primary_y1_2' => 'Overall progress',
+            'primary_y3_6' => 'Overall progress',
+            'secondary' => 'Overall progress Comment',
+        ], $labels->all());
+    }
 }
