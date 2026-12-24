@@ -31,7 +31,7 @@ class StoreReportAssetAction
         if ($bytes === false || $bytes > self::MAX_BYTES || $bytes < 1) {
             $this->refuse('The image must be 1 MB or smaller.');
         }
-        $mime = $info === false ? null : ($info['mime'] ?? null);
+        $mime = $info === false ? null : $info['mime'];
         if (! isset(ReportAsset::MIMES[$mime])) {
             $this->refuse('Only PNG and JPEG images are accepted.');
         }
