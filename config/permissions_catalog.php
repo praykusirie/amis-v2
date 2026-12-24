@@ -53,6 +53,7 @@ return [
             'result_entry_sub_windows' => 'Manage result entry windows',
             'reports.generate' => 'Generate report cards',
             'reports.twm_toggle' => 'Toggle TWM evidence on report cards',
+            'reports.templates.manage' => 'Manage report card branding and settings',
             'rules.manage' => 'Manage comment rules',
         ],
         'Academics' => [
@@ -149,6 +150,7 @@ return [
         'result_entry_sub_windows' => 'Open and close the windows in which marks can be entered.',
         'reports.generate' => 'Create report cards for students.',
         'reports.twm_toggle' => 'Turn TWM evidence on or off on report cards.',
+        'reports.templates.manage' => 'Upload the school logos, stamp and head signatures for report cards and set the head names and motto.',
         'rules.manage' => 'Create and edit the rules that choose report comments.',
         'classes.view' => 'See classes and who is in them.',
         'classes.manage' => 'Create and edit classes.',

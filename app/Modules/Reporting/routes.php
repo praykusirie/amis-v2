@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Reporting\Http\Controllers\ReportBrandingController;
 use App\Modules\Reporting\Http\Controllers\ReportController;
 use App\Modules\Reporting\Http\Controllers\ReportExportController;
 use App\Modules\Reporting\Support\ReportGroup;
@@ -10,6 +11,13 @@ Route::middleware(['web', 'auth'])->prefix('reports')->group(function () {
     Route::get('exports', [ReportExportController::class, 'index'])->name('reports.exports.index');
     Route::get('exports/{export}/download', [ReportExportController::class, 'download'])->middleware('signed')->name('reports.exports.download');
     Route::delete('exports/{export}', [ReportExportController::class, 'destroy'])->name('reports.exports.destroy');
+
+    // Branding sits before the group routes: its segment must not be read as a group name.
+    Route::get('branding', [ReportBrandingController::class, 'index'])->name('reports.branding.index');
+    Route::put('branding/settings', [ReportBrandingController::class, 'saveSettings'])->name('reports.branding.settings');
+    Route::post('branding/assets', [ReportBrandingController::class, 'storeAsset'])->middleware('throttle:20,1')->name('reports.branding.assets.store');
+    Route::get('branding/assets/{asset}', [ReportBrandingController::class, 'showAsset'])->name('reports.branding.assets.show');
+    Route::delete('branding/assets/{asset}', [ReportBrandingController::class, 'destroyAsset'])->name('reports.branding.assets.destroy');
 
     $groups = array_map(fn (ReportGroup $g) => $g->value, ReportGroup::cases());
     foreach ($groups as $group) {

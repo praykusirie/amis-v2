@@ -312,6 +312,10 @@ class ReportExportsTest extends TestCase
             ->filter(fn ($r) => str_starts_with((string) $r->getName(), 'reports.') && array_diff($r->methods(), ['GET', 'HEAD']) !== [])
             ->map(fn ($r) => $r->getName())->values()->all();
 
-        $this->assertEqualsCanonicalizing(['reports.exports.store', 'reports.exports.destroy'], $writes);
+        // The data reports stay read-only. The branding writes (4b1) are the only other writes under reports.*; each is covered by ReportBrandingTest.
+        $this->assertEqualsCanonicalizing([
+            'reports.exports.store', 'reports.exports.destroy',
+            'reports.branding.settings', 'reports.branding.assets.store', 'reports.branding.assets.destroy',
+        ], $writes);
     }
 }
