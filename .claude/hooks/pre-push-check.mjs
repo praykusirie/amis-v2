@@ -4,7 +4,7 @@
 //  - Only fires when a command segment starts with `git push` or `gh pr create` (text inside echo/commit messages does not).
 //  - Skips the suite when nothing PHP-relevant differs from the base branch (docs, skills, hook scripts only).
 //  - A pass is cached against HEAD plus the content of dirty files, so a repeated push right after a green run is free.
-//  - Suite time is about 890 s on the dev PC (1,961 tests, 2026-12-23; was 350 to 480 s at 1,288 tests). The dev PC php.ini caps memory at 128M and the run peaks near 200 MB, so the suite command passes memory_limit=512M (same value as phpunit.xml); the limit is 900 s (user-approved 2026-12-23, was 600 s). The settings.json hook timeout (930 s) must stay above it.
+//  - Suite time is about 890 s on the dev PC (1,961 tests, 2026-12-23; was 350 to 480 s at 1,288 tests). The dev PC php.ini caps memory at 128M and the run peaks near 200 MB, so the suite command passes memory_limit=512M (same value as phpunit.xml); the limit is 900 s (TEMPORARY, accepted by the user 2026-12-23, was 600 s; do not raise it without asking; revisit parallel or a smaller pre-push set when the suite passes 850 s). The settings.json hook timeout (930 s) must stay above it.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
