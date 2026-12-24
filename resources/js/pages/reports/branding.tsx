@@ -53,7 +53,11 @@ function ImageSlot({ kind, slot, label }: { kind: string; slot: BrandingSlot | n
             </div>
             <div className="flex h-20 w-40 items-center justify-center rounded-md border bg-white">
                 {slot ? (
-                    <img src={`/reports/branding/assets/${slot.id}?v=${slot.updated_at ?? ''}`} alt={label} className="max-h-full max-w-full object-contain" />
+                    <img
+                        src={`/reports/branding/assets/${slot.id}?v=${slot.updated_at ?? ''}`}
+                        alt={label}
+                        className="max-h-full max-w-full object-contain"
+                    />
                 ) : (
                     <span className="text-muted-foreground text-xs">Nothing uploaded</span>
                 )}
@@ -123,7 +127,13 @@ export default function Branding({ can_manage, settings, setting_labels, slots, 
                         <CardContent>
                             <form onSubmit={save} className="grid max-w-xl gap-4">
                                 {Object.keys(settings).map((key) => (
-                                    <FormField key={key} id={key} label={setting_labels[key] ?? key} required error={form.errors[`settings.${key}` as 'settings']}>
+                                    <FormField
+                                        key={key}
+                                        id={key}
+                                        label={setting_labels[key] ?? key}
+                                        required
+                                        error={form.errors[`settings.${key}` as 'settings']}
+                                    >
                                         <Input
                                             value={form.data.settings[key] ?? ''}
                                             maxLength={120}
