@@ -79,6 +79,8 @@ Templates per section; queued PDF generation and class zips; homeroom comment re
 publish; email/SMS dispatch with logs and retries; signed parent download links.
 
 - [x] 4a Comment screens: rules admin screen (3.6b), class and subject comment grids, read-only auto-suggest.
+- [x] chore suite-speed: memory limit in phpunit.xml and the hook, v1 fixture built once per process (suite 892 s to 780 s). (PR #103)
+  - The 900 s pre-push limit (hook timeout 930 s) is TEMPORARY: the owner accepted it only because the suite takes about 780 s. Do not raise it again without asking. Revisit parallel (PR #106, kept as a draft: about 15 percent faster, one OpenSpout flake in six runs) or a smaller pre-push set only when the sequential suite passes 850 s, and tell the owner then.
 - [ ] 4a2 Import v1 `comment_rules` (rules only, run by the owner).
 - [ ] 4b Templates (7 layouts), assets, single-card PDF; the Dompdf timing test comes first.
 - [ ] 4c Class generation job, zips, progress screen.

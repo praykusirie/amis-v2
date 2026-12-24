@@ -173,7 +173,8 @@ class ProbeTest extends LegacyImportTestCase
         $this->assertSame(1, Artisan::call('legacy:probe', ['--source' => 'v1', '--confirm-target' => 'amis_v2_real'], $out));
         $this->assertStringContainsString('REFUSED CONFIRM_TARGET_MISMATCH', $out->fetch());
 
-        config(['legacy.denied_targets' => TargetGuard::DENIED]);
+        // A parallel run connects to amis_v2_test_<n>, so the database in use joins the real list.
+        config(['legacy.denied_targets' => [...TargetGuard::DENIED, strtolower(TargetGuard::connectedDatabase())]]);
         [$code, $text] = $this->probe('v1');
         $this->assertSame(1, $code);
         $this->assertStringContainsString('REFUSED TARGET_NOT_ALLOWED', $text);
@@ -194,6 +195,7 @@ class ProbeTest extends LegacyImportTestCase
     public function test_an_error_prints_the_class_only_never_the_message(): void
     {
         $this->seedV1Teaching();
+        LegacyFixture::schemaChanged();
         DB::connection('legacy')->getSchemaBuilder()->drop('classes');
         LegacyFixture::insert('students', ['id' => 5000, 'admission_no' => 'X', 'full_name' => 'Secret Person', 'class_id' => 1]);
         DB::connection('legacy')->statement('DROP TABLE lg_teacher_assignments');
