@@ -45,7 +45,7 @@ class ReportingSeeder extends Seeder
                 'section_codes' => ['lower_secondary', 'igcse', 'a_level'], 'year_groups' => null,
                 'prints_attendance' => true, 'prints_overall_average' => false, 'signatory' => 'secondary_head',
                 'header' => ['name', 'year', 'gender', 'days_of_school', 'days_absent', 'homeroom_teacher', 'term', 'academic_year'],
-                'columns' => ['Class Work', 'MidTerm', 'EndTerm', 'Average', 'Grade'], 'comment_label' => 'Overall progress Comment',
+                'part_labels' => ['classwork' => 'Class Work', 'midterm' => 'MidTerm', 'endterm' => 'EndTerm'], 'comment_label' => 'Overall progress Comment',
                 'footer' => '{section} Progress Report', 'min_font_px' => 9,
             ]],
         ];
