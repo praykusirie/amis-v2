@@ -63,3 +63,8 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 - E part 2: top-bar search over students, staff and classes (`GET /search`, `GlobalSearchAction`, `components/global-search.tsx`). Opens with the Search button, "/" or Ctrl/Cmd+K; 2+ letters; 5 hits per group; debounced.
 - Scoping mirrors each list page: students via `Student::visibleTo`, classes via `scopedSections()`, staff only for viewers who may list staff (limited viewers see own-section staff and cannot match by email); super_admin never listed to others. Results carry name, one detail line and a link only. Throttled to 60 a minute.
 - Next: D (reports hub, backend), F (scale/scheme list extras, backend). Still unbuilt: saved views, school profile screen, profile rings.
+
+## 2026-12-28: #122 merged; D1 reports hub restyle (front end only)
+- Report group pages: each report card has an icon tile (`lib/report-icons.ts`, one icon per group) and an arrow.
+- Report pages: KPI strip (rows found, filters applied, columns shown, data source only when the report has one) and the filters, chips and table in one `ListCard`. No backend, routes or permissions changed.
+- D2 (report cards status strip and preview, with backend) and F (scale/scheme list extras, backend) are next; the "latest exports" strip was left out of D1 because it needs data from the server.
