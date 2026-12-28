@@ -42,3 +42,7 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 - A attendance register chips + search + day export: PR 4 (this branch)
 - B marks/CPA/skills progress + missing-marks chips + export: next
 - C student/staff form jump menu and section cards, E top bar year/term text + global search, D reports hub (backend), F scale/scheme list extras (backend): after B
+
+## 2026-12-28: PRs #115 and #116 merged; gap B in PR 5
+- B (marks, CPA, skills): per-student "x of y" progress, Missing/Complete chips (the list is fixed when the chip is chosen, so a row never vanishes under the cursor), Export class CSV. Save and keyboard logic untouched.
+- Next: C (form jump menu and section cards), E (top bar year/term text, global search), then D and F (backend).

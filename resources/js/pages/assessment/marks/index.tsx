@@ -1,4 +1,6 @@
 import { indicators } from '@/components/assessment/cell-indicators';
+import { GridViewChips } from '@/components/assessment/grid-view-chips';
+import { RowProgress } from '@/components/assessment/row-progress';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { SelectField } from '@/components/form/select-field';
@@ -9,15 +11,18 @@ import { StatCard } from '@/components/stat-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useGridView } from '@/hooks/use-grid-view';
 import { useOwnVisit } from '@/hooks/use-own-visit';
 import AppLayout from '@/layouts/app-layout';
+import { downloadCsv } from '@/lib/csv';
 import { formatDateTime } from '@/lib/dates';
+import { completion } from '@/lib/grid-progress';
 import { postMarks, type MarksResponse } from '@/lib/marks-api';
 import { cellKey, cellsToSend, gridReducer, hasUnsaved, initGrid, pendingKeys, type GridState, type ServerCell } from '@/lib/marks-grid';
 import { type BreadcrumbItem } from '@/types';
 import { type MarkResult, type MarksPageProps } from '@/types/assessment';
 import { Head } from '@inertiajs/react';
-import { CircleAlert, ClipboardList, Lock, Save, Users } from 'lucide-react';
+import { CircleAlert, ClipboardList, Download, Lock, Save, Users } from 'lucide-react';
 import { useEffect, useReducer, useRef, useState, type KeyboardEvent } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Marks entry', href: '/assessment/marks' }];
@@ -115,6 +120,13 @@ function Sheet({ props }: { props: MarksPageProps }) {
     const [confirm, setConfirm] = useState<'cell' | 'grid' | null>(null);
     const inputs = useRef<Record<string, HTMLInputElement | null>>({});
     const { dialog } = useUnsavedChanges(hasUnsaved(state));
+    const columnIds = columns.map((c) => c.id);
+    const gv = useGridView(
+        state.cells,
+        grid.students.map((s) => s.id),
+        columnIds,
+    );
+    const shown = grid.students.filter((s) => gv.shows(s.id));
 
     const target = { level_term_id: term?.id, class_id: selection.class_id, subject_id: selection.subject_id };
     const merge = (data: MarksResponse) => setResults((r) => ({ ...r, ...Object.fromEntries(data.rows.map((row) => [row.student_id, row])) }));
@@ -175,7 +187,7 @@ function Sheet({ props }: { props: MarksPageProps }) {
         }
         e.preventDefault();
         dispatch({ type: 'commit', key });
-        const next = grid.students[row + (e.key === 'ArrowUp' ? -1 : 1)];
+        const next = shown[row + (e.key === 'ArrowUp' ? -1 : 1)];
         if (next) {
             inputs.current[cellKey(next.id, columns[col].id)]?.focus();
         }
@@ -194,6 +206,21 @@ function Sheet({ props }: { props: MarksPageProps }) {
     const selectedName = selected ? `${names[Number(selected.split(':')[0])]}, ${labels[Number(selected.split(':')[1])]}` : '';
 
     const totalCells = grid.students.length * columns.length;
+
+    function exportClass() {
+        downloadCsv(
+            `marks-${(props.terms.find((t) => t.id === term?.id)?.name ?? 'term').replace(/\s+/g, '-').toLowerCase()}.csv`,
+            ['Admission number', 'Student', ...columns.map((c) => c.label), ...grid.parts.map((p) => p.label), 'Average', 'Grade'],
+            grid.students.map((s) => [
+                s.admission_number,
+                s.name,
+                ...columns.map((c) => state.cells[cellKey(s.id, c.id)]?.stored ?? ''),
+                ...grid.parts.map((p) => results[s.id]?.parts?.[p.key] ?? ''),
+                results[s.id]?.final ?? '',
+                results[s.id]?.grade ?? '',
+            ]),
+        );
+    }
     const saveLabel = state.inFlight ? 'Saving…' : unsaved ? 'Not saved yet' : 'All saved';
 
     return (
@@ -254,6 +281,13 @@ function Sheet({ props }: { props: MarksPageProps }) {
                 </div>
             )}
 
+            <div className="flex flex-wrap items-center gap-3">
+                <GridViewChips view={gv.view} onChange={gv.select} counts={gv.counts} missingLabel="Missing marks" />
+                <Button variant="outline" className="max-md:h-11 sm:ml-auto" onClick={exportClass}>
+                    <Download className="me-2 size-4" aria-hidden /> Export class
+                </Button>
+            </div>
+
             <div className="bg-card relative overflow-x-auto rounded-xl border">
                 <table className="w-full min-w-max border-collapse text-sm">
                     <thead>
@@ -281,11 +315,12 @@ function Sheet({ props }: { props: MarksPageProps }) {
                         </tr>
                     </thead>
                     <tbody>
-                        {grid.students.map((s, row) => (
+                        {shown.map((s, row) => (
                             <tr key={s.id} className="border-t">
                                 <th scope="row" className="bg-background sticky left-0 z-10 px-3 py-1 text-left font-normal">
                                     <span className="block">{s.name}</span>
                                     <span className="text-muted-foreground text-xs">{s.admission_number}</span>
+                                    <RowProgress {...completion(state.cells, s.id, columnIds)} />
                                 </th>
                                 {columns.map((c, col) => {
                                     const key = cellKey(s.id, c.id);
