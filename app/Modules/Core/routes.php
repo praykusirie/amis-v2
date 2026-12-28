@@ -3,6 +3,7 @@
 use App\Modules\Core\Http\Controllers\AcademicYearController;
 use App\Modules\Core\Http\Controllers\ClassController;
 use App\Modules\Core\Http\Controllers\ClassStaffController;
+use App\Modules\Core\Http\Controllers\GlobalSearchController;
 use App\Modules\Core\Http\Controllers\LevelTermController;
 use App\Modules\Core\Http\Controllers\SchoolSetupController;
 use App\Modules\Core\Http\Controllers\SectionController;
@@ -17,6 +18,7 @@ use App\Modules\Core\Http\Controllers\YearGroupController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth'])->group(function () {
+    Route::get('search', [GlobalSearchController::class, 'index'])->middleware('throttle:60,1')->name('search.index');
     Route::get('school-setup', [SchoolSetupController::class, 'index'])->name('school-setup.index');
 
     Route::get('sections', [SectionController::class, 'index'])->name('sections.index');
