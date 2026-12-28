@@ -1,6 +1,7 @@
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { useBreadcrumbs } from '@/components/breadcrumbs-context';
 import { CurrentTermChip } from '@/components/current-term-chip';
+import { GlobalSearch } from '@/components/global-search';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 
 export function AppSidebarHeader() {
@@ -11,7 +12,10 @@ export function AppSidebarHeader() {
                 <SidebarTrigger className="-ml-1" />
                 {!inline && <Breadcrumbs breadcrumbs={breadcrumbs} />}
             </div>
-            <CurrentTermChip />
+            <div className="ml-auto flex min-w-0 items-center gap-2">
+                <GlobalSearch />
+                <CurrentTermChip />
+            </div>
         </header>
     );
 }
