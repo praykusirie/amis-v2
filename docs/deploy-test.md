@@ -48,20 +48,20 @@ This site holds **fake data only**. Never put real students, staff or marks in i
 
 ### 1.4 Make the shortcut
 
-1. In File Manager, open `public_html` and look for `v2test-web`.
-   *You should see:* no item with that name. If there is one, right-click it, choose **Rename**, and call it `v2test-web-old`.
-2. In cPanel, open **Cron Jobs**.
+The job below is safe to run again. An old shortcut with this name is removed (only the pointer, never what it points to), and a real folder or file with this name is moved out of `public_html` into your home folder, as `old-v2test-web-` and a number.
+
+1. In cPanel, open **Cron Jobs**.
    *You should see:* "Add New Cron Job" and a list of jobs. Leave the old gradebook's jobs alone.
-3. Under **Common Settings**, choose **Once Per Minute**.
+2. Under **Common Settings**, choose **Once Per Minute**.
    *You should see:* a `*` in each of the five time boxes.
-4. Paste this into **Command** (change `CPUSER` in all four places), then click **Add New Cron Job**:
+3. Paste this into **Command**, replace **every** `CPUSER`, then click **Add New Cron Job**:
    ```
-   ln -sfn /home/CPUSER/v2test/public /home/CPUSER/public_html/v2test-web > /home/CPUSER/v2test/ln-result.txt 2>&1; ls -lad /home/CPUSER/public_html/v2test-web >> /home/CPUSER/v2test/ln-result.txt 2>&1
+   cd /home/CPUSER && { [ -L public_html/v2test-web ] && rm public_html/v2test-web; [ -e public_html/v2test-web ] && mv public_html/v2test-web old-v2test-web-$$; ln -sfn /home/CPUSER/v2test/public /home/CPUSER/public_html/v2test-web; ls -lad /home/CPUSER/public_html/v2test-web; } > /home/CPUSER/v2test/ln-result.txt 2>&1
    ```
    *You should see:* the new job in the list.
-5. Wait two minutes. In File Manager, open `v2test`, right-click `ln-result.txt` and choose **View**.
+4. Wait two minutes. In File Manager, open `v2test`, right-click `ln-result.txt` and choose **View**.
    *You should see:* **exactly one line**, starting with `l` and ending `v2test-web -> /home/CPUSER/v2test/public`. Anything else: delete the job and send the developer the text.
-6. Go back to **Cron Jobs** and delete this job.
+5. Go back to **Cron Jobs** and delete this job.
    *You should see:* only the old jobs left. From the first deployment on, the site looks after the shortcut itself.
 
 ### 1.5 Point the web address at the shortcut
@@ -94,20 +94,20 @@ PHP settings belong to the web folder, so they must be set again after 1.5.
 ### 1.8 Remove the old folder from public_html
 
 1. In File Manager, open `public_html`, then `v2test` if it is there.
-   *You should see:* the old test folder. If there is none, go to 1.9.
+   *You should see:* the old test folder. If there is none, go to step 4.
 2. Show hidden files (1.1) and look for a `.env` that holds real settings. If there is one, change the test database user's password and use a **new** key in 1.13.
    *You should see:* whether such a file is there.
 3. Go back to `public_html`, right-click the old `v2test` folder (**not** `v2test-web`), choose **Delete**, and tick **Skip the trash**.
    *You should see:* `v2test-web` still there, `v2test` gone.
-4. Open **Cron Jobs** and delete any job whose command contains `public_html/v2test/`.
+4. Open **Cron Jobs** and delete every job whose command mentions `public_html/v2test`. There may be up to three from the earlier attempt.
    *You should see:* no such job.
 
 ### 1.9 Test that the app folder is closed
 
-The files in this test are harmless decoys. **If `v2test` already has a real `.env`, do not overwrite it; skip that decoy and tell the developer.**
+The files in this test are harmless decoys. **If `v2test` already has a `.env` with settings in it (you are repeating this test after 1.13), do not create, change or delete `.env`.** Leave it out of steps 1 and 8; step 4 still opens `/.env`.
 
 1. In File Manager, open `v2test`, click **+ File**, and create `secret-test.txt`, `.env` and `test.log`. In each, choose **Edit**, type `hidden`, and save.
-   *You should see:* three new files next to `public`.
+   *You should see:* the new files next to `public`.
 2. Open `v2test`, then `public`, create `visible-test.txt`, edit it to say `visible`, and save.
    *You should see:* the file inside `public`.
 3. Open `https://v2test.arushameru.sc.tz/visible-test.txt`.
@@ -117,11 +117,11 @@ The files in this test are harmless decoys. **If `v2test` already has a real `.e
 5. Open `https://arushameru.sc.tz/v2test-web/visible-test.txt`.
    *You should see:* the word `visible`. That is expected: the public part can be reached this way too.
 6. Open `https://arushameru.sc.tz/secret-test.txt`, `https://arushameru.sc.tz/test.log` and `https://arushameru.sc.tz/v2test/secret-test.txt`.
-   *You should see:* "not found" each time.
+   *You should see:* "not found" (or the main website's own page) each time. **Never** the word `hidden`.
 7. **STOP** if the word `hidden` appeared anywhere. Do not do the next parts; tell the developer which address showed it.
    *You should see:* nothing to stop for.
-8. Delete the four decoys: `secret-test.txt`, `.env`, `test.log` and `public/visible-test.txt`. Delete `ln-result.txt` too.
-   *You should see:* `v2test` holds only `public` (and `php-check.txt` if you still have it).
+8. Delete only the files you made in this test: `secret-test.txt`, `test.log`, `public/visible-test.txt` and the decoy `.env` (the one that says `hidden`, never a `.env` with settings). Delete `ln-result.txt` too.
+   *You should see:* none of those files left.
 
 ### 1.10 Force HTTPS
 
@@ -131,6 +131,8 @@ The files in this test are harmless decoys. **If `v2test` already has a real `.e
    *You should see:* the switch shows On.
 
 ### 1.11 Make the site password
+
+If you already made this on the earlier attempt, keep it and do only steps 5 and 6.
 
 1. In File Manager, go to your home folder (`/home/CPUSER`) and click **+ Folder**. Name it `privacy-throwaway`.
    *You should see:* the new folder in your home folder, outside `public_html` and `v2test`.
@@ -208,7 +210,7 @@ If you change `.env` later, run the workflow again (Part 2) so the site reads th
    *You should see:* a menu on the left.
 2. Click **Secrets and variables**, then **Actions**.
    *You should see:* "Actions secrets and variables" and a green **New repository secret** button.
-3. Click **New repository secret**, type the name, paste the value, and click **Add secret**. Do this five times:
+3. Click **New repository secret**, type the name, paste the value, and click **Add secret**. Do this five times. If a name is already listed, click its pencil and enter the new value instead:
 
    | Name | Value |
    |---|---|
@@ -317,7 +319,7 @@ If you lose the phone and the codes, wipe and reseed (2.7).
 2. Run the workflow as in 2.1, but paste that ID into the box.
    *You should see:* a green tick, then `OK deploy` with that ID in `deploy.log`.
 
-This brings back the old program, not the old database. If the site misbehaves afterwards, wipe and reseed (2.7). You can only go back to versions made after these deploy scripts were added. The server also keeps the previous version in `v2test/releases/previous` for the developer.
+This brings back the old program, not the old database. If the site misbehaves afterwards, wipe and reseed (2.7). You can only go back to versions made after the site moved to the shortcut layout. The server also keeps the previous version in `v2test/releases/previous` for the developer.
 
 ### 2.7 Wipe the fake database and start again
 
@@ -337,7 +339,7 @@ This deletes **everything** in the test database. It cannot reach the old gradeb
 | A file ending `-failed` in `v2test` | Read the last line of `deploy.log` and send it to the developer. Delete the file only when asked. |
 | A file ending `-running` for more than 30 minutes | The server stopped the job half way. Delete that file. For a deployment, run the workflow again; for seeding or wiping, create the file from 2.4 or 2.7 again. |
 | `deploy.log` says `public/.htaccess was changed outside cPanel's marked blocks` | Something else (often a cPanel setting) wrote into that file. Send the developer its text. Do not delete it. |
-| `deploy.log` says `STOPPED:` and mentions `v2test-web` | The shortcut was replaced by something else. In `public_html`, rename `v2test-web` to `v2test-web-old`; within two minutes the shortcut is made again. Tell the developer. Nothing is deployed until this is fixed. |
+| `deploy.log` says `STOPPED:` and mentions `v2test-web` | The shortcut was replaced by something else. Do 1.4 again, then tell the developer. Do not just rename it: anything left in `public_html` can be opened from the internet. Nothing is deployed until this is fixed. |
 | `deploy.log` says `STOPPED:` and `inside public_html` | The app folder is in the wrong place. Delete the three cron jobs and tell the developer. |
 | "Internal Server Error" after you type the site password | Check that `DEPLOY_HTPASSWD_PATH` is exactly the path from 1.11, then run the workflow again. |
 
