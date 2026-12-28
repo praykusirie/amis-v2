@@ -1,6 +1,8 @@
 #!/bin/bash
 # Self-check for post-deploy.sh and upload.sh. No PHP, database or network: both are stubbed.
 # Run: bash deploy/test-deploy.sh
+# Test functions are called by name from the loop at the end, and `bash -c` expands its own $1.
+# shellcheck disable=SC2016,SC2329
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(mktemp -d)
