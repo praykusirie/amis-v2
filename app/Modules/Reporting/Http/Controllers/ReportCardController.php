@@ -3,6 +3,7 @@
 namespace App\Modules\Reporting\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Modules\Assessment\Support\EntryKinds;
 use App\Modules\Assessment\Support\MarkRoster;
 use App\Modules\Core\Models\Enrollment;
@@ -15,7 +16,9 @@ use App\Modules\Reporting\Actions\GenerateReportCardAction;
 use App\Modules\Reporting\Http\Requests\GenerateReportCardRequest;
 use App\Modules\Reporting\Models\ReportAsset;
 use App\Modules\Reporting\Models\ReportCard;
+use App\Modules\Reporting\Models\ReportCardTerm;
 use App\Modules\Reporting\Support\CardException;
+use App\Modules\Reporting\Support\ClassCardsStatus;
 use App\Modules\Reporting\Support\ReportScope;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -50,6 +53,9 @@ class ReportCardController extends Controller
                 ->map(fn (Student $s) => ['id' => $s->id, 'name' => trim($s->last_name.', '.$s->first_name)])->all();
         }
 
+        $levelTerm = $class !== null && $term !== null ? $this->levelTermForClass($class, $term) : null;
+        $run = $levelTerm === null ? null : $this->classRun($request->user(), $class, $levelTerm, $students);
+
         $card = null;
         $student = $class !== null && $term !== null ? Student::whereIn('id', collect($students)->pluck('id'))->find((int) $request->query('student_id')) : null;
         if ($student !== null) {
@@ -71,6 +77,7 @@ class ReportCardController extends Controller
             'students' => $students,
             'selected' => ['class_id' => $class?->id, 'term_id' => $term?->id, 'student_id' => $student?->id],
             'card' => $card,
+            'run' => $run,
         ]);
     }
 
@@ -101,6 +108,36 @@ class ReportCardController extends Controller
         ]);
 
         return Storage::disk(ReportAsset::DISK)->download($card->pdf_path, 'report-card-v'.$card->version.'.pdf', ['Cache-Control' => 'private, no-store']);
+    }
+
+    private function levelTermForClass(SchoolClass $class, Term $term): ?LevelTerm
+    {
+        $class->loadMissing('yearGroup.section');
+
+        return LevelTerm::where('term_id', $term->id)->where('level', EntryKinds::level($class->yearGroup->section->code))->first();
+    }
+
+    /**
+     * The class run panel: term gate, what this user may do, per-pupil state and the latest batch. The reason for opening a term is for admins only.
+     *
+     * @param  list<array{id: int, name: string}>  $students
+     * @return array<string, mixed>
+     */
+    private function classRun(User $user, SchoolClass $class, LevelTerm $levelTerm, array $students): array
+    {
+        $section = $class->yearGroup->section;
+        $gate = ReportCardTerm::where('level_term_id', $levelTerm->id)->where('section_id', $section->id)->first();
+        $canManage = $user->can('openTerm', ReportCard::class);
+        $status = app(ClassCardsStatus::class)->for($class, $levelTerm, array_column($students, 'id'));
+
+        return $status + [
+            'term_open' => $gate?->mode === 'open',
+            'section' => ['id' => $section->id, 'name' => $section->name],
+            'can_generate' => $user->can('generateClass', [ReportCard::class, $class, $levelTerm]),
+            'can_section' => $user->can('generateSection', [ReportCard::class, $section, $levelTerm]),
+            'can_manage_term' => $canManage,
+            'term_reason' => $canManage ? $gate?->reason : null,
+        ];
     }
 
     private function levelTermFor(Student $student, Term $term): ?LevelTerm

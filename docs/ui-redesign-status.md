@@ -42,3 +42,6 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 - A attendance register chips + search + day export: PR 4 (this branch)
 - B marks/CPA/skills progress + missing-marks chips + export: next
 - C student/staff form jump menu and section cards, E top bar year/term text + global search, D reports hub (backend), F scale/scheme list extras (backend): after B
+
+## 2026-12-29: Report cards class run (4c)
+- Reports > Report cards gets the class run screen in the new pattern (term gate alert, KPI strip, latest-run card with progress, one list card with toolbar, quick chips and a DataTable). Skill section 20 records the pattern. The single-card preview below it is unchanged.

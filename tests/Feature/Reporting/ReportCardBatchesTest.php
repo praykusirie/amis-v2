@@ -11,12 +11,14 @@ use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Student;
+use App\Modules\Reporting\Actions\BuildBatchZipAction;
 use App\Modules\Reporting\Actions\StartClassBatchAction;
 use App\Modules\Reporting\Actions\StoreReportAssetAction;
 use App\Modules\Reporting\Jobs\GenerateClassReportCardsJob;
 use App\Modules\Reporting\Models\ReportCard;
 use App\Modules\Reporting\Models\ReportCardBatch;
 use App\Modules\Reporting\Models\ReportCardTerm;
+use App\Modules\Reporting\Models\ReportTemplate;
 use App\Modules\Reporting\Support\CardPdf;
 use Database\Seeders\ReportingSeeder;
 use Illuminate\Contracts\Bus\Dispatcher;
@@ -372,6 +374,61 @@ class ReportCardBatchesTest extends TestCase
         $this->assertSame(['done', 0, 2, 0], [$batch->fresh()->status, $batch->fresh()->done, $batch->fresh()->failed, $batch->fresh()->zip_files]);
         $this->assertNull($batch->fresh()->zip_path);
         $this->assertSame(['gd_missing'], $batch->items()->pluck('failure_code')->unique()->all());
+    }
+
+    public function test_a_leader_of_another_section_with_one_class_here_cannot_run_the_whole_section(): void
+    {
+        $this->pupils(1);
+        $head = $this->makeUser('head_of_primary', 'primary');
+        $this->makeHomeroom($head, $this->class);
+        $body = ['class_id' => $this->class->id, 'term_id' => $this->term->term_id];
+
+        $this->actingAs($head)->post('/reports/cards/batches', $body + ['scope' => 'section'])->assertForbidden();
+        $this->assertSame(0, ReportCardBatch::count());
+        $this->actingAs($head)->post('/reports/cards/batches', $body)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(1, ReportCardBatch::count());
+    }
+
+    public function test_the_zip_builder_trusts_neither_the_item_state_nor_the_card_state_alone(): void
+    {
+        [$ok, $failedItem, $notReady] = $this->pupils(3);
+        $disk = Storage::disk('private');
+        $disk->put('report-cards/a.pdf', 'pdf');
+        $batch = ReportCardBatch::factory()->create(['class_id' => $this->class->id, 'section_id' => $this->class->yearGroup->section_id, 'level_term_id' => $this->term->id, 'status' => 'done']);
+        $card = fn (Student $s, string $state) => ReportCard::factory()->create(['template_id' => ReportTemplate::where('key', 'secondary')->value('id'), 'student_id' => $s->id, 'level_term_id' => $this->term->id, 'render_state' => $state, 'pdf_path' => 'report-cards/a.pdf']);
+        $batch->items()->create(['student_id' => $ok->id, 'state' => 'done', 'report_card_id' => $card($ok, 'ready')->id]);
+        // A failed item whose card is ready (an older version drew fine) and a done item whose card is not ready: neither goes in the zip.
+        $batch->items()->create(['student_id' => $failedItem->id, 'state' => 'failed', 'failure_code' => 'render_failed', 'report_card_id' => $card($failedItem, 'ready')->id]);
+        $batch->items()->create(['student_id' => $notReady->id, 'state' => 'done', 'report_card_id' => $card($notReady, 'failed')->id]);
+
+        app(BuildBatchZipAction::class)->execute($batch);
+
+        $this->assertSame(1, $batch->fresh()->zip_files);
+        $this->assertCount(1, $this->zipNames($batch));
+    }
+
+    public function test_the_class_page_gives_each_pupil_a_state_and_the_run_and_hides_the_term_reason_from_teachers(): void
+    {
+        $pupils = $this->pupils(2);
+        $this->mix($pupils[1]);
+        ReportCardTerm::query()->update(['reason' => 'Results checked by the head']);
+        $batch = $this->start();
+        $this->drain($batch);
+        $url = "/reports/cards?class_id={$this->class->id}&term_id={$this->term->term_id}";
+        $homeroom = $this->makeUser('homeroom_teacher', 'igcse');
+        $this->makeHomeroom($homeroom, $this->class);
+
+        $this->actingAs($this->admin)->get($url)->assertOk()->assertInertia(fn ($p) => $p
+            ->where('run.counts', ['none' => 0, 'generating' => 0, 'ready' => 0, 'draft' => 1, 'failed' => 1, 'total' => 2])
+            ->where('run.batch.status', 'done')->where('run.batch.zip_drafts', 1)->where('run.batch.zip_ready', true)
+            ->where('run.term_open', true)->where('run.can_manage_term', true)->where('run.can_section', true)->where('run.term_reason', 'Results checked by the head')
+            ->where('run.pupils.1.problem', fn ($m) => str_contains($m, 'different versions of the grading scheme') && ! str_contains($m, 'mixed_versions')));
+        $this->actingAs($homeroom)->get($url)->assertOk()->assertInertia(fn ($p) => $p
+            ->where('run.can_generate', true)->where('run.can_manage_term', false)->where('run.can_section', false)->where('run.term_reason', null));
+        $this->assertStringNotContainsString('Results checked', json_encode($this->actingAs($homeroom)->get($url)->viewData('page')));
+
+        ReportCardTerm::query()->update(['mode' => 'closed']);
+        $this->actingAs($homeroom)->get($url)->assertInertia(fn ($p) => $p->where('run.term_open', false));
     }
 
     public function test_two_clicks_on_generate_make_one_batch(): void
