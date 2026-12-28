@@ -9,6 +9,7 @@ use App\Modules\Reporting\Support\CardPdf;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
@@ -48,7 +49,8 @@ class RenderReportCardJob implements ShouldQueue
         } catch (CardException $e) {
             $card->update(['render_state' => 'failed', 'failure_code' => $e->failureCode]);
         } catch (Throwable $e) {
-            report($e);
+            // Ids and the exception class only: a database error message carries the bound values (names, comments).
+            Log::warning('report_card.render_failed', ['card_id' => $card->id, 'exception' => $e::class]);
             $card->update(['render_state' => 'failed', 'failure_code' => 'render_failed']);
         }
     }

@@ -2,10 +2,12 @@ import { EmptyState } from '@/components/empty-state';
 import { FormField } from '@/components/form/form-field';
 import { InlineSpinner } from '@/components/inline-spinner';
 import { PageHeader } from '@/components/page-header';
+import { ClassRunPanel } from '@/components/reports/class-run';
 import { StatusPill } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
+import { nextInFlight, skeletonVisible } from '@/lib/own-visit';
 import { type BreadcrumbItem } from '@/types';
 import { type CardsProps } from '@/types/report-cards';
 import { Head, router, usePage } from '@inertiajs/react';
@@ -16,9 +18,10 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Report cards', href: '/reports/
 const SELECT =
     'border-input bg-background focus-visible:ring-ring h-11 w-full rounded-md border px-3 text-sm shadow-xs focus-visible:ring-2 focus-visible:outline-none';
 
-export default function Cards({ classes, terms, students, selected, card }: CardsProps) {
+export default function Cards({ classes, terms, students, selected, card, run }: CardsProps) {
     const errors = usePage().props.errors as Record<string, string | undefined>;
     const [busy, setBusy] = useState(false);
+    const [inFlight, setInFlight] = useState(0);
     const working = card?.state === 'queued' || card?.state === 'rendering';
 
     // While the PDF is being drawn, ask for the card state every two seconds.
@@ -30,7 +33,12 @@ export default function Cards({ classes, terms, students, selected, card }: Card
 
     function choose(next: Partial<typeof selected>) {
         const query = { ...selected, ...next };
-        router.get('/reports/cards', Object.fromEntries(Object.entries(query).filter(([, v]) => v)), { preserveState: true, preserveScroll: true });
+        router.get('/reports/cards', Object.fromEntries(Object.entries(query).filter(([, v]) => v)), {
+            preserveState: true,
+            preserveScroll: true,
+            onStart: () => setInFlight((n) => nextInFlight(n, 'start')),
+            onFinish: () => setInFlight((n) => nextInFlight(n, 'finish')),
+        });
     }
 
     function prepare() {
@@ -48,7 +56,7 @@ export default function Cards({ classes, terms, students, selected, card }: Card
             <div className="space-y-4 px-4 py-6 sm:px-6">
                 <PageHeader
                     title="Report cards"
-                    description="Prepare and look at one card at a time. A card made before the results are released carries a DRAFT mark and cannot be approved."
+                    description="Make the cards of a whole class and download them as one zip, or look at one card at a time. A card made before the results are released carries a DRAFT mark and cannot be approved."
                 />
                 {classes.length === 0 ? (
                     <EmptyState
@@ -58,8 +66,8 @@ export default function Cards({ classes, terms, students, selected, card }: Card
                 ) : (
                     <Card>
                         <CardHeader>
-                            <CardTitle>Choose a pupil</CardTitle>
-                            <CardDescription>Class, then term, then pupil.</CardDescription>
+                            <CardTitle>Choose a class</CardTitle>
+                            <CardDescription>Class, then term. Pick a pupil to look at one card.</CardDescription>
                         </CardHeader>
                         <CardContent className="grid gap-4 md:grid-cols-3">
                             <FormField id="class_id" label="Class">
@@ -112,6 +120,16 @@ export default function Cards({ classes, terms, students, selected, card }: Card
                     </Card>
                 )}
 
+                {run && selected.class_id && selected.term_id && (
+                    <ClassRunPanel
+                        run={run}
+                        classId={selected.class_id}
+                        termId={selected.term_id}
+                        loading={skeletonVisible(inFlight)}
+                        onOpenPupil={(id) => choose({ student_id: id })}
+                    />
+                )}
+
                 {selected.student_id && (
                     <Card>
                         <CardHeader>
@@ -144,10 +162,19 @@ export default function Cards({ classes, terms, students, selected, card }: Card
                             ) : (
                                 <p className="text-muted-foreground text-sm">No card has been prepared for this pupil and term yet.</p>
                             )}
-                            <Button onClick={prepare} disabled={busy || working} className="max-md:h-11">
+                            <Button
+                                onClick={prepare}
+                                disabled={busy || working || run?.term_open === false}
+                                aria-describedby={run?.term_open === false ? 'prepare-why' : undefined}
+                                className="max-md:h-11"
+                            >
                                 {busy ? <InlineSpinner label="Preparing" /> : card ? 'Prepare again' : 'Prepare the card'}
                             </Button>
-                            <p className="text-muted-foreground text-xs">A new version is made only when something printed has changed.</p>
+                            <p id="prepare-why" className="text-muted-foreground text-xs">
+                                {run?.term_open === false
+                                    ? 'Cards are not open for this term, so no card can be prepared.'
+                                    : 'A new version is made only when something printed has changed.'}
+                            </p>
                         </CardContent>
                     </Card>
                 )}

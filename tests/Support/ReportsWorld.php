@@ -10,6 +10,7 @@ use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Student;
 use App\Modules\Core\Models\Subject;
+use App\Modules\Reporting\Models\ReportCardTerm;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use OpenSpout\Reader\CSV\Reader;
@@ -55,6 +56,16 @@ trait ReportsWorld
         }
 
         return $term;
+    }
+
+    /** Opens cards for every section of one level term (default: all level terms of the test school). Without an open row no card can be made (4c-R20). */
+    protected function openCards(?LevelTerm $term = null): void
+    {
+        foreach ($term === null ? LevelTerm::all() : [$term] as $levelTerm) {
+            foreach (Section::all() as $section) {
+                ReportCardTerm::updateOrCreate(['level_term_id' => $levelTerm->id, 'section_id' => $section->id], ['mode' => 'open']);
+            }
+        }
     }
 
     /** @return array<string, mixed> */

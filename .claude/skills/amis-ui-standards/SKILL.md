@@ -158,3 +158,11 @@ All in `resources/js/components/` unless noted.
 - `progress-ring.tsx` (`ProgressRing`): a real percentage, e.g. attendance or results.
 - `empty-state.tsx`, `skeletons.tsx`, `confirm-dialog.tsx`, `action-error.tsx`: empty, loading, confirm and error states.
 - `form/` (`FormPage`, `FormActions`, fields): every form page, inside a white card. Update `docs/ui-redesign-status.md` when a module's pages move to this pattern.
+
+## 20. Class run screens (a queued job over many rows, e.g. report card batches)
+Pattern built in 4c (`components/reports/class-run.tsx`); reuse it for the next batch screen (dispatch, bulk SMS).
+- Order: read-only gate `Alert` when the action is closed (with the admin's way to open it), KPI strip of real counts, inline `ActionError` for refusals, a "Latest run" card, then one `ListCard` holding the toolbar, quick chips with counts and the per-row `DataTable` (skeleton on first load, mobile cards below `md`).
+- Toolbar: one primary (the start action), the rest outline with a leading icon: Retry failed, Download, Whole section (leaders only, `ConfirmDialog`). A disabled button always has its reason in helper text under the toolbar (`aria-describedby`).
+- Latest run card: `StatusPill`, `Progress` with a real percent, `role="status"` line with counts and "last updated", "you may leave and come back", a destructive `Alert` with "Try again" when the run stopped, and a plain note when the download expired. Poll with `router.reload({ only: [...] })` every 3 s only while the run is queued or running.
+- Row state is a `StatusPill` (icon plus text): No card, Generating, Ready, Draft, Failed. A failed row shows a plain sentence from a code, never an exception.
+- Admin-only fields (a reason typed by an admin) are sent only to admins and shown as text, never in a toast or an audit row.

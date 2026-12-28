@@ -5,6 +5,8 @@ namespace App\Modules\Reporting\Policies;
 use App\Models\User;
 use App\Modules\Core\Models\Enrollment;
 use App\Modules\Core\Models\LevelTerm;
+use App\Modules\Core\Models\SchoolClass;
+use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Student;
 use App\Modules\Reporting\Models\ReportCard;
 use App\Modules\Reporting\Support\ReportScope;
@@ -30,6 +32,39 @@ class ReportCardPolicy
         $classId = Enrollment::where('student_id', $student->id)->where('academic_year_id', $yearId)->orderByDesc('id')->value('class_id');
 
         return $classId !== null && ReportScope::for($user, $yearId)->allSubjects((int) $classId);
+    }
+
+    /** Opening or closing a term for cards: admin or super_admin, and the reports permission. */
+    public function openTerm(User $user): bool
+    {
+        return $this->open($user) && $user->hasRole(['admin', 'super_admin']);
+    }
+
+    /** A whole class run: the same people as one card (the whole class in scope), for this class. */
+    public function generateClass(User $user, SchoolClass $class, LevelTerm $levelTerm): bool
+    {
+        if (! $this->open($user)) {
+            return false;
+        }
+        $levelTerm->loadMissing('term');
+
+        return ReportScope::for($user, (int) $levelTerm->term->academic_year_id)->allSubjects($class->id);
+    }
+
+    /** Every class of a section at once: admin, super_admin, the head of that section or a deputy whose band holds it. Homeroom teachers never. */
+    public function generateSection(User $user, Section $section, LevelTerm $levelTerm): bool
+    {
+        if (! $this->open($user)) {
+            return false;
+        }
+        $levelTerm->loadMissing('term');
+        $scope = ReportScope::for($user, (int) $levelTerm->term->academic_year_id);
+        if (! $scope->leader) {
+            return false;
+        }
+        $classIds = SchoolClass::whereIn('year_group_id', $section->yearGroups()->select('id'))->pluck('id');
+
+        return $classIds->isNotEmpty() && $classIds->every(fn ($id) => $scope->allSubjects((int) $id));
     }
 
     public function view(User $user, ReportCard $card): bool

@@ -3,13 +3,18 @@
 namespace App\Modules\Reporting;
 
 use App\Modules\Core\Models\Setting;
+use App\Modules\Reporting\Console\PurgeExpiredZipsCommand;
 use App\Modules\Reporting\Contracts\ReportDefinition;
 use App\Modules\Reporting\Jobs\CleanupExpiredReportExportsJob;
 use App\Modules\Reporting\Models\ReportAsset;
 use App\Modules\Reporting\Models\ReportCard;
+use App\Modules\Reporting\Models\ReportCardBatch;
+use App\Modules\Reporting\Models\ReportCardTerm;
 use App\Modules\Reporting\Models\ReportExport;
 use App\Modules\Reporting\Policies\ReportAssetPolicy;
+use App\Modules\Reporting\Policies\ReportCardBatchPolicy;
 use App\Modules\Reporting\Policies\ReportCardPolicy;
+use App\Modules\Reporting\Policies\ReportCardTermPolicy;
 use App\Modules\Reporting\Policies\ReportExportPolicy;
 use App\Modules\Reporting\Policies\ReportPolicy;
 use App\Modules\Reporting\Policies\ReportSettingPolicy;
@@ -44,10 +49,14 @@ class ReportingServiceProvider extends ServiceProvider
         Gate::policy(ReportExport::class, ReportExportPolicy::class);
         Gate::policy(ReportAsset::class, ReportAssetPolicy::class);
         Gate::policy(ReportCard::class, ReportCardPolicy::class);
+        Gate::policy(ReportCardBatch::class, ReportCardBatchPolicy::class);
+        Gate::policy(ReportCardTerm::class, ReportCardTermPolicy::class);
         Gate::policy(Setting::class, ReportSettingPolicy::class);
 
+        $this->commands([PurgeExpiredZipsCommand::class]);
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
             $schedule->job(CleanupExpiredReportExportsJob::class)->dailyAt('03:30');
+            $schedule->command('report-cards:purge-zips')->dailyAt('03:50');
         });
     }
 }

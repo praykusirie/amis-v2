@@ -90,6 +90,11 @@ return [
         'reports.cards.index' => $any('reports.generate'),
         'reports.cards.store' => ['kind' => 'exempt', 'reason' => 'needs reports.generate plus the pupil whole class in scope, not a role; covered by ReportCardPreviewTest'],
         'reports.cards.pdf' => ['kind' => 'exempt', 'reason' => 'needs reports.generate plus the pupil whole class in scope, not a role; covered by ReportCardPreviewTest'],
+        // class runs (4c): the page ability is reports.generate; the class in scope (and the open term) is the policy, covered by ReportCardBatchesTest
+        'reports.cards.batches.store' => ['kind' => 'exempt', 'reason' => 'needs reports.generate plus the whole class in scope, not a role; covered by ReportCardBatchesTest'],
+        'reports.cards.batches.retry' => ['kind' => 'exempt', 'reason' => 'needs reports.generate plus the batch class in scope; covered by ReportCardBatchesTest'],
+        'reports.cards.batches.zip' => ['kind' => 'exempt', 'reason' => 'needs reports.generate plus the batch class in scope and a live zip; covered by ReportCardBatchesTest'],
+        'reports.cards.terms.update' => ['kind' => 'exempt', 'reason' => 'admin and super_admin only, with a reason; covered by ReportCardTermTest'],
         'reports.branding.index' => $any(['reports.templates.manage', 'reports.generate']),
         'reports.branding.settings' => $any('reports.templates.manage', ['body' => ['settings' => ['reports_school_name' => 'x', 'reports_primary_head_name' => 'x', 'reports_secondary_head_name' => 'x', 'reports_school_motto' => 'x']]]),
         'reports.branding.assets.store' => ['kind' => 'exempt', 'reason' => 'a multipart upload; the kind decides the permission (branding kinds need reports.templates.manage, a signature needs reports.generate); covered by ReportBrandingTest'],
