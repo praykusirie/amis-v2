@@ -60,6 +60,7 @@ return [
         'level-terms.close-edit-window' => $ability('roles', ['super_admin', 'admin']),
 
         // sections, year groups, classes, subjects
+        'school-setup.index' => $any('sections.view'),
         'sections.index' => $any('sections.view'),
         'sections.edit' => $any('sections.manage'),
         'sections.store' => $any('sections.manage', ['body' => ['code' => 'sweep_new', 'name' => 'Sweep new']]),
