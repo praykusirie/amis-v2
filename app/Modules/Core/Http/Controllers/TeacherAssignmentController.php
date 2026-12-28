@@ -13,6 +13,7 @@ use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Subject;
 use App\Modules\Core\Models\TeacherAssignment;
 use App\Modules\Core\Models\YearGroup;
+use App\Modules\Imports\Models\Import;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -42,6 +43,7 @@ class TeacherAssignmentController extends Controller
             'filters' => ['section_id' => $request->integer('section_id') ?: null],
             'classes' => $query->get(),
             'canManage' => $user->can('teaching_load.manage'),
+            'canImport' => $user->can('create', [Import::class, 'teaching_load']),
         ]);
     }
 

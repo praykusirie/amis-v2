@@ -90,12 +90,24 @@ test('homeroom_teacher_cannot_access_staff_import_route', function () {
     $response->assertForbidden();
 });
 
-test('admin_can_access_staff_import_route', function () {
+test('admin_sent_from_old_staff_import_address_to_the_staff_list_with_the_popup_open', function () {
     $actor = adminUser();
 
     $response = $this->actingAs($actor)->get('/imports/staff/create');
 
-    $response->assertOk();
+    $response->assertRedirect(route('staff.index', ['import' => 1]));
+});
+
+test('staff_list_offers_the_import_button_only_to_those_who_may_import', function () {
+    $this->actingAs(adminUser())->get(route('staff.index'))
+        ->assertInertia(fn ($page) => $page->where('canImport', true));
+
+    $viewer = User::factory()->create(['is_active' => true]);
+    $viewer->givePermissionTo('staff.view');
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $this->actingAs($viewer)->get(route('staff.index'))
+        ->assertInertia(fn ($page) => $page->where('canImport', false));
 });
 
 // ── R3/R4: header aliases ────────────────────────────────────────────────────

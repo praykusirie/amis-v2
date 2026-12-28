@@ -26,6 +26,8 @@ interface Props {
     manageLabel: string;
     viewLabel: string;
     canManage: boolean;
+    /** Extra button(s) shown at the right of the page title. */
+    headerAction?: React.ReactNode;
     /** Columns between Section and the action (counts etc.). */
     extraColumns?: Column<OverviewClass>[];
     emptyDescription: string;
@@ -43,6 +45,7 @@ export function ClassOverview({
     manageLabel,
     viewLabel,
     canManage,
+    headerAction,
     extraColumns = [],
     emptyDescription,
 }: Props) {
@@ -67,7 +70,7 @@ export function ClassOverview({
 
     return (
         <>
-            <PageHeader title={title} description={description} />
+            <PageHeader title={title} description={description} action={headerAction} />
 
             <div className="mb-6 grid gap-4 sm:grid-cols-2">
                 <StatCard

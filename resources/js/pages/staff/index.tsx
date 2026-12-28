@@ -1,6 +1,7 @@
 import { DataTable, type Column } from '@/components/data-table/data-table';
 import { RowActions } from '@/components/data-table/row-actions';
 import { FilterPopover } from '@/components/filter-popover';
+import { ImportButton } from '@/components/imports/import-dialog';
 import { ListCard } from '@/components/list-card';
 import { PageHeader } from '@/components/page-header';
 import { PersonCell } from '@/components/person-cell';
@@ -25,12 +26,13 @@ interface Props {
     filters: { search?: string; role?: string; active?: string; sort?: string; dir?: 'asc' | 'desc' };
     counts: { all: number; active: number; inactive: number } | null;
     canManage: boolean;
+    canImport: boolean;
     limited: boolean;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Staff', href: '/staff' }];
 
-export default function StaffIndex({ staff, roles, filters, counts, canManage, limited }: Props) {
+export default function StaffIndex({ staff, roles, filters, counts, canManage, canImport, limited }: Props) {
     const { busy, visit } = useTableQuery('/staff', filters);
     const hasFilters = !!(filters.search || filters.role || filters.active);
     const [search, setSearch] = useState(filters.search ?? '');
@@ -87,12 +89,17 @@ export default function StaffIndex({ staff, roles, filters, counts, canManage, l
                     title="Staff"
                     description="Everyone who works at the school, with their role and access."
                     action={
-                        canManage && (
-                            <Button asChild className="max-md:h-11">
-                                <Link href="/staff/create">
-                                    <CirclePlus aria-hidden /> Add staff member
-                                </Link>
-                            </Button>
+                        (canManage || canImport) && (
+                            <div className="flex flex-wrap gap-2">
+                                {canImport && <ImportButton kind="staff" />}
+                                {canManage && (
+                                    <Button asChild className="max-md:h-11">
+                                        <Link href="/staff/create">
+                                            <CirclePlus aria-hidden /> Add staff member
+                                        </Link>
+                                    </Button>
+                                )}
+                            </div>
                         )
                     }
                 />

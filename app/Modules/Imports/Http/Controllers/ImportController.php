@@ -4,7 +4,6 @@ namespace App\Modules\Imports\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Services\AuditService;
 use App\Modules\Identity\Http\Controllers\ConfirmsPassword;
 use App\Modules\Imports\Http\Requests\StoreImportRequest;
@@ -32,16 +31,14 @@ class ImportController extends Controller
     use AuthorizesRequests;
     use ConfirmsPassword;
 
-    public function create(): InertiaResponse
+    /**
+     * The upload form is a pop-up on the Students list now; old links land there with the pop-up open.
+     */
+    public function create(): RedirectResponse
     {
         $this->authorize('create', Import::class);
 
-        $classes = SchoolClass::with('yearGroup.section')
-            ->where('is_active', true)
-            ->get()
-            ->map(fn ($c) => ['id' => $c->id, 'name' => $c->display_name]);
-
-        return Inertia::render('imports/upload', ['classes' => $classes]);
+        return redirect()->route('students.index', ['import' => 1]);
     }
 
     public function store(StoreImportRequest $request): RedirectResponse
@@ -104,11 +101,11 @@ class ImportController extends Controller
 
     // ── Staff import ─────────────────────────────────────────────────────────
 
-    public function staffCreate(): InertiaResponse
+    public function staffCreate(): RedirectResponse
     {
         $this->authorize('create', [Import::class, 'staff']);
 
-        return Inertia::render('imports/staff-upload');
+        return redirect()->route('staff.index', ['import' => 1]);
     }
 
     public function staffStore(StoreStaffImportRequest $request): RedirectResponse
@@ -161,11 +158,11 @@ class ImportController extends Controller
 
     // ── Teaching-load import ──────────────────────────────────────────────────
 
-    public function teachingLoadCreate(): InertiaResponse
+    public function teachingLoadCreate(): RedirectResponse
     {
         $this->authorize('create', [Import::class, 'teaching_load']);
 
-        return Inertia::render('imports/teaching-load-upload');
+        return redirect()->route('teacher-assignments.index', ['import' => 1]);
     }
 
     public function teachingLoadStore(StoreTeachingLoadImportRequest $request): RedirectResponse

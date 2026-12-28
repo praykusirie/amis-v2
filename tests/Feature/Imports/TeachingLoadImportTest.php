@@ -91,12 +91,17 @@ test('deputy_cannot_access_teaching_load_import_route', function () {
     $response->assertForbidden();
 });
 
-test('admin_can_access_teaching_load_import_route', function () {
+test('admin_sent_from_old_teaching_load_address_to_the_assignments_list_with_the_popup_open', function () {
     $actor = tlAdminUser();
 
     $response = $this->actingAs($actor)->get('/imports/teaching-load/create');
 
-    $response->assertOk();
+    $response->assertRedirect(route('teacher-assignments.index', ['import' => 1]));
+});
+
+test('assignments_list_offers_the_import_button_to_those_who_may_import', function () {
+    $this->actingAs(tlAdminUser())->get(route('teacher-assignments.index'))
+        ->assertInertia(fn ($page) => $page->where('canImport', true));
 });
 
 test('head_of_secondary_can_access_teaching_load_import_route', function () {
@@ -110,7 +115,7 @@ test('head_of_secondary_can_access_teaching_load_import_route', function () {
     $response = $this->actingAs($user)->get('/imports/teaching-load/create');
 
     // head_of_secondary has teaching_load.manage per seeder
-    $response->assertOk();
+    $response->assertRedirect(route('teacher-assignments.index', ['import' => 1]));
 });
 
 // ── R21: primary layout ───────────────────────────────────────────────────────
