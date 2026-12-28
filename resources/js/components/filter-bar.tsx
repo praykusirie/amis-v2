@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { type ReactNode } from 'react';
 
 interface Props {
@@ -8,12 +9,13 @@ interface Props {
     count: number;
     noun: string;
     nounPlural?: string;
+    className?: string;
 }
 
 /** Filter selects, "Clear filters" when active, and a polite result count. For lists without search; with search use Toolbar. */
-export function FilterBar({ children, hasActiveFilters, onClear, count, noun, nounPlural = `${noun}s` }: Props) {
+export function FilterBar({ children, hasActiveFilters, onClear, count, noun, nounPlural = `${noun}s`, className }: Props) {
     return (
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className={cn('flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center', className ?? 'mb-4')}>
             {children}
             {hasActiveFilters && (
                 <Button variant="ghost" onClick={onClear} className="max-md:h-11">

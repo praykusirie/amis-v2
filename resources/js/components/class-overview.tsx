@@ -1,11 +1,14 @@
 import { DataTable, type Column } from '@/components/data-table/data-table';
 import { RowActions } from '@/components/data-table/row-actions';
 import { FilterBar } from '@/components/filter-bar';
+import { ListCard } from '@/components/list-card';
 import { PageHeader } from '@/components/page-header';
 import { SectionFilter } from '@/components/section-filter';
+import { StatCard } from '@/components/stat-card';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { type SchoolClass, type Section } from '@/types';
 import { Link } from '@inertiajs/react';
+import { Layers, School } from 'lucide-react';
 
 export type OverviewClass = SchoolClass & { class_staff_count?: number };
 
@@ -66,31 +69,60 @@ export function ClassOverview({
         <>
             <PageHeader title={title} description={description} />
 
-            <FilterBar hasActiveFilters={!!filters.section_id} onClear={clear} count={classes.length} noun="class" nounPlural="classes">
-                <SectionFilter sections={sections} value={filters.section_id} onChange={(id) => visit({ section_id: id })} />
-            </FilterBar>
+            <div className="mb-6 grid gap-4 sm:grid-cols-2">
+                <StatCard
+                    label="Classes"
+                    value={classes.length}
+                    icon={School}
+                    tone="brand"
+                    hint={filters.section_id ? 'In the chosen section' : 'In every section you can see'}
+                />
+                <StatCard
+                    label="Sections"
+                    value={new Set(classes.map((c) => c.year_group?.section?.name)).size}
+                    icon={Layers}
+                    tone="info"
+                    hint="With classes shown here"
+                />
+            </div>
 
-            <DataTable
-                caption={title}
-                columns={columns}
-                rows={classes}
-                getRowKey={(c) => c.id}
-                busy={busy}
-                actions={(c) => <RowActions label={c.display_name} actions={[{ label, href: manageHref(c) }]} />}
-                mobileCard={(c) => (
-                    <div className="space-y-1">
-                        <Link href={manageHref(c)} className="font-medium hover:underline">
-                            {c.display_name}
-                        </Link>
-                        <p className="text-muted-foreground text-sm">{c.year_group?.section?.name ?? '—'}</p>
-                    </div>
-                )}
-                empty={
-                    filters.section_id
-                        ? { title: 'No classes in this section', description: 'Try another section or clear the filter.', onClearFilters: clear }
-                        : { title: 'No classes yet', description: emptyDescription }
+            <ListCard
+                toolbar={
+                    <FilterBar
+                        className="mb-0"
+                        hasActiveFilters={!!filters.section_id}
+                        onClear={clear}
+                        count={classes.length}
+                        noun="class"
+                        nounPlural="classes"
+                    >
+                        <SectionFilter sections={sections} value={filters.section_id} onChange={(id) => visit({ section_id: id })} />
+                    </FilterBar>
                 }
-            />
+            >
+                <DataTable
+                    flush
+                    caption={title}
+                    columns={columns}
+                    rows={classes}
+                    getRowKey={(c) => c.id}
+                    busy={busy}
+                    actions={(c) => <RowActions label={c.display_name} actions={[{ label, href: manageHref(c) }]} />}
+                    mobileCard={(c) => (
+                        <div className="space-y-1">
+                            <Link href={manageHref(c)} className="font-medium hover:underline">
+                                {c.display_name}
+                            </Link>
+                            <p className="text-muted-foreground text-sm">{c.year_group?.section?.name ?? '—'}</p>
+                        </div>
+                    )}
+                    empty={
+                        filters.section_id
+                            ? { title: 'No classes in this section', description: 'Try another section or clear the filter.', onClearFilters: clear }
+                            : { title: 'No classes yet', description: emptyDescription }
+                    }
+                />
+            </ListCard>
         </>
     );
 }

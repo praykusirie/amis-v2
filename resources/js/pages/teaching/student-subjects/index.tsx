@@ -16,6 +16,7 @@ import { formatDate } from '@/lib/dates';
 import { inertiaAction } from '@/lib/inertia-action';
 import { type AcademicYear, type BreadcrumbItem, type SchoolClass, type Student, type StudentSubject, type Subject } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
+import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 
 interface SubjectOption {
@@ -88,7 +89,9 @@ export default function StudentSubjectsIndex({ schoolClass, students, optionalSu
                     description={`${schoolClass.year_group.section.name}. Which optional subjects each student takes.`}
                     action={
                         <Button variant="outline" asChild className="max-md:h-11">
-                            <Link href="/student-subjects">All classes</Link>
+                            <Link href="/student-subjects">
+                                <ArrowLeft aria-hidden /> All classes
+                            </Link>
                         </Button>
                     }
                 />
