@@ -1,6 +1,7 @@
 import { EmptyState } from '@/components/empty-state';
 import { IconTile } from '@/components/icon-tile';
 import { PageHeader } from '@/components/page-header';
+import { StatCard } from '@/components/stat-card';
 import { StatusPill } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -8,7 +9,7 @@ import AppLayout from '@/layouts/app-layout';
 import { formatDate } from '@/lib/dates';
 import { type AcademicYear, type BreadcrumbItem, type Section, type Term } from '@/types';
 import { Head, Link } from '@inertiajs/react';
-import { CalendarDays } from 'lucide-react';
+import { BookOpen, Building2, CalendarDays, School } from 'lucide-react';
 
 type SectionWithCounts = Section & { year_groups_count: number; classes_count: number };
 
@@ -35,6 +36,10 @@ const initials = (name: string) =>
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export default function SchoolSetupIndex({ academicYear, sections, terms, currentTerms, canManageClasses, canManageYears }: Props) {
+    const yearGroupTotal = sections.reduce((sum, s) => sum + s.year_groups_count, 0);
+    const classTotal = sections.reduce((sum, s) => sum + s.classes_count, 0);
+    const range = sections.length > 1 ? `${sections[0].name} to ${sections[sections.length - 1].name}` : sections[0]?.name;
+
     const currentFor = (term: Term) => [
         ...(currentTerms.primary === term.name ? ['Primary'] : []),
         ...(currentTerms.secondary === term.name ? ['Secondary'] : []),
@@ -62,6 +67,19 @@ export default function SchoolSetupIndex({ academicYear, sections, terms, curren
                     }
                 />
 
+                <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <StatCard label="Sections" value={sections.length} icon={Building2} tone="brand" hint={range} />
+                    <StatCard label="Year groups" value={yearGroupTotal} icon={BookOpen} tone="success" hint="Across all sections" />
+                    <StatCard label="Classes" value={classTotal} icon={School} tone="warning" hint="Every class listed" />
+                    <StatCard
+                        label="Terms"
+                        value={terms.length}
+                        icon={CalendarDays}
+                        tone="info"
+                        hint={academicYear?.year_label ?? 'No current year'}
+                    />
+                </div>
+
                 <Card className="mb-6">
                     <CardContent className="flex flex-wrap items-center gap-x-10 gap-y-4 p-5">
                         <div>
@@ -88,7 +106,7 @@ export default function SchoolSetupIndex({ academicYear, sections, terms, curren
                 {sections.length === 0 ? (
                     <EmptyState title="No sections yet" description="Sections are created during school setup. Ask a super admin to add them." />
                 ) : (
-                    <div className="mb-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                         {sections.map((s) => (
                             <Link
                                 key={s.id}
@@ -97,7 +115,7 @@ export default function SchoolSetupIndex({ academicYear, sections, terms, curren
                             >
                                 <Card className="hover:bg-muted/50 h-full transition-colors">
                                     <CardContent className="flex items-center gap-3 p-4">
-                                        <IconTile>{initials(s.name)}</IconTile>
+                                        <IconTile className="size-12 rounded-full">{initials(s.name)}</IconTile>
                                         <div className="min-w-0 flex-1">
                                             <p className="truncate font-semibold">{s.name}</p>
                                             <p className="text-muted-foreground text-sm">
@@ -128,7 +146,7 @@ export default function SchoolSetupIndex({ academicYear, sections, terms, curren
                         }
                     />
                 ) : (
-                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                         {terms.map((t) => {
                             const levels = currentFor(t);
                             return (

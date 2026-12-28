@@ -12,7 +12,7 @@ import {
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { type AppNavGroup, type AppNavItem } from '@/lib/filter-nav';
 import { Link } from '@inertiajs/react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, type LucideIcon } from 'lucide-react';
 import * as React from 'react';
 
 const STORAGE_KEY = 'sidebar-open-groups';
@@ -23,6 +23,18 @@ function readStoredGroups(): Record<string, boolean> {
     } catch {
         return {};
     }
+}
+
+/** Icon in a small rounded tile: visible at rest, brand red when its page is active. */
+function NavIcon({ icon: Icon }: { icon: LucideIcon }) {
+    return (
+        <span
+            aria-hidden="true"
+            className="bg-muted text-foreground/80 peer-data-[active=true]/menu-button:bg-primary [[data-active=true]>&]:bg-primary [[data-active=true]>&]:text-primary-foreground flex size-7 shrink-0 items-center justify-center rounded-lg group-data-[collapsible=icon]:bg-transparent"
+        >
+            <Icon className="size-4" />
+        </span>
+    );
 }
 
 function isItemActive(item: AppNavItem): boolean {
@@ -50,7 +62,7 @@ function NavLeafItem({ item, inSubMenu = false }: { item: AppNavItem; inSubMenu?
         <SidebarMenuItem key={item.routeName}>
             <SidebarMenuButton asChild isActive={active} tooltip={item.title}>
                 <Link href={route(item.routeName)} prefetch>
-                    <item.icon aria-hidden="true" />
+                    <NavIcon icon={item.icon} />
                     <span>{item.title}</span>
                 </Link>
             </SidebarMenuButton>
@@ -67,7 +79,7 @@ function NavParentItem({ item }: { item: AppNavItem }) {
             <Collapsible open={open} onOpenChange={setOpen} className="group/collapsible">
                 <CollapsibleTrigger asChild>
                     <SidebarMenuButton tooltip={item.title} isActive={active}>
-                        <item.icon aria-hidden="true" />
+                        <NavIcon icon={item.icon} />
                         <span>{item.title}</span>
                         <ChevronRight
                             className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90 motion-reduce:transition-none"

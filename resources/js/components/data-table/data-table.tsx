@@ -43,6 +43,8 @@ interface Props<T extends RowData> {
     /** True while a refetch is running: old rows stay, with a busy indicator. */
     busy?: boolean;
     empty: { title: string; description?: string; action?: ReactNode; onClearFilters?: () => void };
+    /** Sits inside a ListCard: no own border or radius, tinted header row. */
+    flush?: boolean;
 }
 
 export function DataTable<T extends RowData>({
@@ -58,6 +60,7 @@ export function DataTable<T extends RowData>({
     noun,
     busy,
     empty,
+    flush,
 }: Props<T>) {
     const helper = useMemo(() => createColumnHelper<typeof features, T>(), []);
     const tableColumns = useMemo(
@@ -88,7 +91,7 @@ export function DataTable<T extends RowData>({
                 {/* Below md: cards. */}
                 <ul className="space-y-3 md:hidden" aria-label={caption}>
                     {rows.map((row) => (
-                        <li key={getRowKey(row)} className="bg-card rounded-lg border p-4 shadow-xs">
+                        <li key={getRowKey(row)} className="bg-card rounded-xl border p-4">
                             {mobileCard(row)}
                             {actions && <div className="mt-3">{actions(row)}</div>}
                         </li>
@@ -96,10 +99,13 @@ export function DataTable<T extends RowData>({
                 </ul>
 
                 {/* The page scrolls, not the table. When the columns fit, the header sticks to the top (a scrolling wrapper would break sticky); when they do not, the wrapper scrolls sideways and the header scrolls with the page. */}
-                <div ref={wrapperRef} className={cn('bg-card hidden rounded-lg border md:block', fits ? 'overflow-clip' : 'overflow-x-auto')}>
+                <div
+                    ref={wrapperRef}
+                    className={cn('bg-card hidden md:block', flush ? 'border-t' : 'rounded-xl border', fits ? 'overflow-clip' : 'overflow-x-auto')}
+                >
                     <Table containerClassName="overflow-visible">
                         <caption className="sr-only">{caption}</caption>
-                        <TableHeader className={cn('bg-card shadow-[0_1px_0_var(--border)]', fits && 'sticky top-0 z-10')}>
+                        <TableHeader className={cn(flush ? 'bg-muted' : 'bg-card', 'shadow-[0_1px_0_var(--border)]', fits && 'sticky top-0 z-10')}>
                             {table.getHeaderGroups().map((group) => (
                                 <TableRow key={group.id}>
                                     {group.headers.map((header, i) => {
