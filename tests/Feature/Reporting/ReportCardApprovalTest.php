@@ -28,6 +28,8 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\Support\ReportsWorld;
 use Tests\TestCase;
 
@@ -278,6 +280,16 @@ class ReportCardApprovalTest extends TestCase
         app(ApproveReportCardsAction::class)->executeSection($teacher, $section, $this->term);
     }
 
+    public function test_r2_the_permission_is_required_not_only_the_role_scope(): void
+    {
+        $this->ready($this->pupil());
+        $head = $this->makeUser('head_of_secondary', 'igcse');
+        Role::findByName('head_of_secondary')->revokePermissionTo('reports.approve');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $this->actingAs($head)->post(route('reports.cards.approve'), ['class_id' => $this->class->id, 'term_id' => $this->term->term_id])->assertForbidden();
+    }
+
     // ---- R4/R5: publish and stale ----------------------------------------------------------------------------------------------------------
 
     public function test_r5_publish_takes_only_approved_cards_and_sends_nothing(): void
@@ -327,6 +339,17 @@ class ReportCardApprovalTest extends TestCase
         $this->assertNotNull($v1->fresh()->stale_at, 'the published version is flagged');
         $this->assertSame('published', $v1->fresh()->status, 'guardians keep the published version');
         $this->assertSame(['published' => 0, 'skipped' => ['not_approved' => 1]], $this->publish());
+    }
+
+    public function test_r5_an_approved_card_flagged_stale_is_not_published(): void
+    {
+        $s = $this->pupil();
+        $card = $this->ready($s);
+        $this->approve();
+        ReportCard::flagStale($s->id, $this->term->id);
+
+        $this->assertSame(['published' => 0, 'skipped' => ['stale' => 1]], $this->publish());
+        $this->assertSame('approved', $card->fresh()->status);
     }
 
     public function test_r4_publishing_a_newer_version_supersedes_the_older_ones(): void
