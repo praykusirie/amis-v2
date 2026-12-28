@@ -290,6 +290,16 @@ class ReportCardApprovalTest extends TestCase
         $this->actingAs($head)->post(route('reports.cards.approve'), ['class_id' => $this->class->id, 'term_id' => $this->term->term_id])->assertForbidden();
     }
 
+    public function test_r2_a_homeroom_teacher_granted_the_permission_still_cannot_approve(): void
+    {
+        $this->ready($this->pupil());
+        $teacher = $this->makeUser('homeroom_teacher', 'igcse');
+        $this->makeHomeroom($teacher, $this->class);
+        $teacher->givePermissionTo('reports.approve');
+
+        $this->actingAs($teacher)->post(route('reports.cards.approve'), ['class_id' => $this->class->id, 'term_id' => $this->term->term_id])->assertForbidden();
+    }
+
     // ---- R4/R5: publish and stale ----------------------------------------------------------------------------------------------------------
 
     public function test_r5_publish_takes_only_approved_cards_and_sends_nothing(): void
