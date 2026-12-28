@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Modules\Reporting\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Modules\Assessment\Support\EntryKinds;
+use App\Modules\Assessment\Support\MarkRoster;
+use App\Modules\Core\Models\Enrollment;
+use App\Modules\Core\Models\LevelTerm;
+use App\Modules\Core\Models\SchoolClass;
+use App\Modules\Core\Models\Student;
+use App\Modules\Core\Models\Term;
+use App\Modules\Reporting\Actions\GenerateReportCardAction;
+use App\Modules\Reporting\Http\Requests\GenerateReportCardRequest;
+use App\Modules\Reporting\Models\ReportAsset;
+use App\Modules\Reporting\Models\ReportCard;
+use App\Modules\Reporting\Support\CardException;
+use App\Modules\Reporting\Support\ReportScope;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/** Staff preview of ONE card: choose a class, term and pupil, prepare the card, download the PDF. No batch, approval, dispatch or parent access in 4b. */
+class ReportCardController extends Controller
+{
+    use AuthorizesRequests;
+
+    public function index(Request $request): Response
+    {
+        $this->authorize('open', ReportCard::class);
+        $user = $request->user();
+        $scope = ReportScope::for($user, null);
+
+        $classes = SchoolClass::with('yearGroup.section')->when($scope->classIds() !== null, fn ($q) => $q->whereIn('id', $scope->classIds()))->get()
+            ->filter(fn (SchoolClass $c) => $scope->allSubjects($c->id))->sortBy(fn (SchoolClass $c) => $c->yearGroup->section_id.'-'.$c->display_name)->values();
+        $terms = Term::with('academicYear')->orderByDesc('id')->get();
+
+        $class = $classes->firstWhere('id', (int) $request->query('class_id'));
+        $term = $terms->firstWhere('id', (int) $request->query('term_id'));
+        $students = [];
+        if ($class !== null && $term !== null) {
+            $ids = MarkRoster::classStudentIds($class, (int) $term->academic_year_id);
+            $students = Student::whereIn('id', $ids)->orderBy('last_name')->orderBy('first_name')->get()
+                ->map(fn (Student $s) => ['id' => $s->id, 'name' => trim($s->last_name.', '.$s->first_name)])->all();
+        }
+
+        $card = null;
+        $student = $class !== null && $term !== null ? Student::whereIn('id', collect($students)->pluck('id'))->find((int) $request->query('student_id')) : null;
+        if ($student !== null) {
+            $levelTerm = $this->levelTermFor($student, $term);
+            if ($levelTerm !== null) {
+                $this->authorize('generate', [ReportCard::class, $student, $levelTerm]);
+                $latest = ReportCard::with('template')->where('student_id', $student->id)->where('level_term_id', $levelTerm->id)->orderByDesc('version')->first();
+                $card = $latest === null ? null : [
+                    'id' => $latest->id, 'version' => $latest->version, 'state' => $latest->render_state, 'provisional' => $latest->provisional,
+                    'template' => $latest->template->name, 'printed_on' => Carbon::parse($latest->printed_on)->format('j M Y'),
+                    'problem' => $latest->failure_code === null ? null : (CardException::MESSAGES[$latest->failure_code] ?? 'The PDF could not be made.'),
+                ];
+            }
+        }
+
+        return Inertia::render('reports/cards', [
+            'classes' => $classes->map(fn (SchoolClass $c) => ['id' => $c->id, 'name' => $c->display_name, 'section' => $c->yearGroup->section->name])->all(),
+            'terms' => $terms->map(fn (Term $t) => ['id' => $t->id, 'name' => "{$t->academicYear->year_label} - {$t->name}"])->all(),
+            'students' => $students,
+            'selected' => ['class_id' => $class?->id, 'term_id' => $term?->id, 'student_id' => $student?->id],
+            'card' => $card,
+        ]);
+    }
+
+    public function store(GenerateReportCardRequest $request, GenerateReportCardAction $action): RedirectResponse
+    {
+        $student = Student::findOrFail($request->validated('student_id'));
+        $term = Term::findOrFail($request->validated('term_id'));
+        $levelTerm = $this->levelTermFor($student, $term);
+        abort_if($levelTerm === null, 403);
+
+        $class = Enrollment::where('student_id', $student->id)->where('academic_year_id', $term->academic_year_id)->orderByDesc('id')->value('class_id');
+        $query = ['class_id' => $class, 'term_id' => $term->id, 'student_id' => $student->id];
+        try {
+            $action->execute($request->user(), $student, $levelTerm);
+        } catch (CardException $e) {
+            return redirect()->route('reports.cards.index', $query)->withErrors(['card' => $e->getMessage()]);
+        }
+
+        return redirect()->route('reports.cards.index', $query)->with('message', 'The card is being prepared.');
+    }
+
+    public function pdf(ReportCard $card): StreamedResponse
+    {
+        $this->authorize('view', $card);
+        abort_unless($card->render_state === 'ready' && $card->pdf_path !== null, 404);
+
+        return Storage::disk(ReportAsset::DISK)->download($card->pdf_path, 'report-card-v'.$card->version.'.pdf', ['Cache-Control' => 'private, no-store']);
+    }
+
+    private function levelTermFor(Student $student, Term $term): ?LevelTerm
+    {
+        $code = Enrollment::with('schoolClass.yearGroup.section')->where('student_id', $student->id)->where('academic_year_id', $term->academic_year_id)
+            ->orderByDesc('id')->first()?->schoolClass->yearGroup->section->code;
+
+        return $code === null ? null : LevelTerm::where('term_id', $term->id)->where('level', EntryKinds::level($code))->first();
+    }
+}

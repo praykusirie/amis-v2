@@ -316,6 +316,7 @@ class ReportExportsTest extends TestCase
         $this->assertEqualsCanonicalizing([
             'reports.exports.store', 'reports.exports.destroy',
             'reports.branding.settings', 'reports.branding.assets.store', 'reports.branding.assets.destroy',
+            'reports.cards.store',
         ], $writes);
     }
 }

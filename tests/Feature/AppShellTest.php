@@ -177,6 +177,7 @@ class AppShellTest extends TestCase
             'reports.results',
             'reports.attendance',
             'reports.branding.index',
+            'reports.cards.index',
             'reports.students',
             'reports.teaching',
             'reports.exports.index',

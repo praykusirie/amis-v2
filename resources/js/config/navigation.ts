@@ -235,6 +235,13 @@ export const navigation: AppNavGroup[] = [
                 keywords: ['absences', 'absent', 'attendance', 'register', 'snapshot', 'history', 'export'],
             },
             {
+                title: 'Report cards',
+                routeName: 'reports.cards.index',
+                icon: FileSpreadsheet,
+                permission: 'reports.generate',
+                keywords: ['report card', 'progress report', 'pdf', 'preview', 'draft', 'template', 'layout'],
+            },
+            {
                 title: 'Report card branding',
                 routeName: 'reports.branding.index',
                 icon: FileSpreadsheet,
