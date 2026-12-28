@@ -4,6 +4,9 @@ namespace App\Modules\Reporting\Actions;
 
 use App\Modules\Reporting\Models\ReportAsset;
 use App\Modules\Reporting\Models\ReportCardBatch;
+use App\Modules\Reporting\Models\ReportCardBatchItem;
+use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use ZipArchive;
@@ -17,20 +20,50 @@ class BuildBatchZipAction
     public function execute(ReportCardBatch $batch): void
     {
         $disk = Storage::disk(ReportAsset::DISK);
-        if ($batch->zip_path !== null) {
-            $disk->delete($batch->zip_path);
-        }
+        $old = $batch->zip_path;
 
         $items = $batch->items()->where('state', 'done')->with(['student', 'card'])->get()
-            ->filter(fn ($i) => $i->card !== null && $i->card->render_state === 'ready' && $i->card->pdf_path !== null && $i->student !== null)
+            ->filter(fn ($i) => $i->card !== null && $i->card->render_state === 'ready' && $i->card->pdf_path !== null && $i->student !== null && $disk->exists($i->card->pdf_path))
             ->sortBy('student_id');
         if ($items->isEmpty()) {
             $batch->update(['zip_path' => null, 'zip_files' => 0, 'zip_drafts' => 0, 'zip_expires_at' => null]);
+            if ($old !== null) {
+                $disk->delete($old);
+            }
 
             return;
         }
 
         $tmp = tempnam(sys_get_temp_dir(), 'rcz');
+        try {
+            $drafts = $this->write($tmp, $items, $disk);
+            $path = 'report-cards/zips/'.$batch->uuid.'-'.bin2hex(random_bytes(4)).'.zip';
+            $stream = fopen($tmp, 'rb');
+            try {
+                $disk->put($path, $stream);
+            } finally {
+                fclose($stream);
+            }
+        } finally {
+            // The file holds pupils' cards: it never stays in the temp folder, whatever went wrong.
+            @unlink($tmp);
+        }
+
+        $batch->update([
+            'zip_path' => $path, 'zip_files' => $items->count(), 'zip_drafts' => $drafts, 'zip_expires_at' => now()->addDays(ReportCardBatch::ZIP_DAYS),
+        ]);
+        // The old zip goes only once the new one is stored, so a failed rebuild never leaves the row pointing at a deleted file.
+        if ($old !== null) {
+            $disk->delete($old);
+        }
+    }
+
+    /**
+     * @param  Collection<int, ReportCardBatchItem>  $items
+     * @return int how many of the files are DRAFT
+     */
+    private function write(string $tmp, Collection $items, Filesystem $disk): int
+    {
         $zip = new ZipArchive;
         if ($zip->open($tmp, ZipArchive::OVERWRITE) !== true) {
             throw new RuntimeException('zip_open_failed');
@@ -50,17 +83,11 @@ class BuildBatchZipAction
             $zip->addFromString($name, (string) $disk->get($card->pdf_path));
             $drafts += $card->provisional ? 1 : 0;
         }
-        $zip->close();
+        if (! $zip->close()) {
+            throw new RuntimeException('zip_close_failed');
+        }
 
-        $path = 'report-cards/zips/'.$batch->uuid.'-'.bin2hex(random_bytes(4)).'.zip';
-        $stream = fopen($tmp, 'rb');
-        $disk->put($path, $stream);
-        fclose($stream);
-        unlink($tmp);
-
-        $batch->update([
-            'zip_path' => $path, 'zip_files' => $items->count(), 'zip_drafts' => $drafts, 'zip_expires_at' => now()->addDays(ReportCardBatch::ZIP_DAYS),
-        ]);
+        return $drafts;
     }
 
     /** Every character that is not a letter or digit is dropped, so a name can never carry a path or a space. */

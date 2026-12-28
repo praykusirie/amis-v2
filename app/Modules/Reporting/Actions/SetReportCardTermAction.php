@@ -28,9 +28,10 @@ class SetReportCardTermAction
 
         return DB::transaction(function () use ($actor, $levelTerm, $section, $mode, $reason): ReportCardTerm {
             $row = ReportCardTerm::where('level_term_id', $levelTerm->id)->where('section_id', $section->id)->lockForUpdate()->first();
+            $was = $row?->mode;
             $values = ['mode' => $mode, 'opened_by' => $actor->id, 'reason' => trim($reason)];
             $row = $row === null ? ReportCardTerm::create($values + ['level_term_id' => $levelTerm->id, 'section_id' => $section->id]) : tap($row)->update($values);
-            AuditService::log($actor, $mode === 'open' ? 'report_card.term_opened' : 'report_card.term_closed', ReportCardTerm::class, $row->id, null, [
+            AuditService::log($actor, $mode === 'open' ? 'report_card.term_opened' : 'report_card.term_closed', ReportCardTerm::class, $row->id, ['mode' => $was ?? 'closed'], [
                 'level_term_id' => $levelTerm->id, 'section_id' => $section->id, 'mode' => $mode, 'reason_length' => mb_strlen(trim($reason)),
             ]);
 

@@ -18,10 +18,12 @@ class PurgeExpiredZipsCommand extends Command
     public function handle(): int
     {
         $count = 0;
-        ReportCardBatch::whereNotNull('zip_path')->where('zip_expires_at', '<', now())->each(function (ReportCardBatch $batch) use (&$count) {
-            Storage::disk(ReportAsset::DISK)->delete((string) $batch->zip_path);
-            $batch->update(['zip_path' => null]);
-            $count++;
+        ReportCardBatch::whereNotNull('zip_path')->where('zip_expires_at', '<', now())->chunkById(100, function ($batches) use (&$count) {
+            foreach ($batches as $batch) {
+                Storage::disk(ReportAsset::DISK)->delete((string) $batch->zip_path);
+                $batch->update(['zip_path' => null]);
+                $count++;
+            }
         });
         if ($count > 0) {
             AuditService::log(null, 'report_card.zips_purged', ReportCardBatch::class, 0, null, ['purged' => $count]);

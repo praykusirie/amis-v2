@@ -37,9 +37,9 @@ class ReportCardBatchController extends Controller
 
         try {
             if ($request->validated('scope') === 'section') {
-                $count = count($section->execute($request->user(), $schoolClass->yearGroup->section, $levelTerm));
+                $count = collect($section->execute($request->user(), $schoolClass->yearGroup->section, $levelTerm))->filter(fn ($b) => $b->wasRecentlyCreated)->count();
 
-                return redirect()->route('reports.cards.index', $back)->with('message', "Card runs queued for {$count} classes.");
+                return redirect()->route('reports.cards.index', $back)->with('message', $count === 0 ? 'Every class of the section already has a run going.' : "Card runs queued for {$count} classes.");
             }
             $class->execute($request->user(), $schoolClass, $levelTerm);
         } catch (CardException $e) {

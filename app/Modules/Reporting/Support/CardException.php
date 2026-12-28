@@ -16,6 +16,8 @@ class CardException extends RuntimeException
         'too_long' => 'The card does not fit on one page even at the smallest font. Fewer subjects or a shorter comment is needed.',
         'term_not_open' => 'Cards are not open for this term. An administrator opens a term for cards.',
         'mixed_versions' => 'This pupil has marks under different versions of the grading scheme, so no overall result can be shown. Ask the head to correct the scheme.',
+        'being_made' => 'This card was being made by someone else at that moment. Use Retry failed to check it again.',
+        'zip_failed' => 'The cards were made but the zip could not be built. Try again.',
         'access_lost' => 'The person who started this run no longer has access to the class.',
         'render_failed' => 'The PDF could not be drawn.',
     ];

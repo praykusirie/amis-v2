@@ -21,7 +21,7 @@ class StartSectionBatchesAction
         Gate::forUser($actor)->authorize('generateSection', [ReportCard::class, $section, $levelTerm]);
 
         $batches = [];
-        foreach (SchoolClass::whereIn('year_group_id', $section->yearGroups()->select('id'))->orderBy('id')->get() as $class) {
+        foreach (SchoolClass::whereIn('year_group_id', $section->yearGroups()->select('id'))->where('is_active', true)->orderBy('id')->get() as $class) {
             $batches[] = $this->start->execute($actor, $class, $levelTerm, 'section');
         }
 

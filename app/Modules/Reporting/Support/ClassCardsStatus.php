@@ -25,7 +25,9 @@ class ClassCardsStatus
     {
         $batch = ReportCardBatch::where('class_id', $class->id)->where('level_term_id', $levelTerm->id)->orderByDesc('id')->first();
         $items = $batch === null ? collect() : $batch->items()->get()->keyBy('student_id');
-        $cards = ReportCard::where('level_term_id', $levelTerm->id)->whereIn('student_id', $studentIds)->orderByDesc('version')->get()->unique('student_id')->keyBy('student_id');
+        // Only the columns the page needs: the payload holds names, marks and comments and is read on no poll.
+        $cards = ReportCard::select(['id', 'student_id', 'version', 'render_state', 'provisional', 'failure_code', 'updated_at'])
+            ->where('level_term_id', $levelTerm->id)->whereIn('student_id', $studentIds)->orderByDesc('version')->get()->unique('student_id')->keyBy('student_id');
 
         $pupils = [];
         foreach (Student::whereIn('id', $studentIds)->orderBy('last_name')->orderBy('first_name')->get() as $student) {
@@ -46,7 +48,9 @@ class ClassCardsStatus
     /** @return array{0: string, 1: string|null} */
     private function state(?ReportCard $card, ?ReportCardBatchItem $item, ?ReportCardBatch $batch): array
     {
-        if ($item !== null && $item->state === 'failed') {
+        // A failure of the run is old news once a newer card of that pupil is ready (made on the single-card page, say).
+        $mended = $item !== null && $card !== null && $card->render_state === 'ready' && $card->updated_at->gt($item->updated_at);
+        if ($item !== null && $item->state === 'failed' && ! $mended) {
             return ['failed', $this->message($item->failure_code)];
         }
         if ($item !== null && $item->state === 'pending' && $batch !== null && $batch->isActive()) {

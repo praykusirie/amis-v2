@@ -29,12 +29,12 @@ class StartClassBatchAction
         $class->loadMissing('yearGroup');
         $levelTerm->loadMissing('term');
         $sectionId = (int) $class->yearGroup->section_id;
-        if (! ReportCardTerm::isOpen($levelTerm->id, $sectionId)) {
-            throw new CardException('term_not_open');
-        }
 
         [$batch, $fresh] = DB::transaction(function () use ($actor, $class, $levelTerm, $sectionId, $scope): array {
             SchoolClass::whereKey($class->id)->lockForUpdate()->firstOrFail();
+            if (! ReportCardTerm::isOpen($levelTerm->id, $sectionId)) {
+                throw new CardException('term_not_open');
+            }
             $active = ReportCardBatch::where('class_id', $class->id)->where('level_term_id', $levelTerm->id)->whereIn('status', ['queued', 'running'])->orderByDesc('id')->first();
             if ($active !== null) {
                 return [$active, false];

@@ -7,6 +7,7 @@ use App\Modules\Reporting\Models\ReportCard;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
@@ -41,7 +42,8 @@ class CardPdf
                 $dompdf->setPaper('A4', 'portrait');
                 $dompdf->render();
             } catch (Throwable $e) {
-                report($e);
+                // The class only: a Dompdf message can quote the page it was drawing.
+                Log::warning('report_card.draw_failed', ['card_id' => $card->id, 'exception' => $e::class]);
                 throw new CardException('render_failed');
             }
             if (! $singlePage || $dompdf->getCanvas()->get_page_count() === 1) {
