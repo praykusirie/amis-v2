@@ -10,9 +10,9 @@ use App\Modules\Assessment\Models\SchemeCpaCriterion;
 use App\Modules\Assessment\Models\SchemeSubjectYearGroup;
 use App\Modules\Assessment\Models\SchemeVersion;
 use App\Modules\Assessment\Models\YearGroupSchemeDefault;
+use App\Modules\Assessment\Services\CardLock;
 use App\Modules\Assessment\Services\EntryLockedException;
 use App\Modules\Assessment\Services\EntryWindow;
-use App\Modules\Assessment\Services\ReleaseGuard;
 use App\Modules\Core\Models\CurrentLevelTerm;
 use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Models\SchoolClass;
@@ -139,7 +139,7 @@ class CpaGrid
         if ($editable) {
             try {
                 $this->window->assertOpen($term->id, $user);
-                app(ReleaseGuard::class)->assertNotReleased($term->id, (int) $class->yearGroup->section_id);
+                app(CardLock::class)->assertWritable($term->id, (int) $class->yearGroup->section_id, []);
             } catch (EntryLockedException $e) {
                 [$editable, $message] = [false, $e->getMessage()];
             }

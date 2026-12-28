@@ -7,8 +7,8 @@ use App\Modules\Assessment\Actions\Concerns\LocksTermLink;
 use App\Modules\Assessment\Models\LevelTermScheme;
 use App\Modules\Assessment\Models\SchemeSkillCompetency;
 use App\Modules\Assessment\Models\SkillRating;
+use App\Modules\Assessment\Services\CardLock;
 use App\Modules\Assessment\Services\EntryWindow;
-use App\Modules\Assessment\Services\ReleaseGuard;
 use App\Modules\Assessment\Services\ResolveTermScheme;
 use App\Modules\Assessment\Support\EntryKinds;
 use App\Modules\Assessment\Support\MarkRoster;
@@ -67,7 +67,7 @@ abstract class SkillWriteAction
             }
 
             app(EntryWindow::class)->assertOpen($levelTerm->id, $actor);
-            app(ReleaseGuard::class)->assertNotReleased($levelTerm->id, $section->id);
+            app(CardLock::class)->assertWritable($levelTerm->id, $section->id, array_map(fn (array $c) => (int) $c['student_id'], $cells));
 
             $link = $this->schemes->resolve($levelTerm, $class->yearGroup, 'skill', $actor->id);
             // A new scheme version moves unlocked links; this read waits for it and sees the result.

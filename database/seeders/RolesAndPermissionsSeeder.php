@@ -96,6 +96,12 @@ class RolesAndPermissionsSeeder extends Seeder
             'homeroom_teacher', 'assistant_teacher',
             // subject_teacher is intentionally excluded: spec does not give them reports.generate
         ],
+        // Approve, publish, unpublish and withdraw approval of report cards (4d). Deputies are limited to their band by ReportScope.
+        'reports.approve' => [
+            'super_admin', 'admin',
+            'head_of_primary', 'head_of_secondary',
+            'deputy_lower_secondary', 'deputy_upper_secondary',
+        ],
         // Report branding and settings: logos, stamp, head signatures, head names, motto (4b). Same holders as branding.manage.
         'reports.templates.manage' => ['super_admin', 'admin', 'head_of_primary', 'head_of_secondary'],
         'reports.twm_toggle' => [

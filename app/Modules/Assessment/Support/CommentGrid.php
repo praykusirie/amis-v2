@@ -5,9 +5,9 @@ namespace App\Modules\Assessment\Support;
 use App\Models\User;
 use App\Modules\Assessment\Models\ReportComment;
 use App\Modules\Assessment\Models\SubjectComment;
+use App\Modules\Assessment\Services\CardLock;
 use App\Modules\Assessment\Services\CommentFreeze;
 use App\Modules\Assessment\Services\EntryLockedException;
-use App\Modules\Assessment\Services\ReleaseGuard;
 use App\Modules\Core\Models\CurrentLevelTerm;
 use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Models\SchoolClass;
@@ -82,7 +82,7 @@ class CommentGrid
         try {
             // The same two checks a save makes: the entry window, then the release lock (which stays until the report card lock replaces it).
             app(CommentFreeze::class)->assertWritable($term->id, $user, []);
-            app(ReleaseGuard::class)->assertNotReleased($term->id, (int) $class->yearGroup->section_id);
+            app(CardLock::class)->assertWritable($term->id, (int) $class->yearGroup->section_id, []);
         } catch (EntryLockedException $e) {
             [$editable, $message] = [false, $e->getMessage()];
         }
