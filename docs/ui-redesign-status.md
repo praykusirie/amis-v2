@@ -84,3 +84,6 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 - Imports (students, staff, teaching load): 32px page title with breadcrumb above the stepper, card heading reads "Choose a file".
 - Settings pages: one shared layout change (`layouts/settings/layout.tsx`): page title and breadcrumb, a left menu card with icons and a pale-brand active item, content in one white card.
 - Still left alone: teaching index pages (class staff, teacher assignments, student subjects: card plus table per class, fine for now), class and subject comment grids (4d touches them), login pages (own layout).
+
+## 2026-12-29: import entry points
+- Import is now an Import button on the Students, Staff and Teacher Assignments lists. The upload step is a pop-up (`components/imports/import-dialog.tsx`); check, review, import and result stay as pages. Old upload addresses redirect to the list with the pop-up open; the three sidebar entries are gone. Owner chose the pop-up option on 2026-12-28.
