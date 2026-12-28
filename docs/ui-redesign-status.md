@@ -19,4 +19,6 @@ Packages approved by the owner 2026-12-28 and installed: `@radix-ui/react-popove
 - Sections, Year groups and Academic years lists use the same pattern: KPI strip, one list card, icon row actions. School Setup list pages are done; next module needs the owner's pick.
 
 ## Students module (started 2026-12-28)
-- Preskool student pages studied (list, grid, profile 360, add/edit, promotion). Mockup options (list with KPI strip, card grid, profile 360) shown to the owner; waiting for a choice. No code yet.
+- Owner chose: list with KPI strip plus card toggle, and a profile with header card, KPI cards and tabs (2026-12-28).
+- Built: students list (KPI strip, one list card, search, Filters, quick chips with server counts, table/card toggle, icon actions) and the profile (header card, KPI cards, tabs). Attendance ring and results tabs wait until those modules expose real data.
+- Next: add/edit student form in the card + settings-row pattern, then the next module.
