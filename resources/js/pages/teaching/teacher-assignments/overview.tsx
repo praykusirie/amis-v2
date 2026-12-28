@@ -1,4 +1,5 @@
 import { ClassOverview, type OverviewClass } from '@/components/class-overview';
+import { ImportButton } from '@/components/imports/import-dialog';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Section } from '@/types';
 import { Head } from '@inertiajs/react';
@@ -8,11 +9,12 @@ interface Props {
     sections: Pick<Section, 'id' | 'name'>[];
     filters: { section_id: number | null };
     canManage: boolean;
+    canImport: boolean;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Teacher Assignments', href: '/teacher-assignments' }];
 
-export default function TeacherAssignmentsOverview({ classes, sections, filters, canManage }: Props) {
+export default function TeacherAssignmentsOverview({ classes, sections, filters, canManage, canImport }: Props) {
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Teacher assignments" />
@@ -28,6 +30,7 @@ export default function TeacherAssignmentsOverview({ classes, sections, filters,
                     manageLabel="Manage assignments"
                     viewLabel="View assignments"
                     canManage={canManage}
+                    headerAction={canImport ? <ImportButton kind="teaching_load" /> : undefined}
                     emptyDescription="Classes appear here once they have been added."
                 />
             </div>

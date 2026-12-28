@@ -1,6 +1,7 @@
 import { DataTable, type Column } from '@/components/data-table/data-table';
 import { IconRowActions } from '@/components/data-table/icon-row-actions';
 import { FilterPopover } from '@/components/filter-popover';
+import { ImportButton } from '@/components/imports/import-dialog';
 import { ListCard } from '@/components/list-card';
 import { PageHeader } from '@/components/page-header';
 import { PaginationBar } from '@/components/pagination-bar';
@@ -39,6 +40,7 @@ interface Props {
     counts: { all: number; active: number; left: number };
     canAdd: boolean;
     canEdit: boolean;
+    canImport: boolean;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Students', href: '/students' }];
@@ -46,7 +48,8 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Students', href: '/students' }]
 /** "all" stands for no filter: Radix Select rejects an empty-string item value. */
 const ALL = 'all';
 
-export default function StudentsIndex({ students, sections, classes, filters, counts, canAdd, canEdit }: Props) {
+export default function StudentsIndex({ students, sections, classes, filters, counts, canAdd, canEdit, canImport }: Props) {
+    const importClasses = classes.map((c) => ({ id: c.id, name: c.display_name }));
     const { busy, visit } = useTableQuery('/students', filters as Record<string, string | undefined>);
     const [search, setSearch] = useState(filters.search ?? '');
     const [view, setView] = useState<ListView>('table');
@@ -130,12 +133,17 @@ export default function StudentsIndex({ students, sections, classes, filters, co
                     title="Students"
                     description="Everyone enrolled at the school, and those who have left."
                     action={
-                        canAdd && (
-                            <Button asChild className="max-md:h-11">
-                                <Link href="/students/create">
-                                    <CirclePlus aria-hidden /> Add student
-                                </Link>
-                            </Button>
+                        (canAdd || canImport) && (
+                            <div className="flex flex-wrap gap-2">
+                                {canImport && <ImportButton kind="students" classes={importClasses} />}
+                                {canAdd && (
+                                    <Button asChild className="max-md:h-11">
+                                        <Link href="/students/create">
+                                            <CirclePlus aria-hidden /> Add student
+                                        </Link>
+                                    </Button>
+                                )}
+                            </div>
                         )
                     }
                 />

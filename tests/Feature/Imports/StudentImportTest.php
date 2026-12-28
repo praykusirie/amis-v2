@@ -845,3 +845,20 @@ test('student_validate_payload_has_admission_number_and_names', function () {
         ->and($row->payload)->toHaveKey('first_name')
         ->and($row->payload)->toHaveKey('last_name');
 });
+
+test('old_student_import_address_leads_to_the_students_list_with_the_popup_open', function () {
+    $this->actingAs(importUser())->get('/imports/students/create')
+        ->assertRedirect(route('students.index', ['import' => 1]));
+});
+
+test('students_list_offers_the_import_button_only_to_those_who_may_import', function () {
+    $this->actingAs(importUser())->get(route('students.index'))
+        ->assertInertia(fn ($page) => $page->where('canImport', true));
+
+    $viewer = User::factory()->create();
+    $viewer->givePermissionTo('students.view');
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $this->actingAs($viewer)->get(route('students.index'))
+        ->assertInertia(fn ($page) => $page->where('canImport', false));
+});

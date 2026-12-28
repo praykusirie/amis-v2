@@ -15,6 +15,7 @@ use App\Modules\Identity\Http\Requests\UpdateStaffRequest;
 use App\Modules\Identity\Models\StaffProfile;
 use App\Modules\Identity\Notifications\StaffEmailChangedNotification;
 use App\Modules\Identity\Services\EffectivePermissionService;
+use App\Modules\Imports\Models\Import;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -97,6 +98,7 @@ class StaffController extends Controller
             'counts' => $counts,
             'roles' => Role::orderBy('name')->pluck('name'),
             'filters' => $request->only(['search', 'role', 'active', 'section_id', 'sort', 'dir']),
+            'canImport' => $request->user()->can('create', [Import::class, 'staff']),
         ]);
     }
 

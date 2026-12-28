@@ -16,6 +16,7 @@ use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Student;
 use App\Modules\Core\Models\StudentSubject;
 use App\Modules\Core\Models\YearGroup;
+use App\Modules\Imports\Models\Import;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -120,6 +121,7 @@ class StudentController extends Controller
             'counts' => $counts,
             'canAdd' => $user->can('students.add'),
             'canEdit' => $user->can('students.edit'),
+            'canImport' => $user->can('create', Import::class),
         ]);
     }
 
