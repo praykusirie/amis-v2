@@ -319,6 +319,8 @@ class ReportExportsTest extends TestCase
             'reports.cards.store',
             // 4c: class runs, retry and the term switch; each is covered by ReportCardBatchesTest or ReportCardTermTest.
             'reports.cards.batches.store', 'reports.cards.batches.retry', 'reports.cards.terms.update',
+            // 4d: approve, publish, unpublish, withdraw; each is covered by ReportCardApprovalTest.
+            'reports.cards.approve', 'reports.cards.publish', 'reports.cards.unpublish', 'reports.cards.withdraw',
         ], $writes);
     }
 }

@@ -5,6 +5,7 @@ namespace App\Modules\Assessment\Services;
 use App\Models\User;
 use App\Modules\Assessment\Models\ResultSnapshot;
 use App\Modules\Assessment\Support\ReleaseHold;
+use App\Modules\Reporting\Models\ReportCard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -15,8 +16,9 @@ use Illuminate\Support\Facades\Gate;
  *  - the section's result_releases row is released (the freeze finished) and not withdrawn: a freezing release shows nothing;
  *  - ReleaseHold (the Phase 10 fee hold) does not hold that child for that term;
  *  - it is the latest snapshot version of the pupil and subject. Corrections, reasons and older versions are never returned.
+ *  - 4d: where report cards are open for the (level term, section), the pupil's card must be published or sent; Term 1 (no open row) is untouched.
  * Numeric results only: ratings and comments arrive with the report card (Phase 4). Two queries however many children there are
- * (pupils, then results joined to subject and release), plus one ReleaseHold call per level term. Staff screens do not use this class.
+ * (pupils, then results joined to subject, release and the card gate), plus one ReleaseHold call per level term. Staff screens do not use this class.
  */
 class ParentResults
 {
@@ -50,6 +52,12 @@ class ParentResults
             ->join('result_releases as r', fn ($j) => $j->on('r.level_term_id', '=', 's.level_term_id')->on('r.section_id', '=', 'sub.section_id'))
             ->where('r.status', 'released')->whereNull('r.withdrawn_at')
             ->whereIn('s.student_id', array_keys($out))
+            // 4d: where report cards are OPEN for this (level term, section), the numbers wait for the pupil's published (or sent) card. A term whose cards
+            // are not open (Term 1, the frozen archive) has no open row and is untouched. Part of this one query: no extra round trip per child.
+            ->where(fn ($q) => $q->whereNotExists(fn ($g) => $g->from('report_card_terms as ct')->whereColumn('ct.level_term_id', 's.level_term_id')
+                ->whereColumn('ct.section_id', 'sub.section_id')->where('ct.mode', 'open'))
+                ->orWhereExists(fn ($c) => $c->from('report_cards as rc')->whereColumn('rc.student_id', 's.student_id')->whereColumn('rc.level_term_id', 's.level_term_id')
+                    ->whereIn('rc.status', ReportCard::LIVE)))
             ->orderBy('s.snapshot_version')
             ->get(['s.student_id', 's.level_term_id', 's.subject_id', 'sub.name as subject', 'sub.section_id', 's.result_type', 's.payload']);
 
@@ -77,6 +85,17 @@ class ParentResults
         }
 
         return $out;
+    }
+
+    /**
+     * Which level terms of which pupils a guardian may see (pupil id => level term ids), exactly the terms that `forGuardian` returns results for.
+     *
+     * @param  list<int>|null  $studentIds
+     * @return array<int, list<int>>
+     */
+    public function visibleTermIds(User $parent, ?array $studentIds = null): array
+    {
+        return array_map(fn (array $child) => array_map('intval', array_keys($child['results'])), $this->forGuardian($parent, $studentIds));
     }
 
     /**

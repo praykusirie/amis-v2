@@ -85,6 +85,8 @@ class GenerateReportCardAction
                 'render_state' => 'queued', 'payload' => $payload, 'data_hash' => $hash,
                 'printed_on' => now('Africa/Dar_es_Salaam')->toDateString(), 'generated_by' => $actor->id,
             ]);
+            // An older approved or published version no longer matches the records: it needs re-approval (parents keep reading it until then).
+            ReportCard::flagStale($student->id, $levelTerm->id);
             AuditService::log($actor, 'report_card.generated', 'report_card', $card->id, null, [
                 'student_id' => $student->id, 'level_term_id' => $levelTerm->id, 'version' => $card->version, 'template' => $template->key, 'provisional' => $provisional,
             ]);

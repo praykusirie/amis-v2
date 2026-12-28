@@ -26,27 +26,35 @@ class ClassCardsStatus
         $batch = ReportCardBatch::where('class_id', $class->id)->where('level_term_id', $levelTerm->id)->orderByDesc('id')->first();
         $items = $batch === null ? collect() : $batch->items()->get()->keyBy('student_id');
         // Only the columns the page needs: the payload holds names, marks and comments and is read on no poll.
-        $cards = ReportCard::select(['id', 'student_id', 'version', 'render_state', 'provisional', 'failure_code', 'updated_at'])
-            ->where('level_term_id', $levelTerm->id)->whereIn('student_id', $studentIds)->orderByDesc('version')->get()->unique('student_id')->keyBy('student_id');
+        $all = ReportCard::select(['id', 'student_id', 'version', 'status', 'stale_at', 'render_state', 'provisional', 'failure_code', 'updated_at'])
+            ->where('level_term_id', $levelTerm->id)->whereIn('student_id', $studentIds)->orderByDesc('version')->get();
+        $cards = $all->unique('student_id')->keyBy('student_id');
+        // A pupil whose newest version is not yet approved but an older one is approved or published: "needs re-approval".
+        $hadLive = $all->filter(fn (ReportCard $c) => in_array($c->status, ReportCard::LOCKING, true) || $c->status === 'superseded')->groupBy('student_id');
 
         $pupils = [];
         foreach (Student::whereIn('id', $studentIds)->orderBy('last_name')->orderBy('first_name')->get() as $student) {
-            [$state, $problem] = $this->state($cards->get($student->id), $items->get($student->id), $batch);
+            [$state, $problem] = $this->state($cards->get($student->id), $items->get($student->id), $batch, $hadLive->has($student->id));
             $pupils[] = [
                 'id' => $student->id, 'name' => trim($student->last_name.', '.$student->first_name), 'admission' => $student->admission_number,
                 'state' => $state, 'problem' => $problem,
             ];
         }
+        // `counts` keeps its 4c shape (an approved, published or re-approval pupil still has a ready card); `approval` splits those out.
         $counts = array_fill_keys(['none', 'generating', 'ready', 'draft', 'failed'], 0);
+        $approval = array_fill_keys(['approved', 'published', 'reapproval'], 0);
         foreach ($pupils as $p) {
-            $counts[$p['state']]++;
+            if (isset($approval[$p['state']])) {
+                $approval[$p['state']]++;
+            }
+            $counts[isset($approval[$p['state']]) ? 'ready' : $p['state']]++;
         }
 
-        return ['pupils' => $pupils, 'counts' => $counts + ['total' => count($pupils)], 'batch' => $batch === null ? null : $this->batch($batch)];
+        return ['pupils' => $pupils, 'counts' => $counts + ['total' => count($pupils)], 'approval' => $approval, 'batch' => $batch === null ? null : $this->batch($batch)];
     }
 
     /** @return array{0: string, 1: string|null} */
-    private function state(?ReportCard $card, ?ReportCardBatchItem $item, ?ReportCardBatch $batch): array
+    private function state(?ReportCard $card, ?ReportCardBatchItem $item, ?ReportCardBatch $batch, bool $hadLive = false): array
     {
         // A failure of the run is old news once a newer card of that pupil is ready (made on the single-card page, say).
         $mended = $item !== null && $card !== null && $card->render_state === 'ready' && $card->updated_at->gt($item->updated_at);
@@ -61,9 +69,20 @@ class ClassCardsStatus
         }
 
         return match ($card->render_state) {
-            'ready' => [$card->provisional ? 'draft' : 'ready', null],
+            'ready' => [$this->readyState($card, $hadLive), null],
             'failed' => ['failed', $this->message($card->failure_code)],
             default => ['generating', null],
+        };
+    }
+
+    private function readyState(ReportCard $card, bool $hadLive): string
+    {
+        return match (true) {
+            $card->provisional => 'draft',
+            $card->status === 'draft' => $hadLive ? 'reapproval' : 'ready',
+            in_array($card->status, ReportCard::LOCKING, true) && $card->stale_at !== null => 'reapproval',
+            $card->status === 'approved' => 'approved',
+            default => 'published', // published or sent
         };
     }
 

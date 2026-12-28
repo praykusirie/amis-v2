@@ -67,6 +67,33 @@ class ReportCardPolicy
         return $classIds->isNotEmpty() && $classIds->every(fn ($id) => $scope->allSubjects((int) $id));
     }
 
+    /**
+     * Approve, publish, unpublish and withdraw approval for one class (or some of its pupils): reports.approve AND a leader (admin, head of the
+     * section, deputy inside the band) with the whole class in scope. Homeroom and subject teachers never.
+     */
+    public function approveClass(User $user, SchoolClass $class, LevelTerm $levelTerm): bool
+    {
+        if (! $user->is_active || ! $user->can('reports.approve') || ! $this->open($user)) {
+            return false;
+        }
+        $levelTerm->loadMissing('term');
+        $scope = ReportScope::for($user, (int) $levelTerm->term->academic_year_id);
+
+        return $scope->leader && $scope->allSubjects($class->id);
+    }
+
+    /** The same for every class of a section at once. */
+    public function approveSection(User $user, Section $section, LevelTerm $levelTerm): bool
+    {
+        return $user->can('reports.approve') && $this->generateSection($user, $section, $levelTerm);
+    }
+
+    /** A guardian account may list and download the PUBLISHED cards of its own children (ParentReportCards narrows it; every miss is a 404). */
+    public function viewOwnChildren(User $user): bool
+    {
+        return $user->is_active;
+    }
+
     public function view(User $user, ReportCard $card): bool
     {
         return $this->generate($user, $card->student, $card->levelTerm);

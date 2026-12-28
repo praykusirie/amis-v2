@@ -95,6 +95,12 @@ return [
         'reports.cards.batches.retry' => ['kind' => 'exempt', 'reason' => 'needs reports.generate plus the batch class in scope; covered by ReportCardBatchesTest'],
         'reports.cards.batches.zip' => ['kind' => 'exempt', 'reason' => 'needs reports.generate plus the batch class in scope and a live zip; covered by ReportCardBatchesTest'],
         'reports.cards.terms.update' => ['kind' => 'exempt', 'reason' => 'admin and super_admin only, with a reason; covered by ReportCardTermTest'],
+        // approval (4d): reports.approve plus a leader of the class or section in scope, decided by ReportCardPolicy; covered by ReportCardApprovalTest
+        'reports.cards.approve' => ['kind' => 'exempt', 'reason' => 'needs reports.approve plus a leader with the class in scope; covered by ReportCardApprovalTest'],
+        'reports.cards.publish' => ['kind' => 'exempt', 'reason' => 'needs reports.approve plus a leader with the class in scope; covered by ReportCardApprovalTest'],
+        'reports.cards.unpublish' => ['kind' => 'exempt', 'reason' => 'needs reports.approve plus a leader with the class in scope, and a reason; covered by ReportCardApprovalTest'],
+        'reports.cards.withdraw' => ['kind' => 'exempt', 'reason' => 'needs reports.approve plus a leader with the class in scope, and a reason; covered by ReportCardApprovalTest'],
+        'parent.report-cards.pdf' => ['kind' => 'exempt', 'reason' => 'a guardian of the pupil only (ParentReportCards, every miss a 404); covered by ParentReportCardsTest'],
         'reports.branding.index' => $any(['reports.templates.manage', 'reports.generate']),
         'reports.branding.settings' => $any('reports.templates.manage', ['body' => ['settings' => ['reports_school_name' => 'x', 'reports_primary_head_name' => 'x', 'reports_secondary_head_name' => 'x', 'reports_school_motto' => 'x']]]),
         'reports.branding.assets.store' => ['kind' => 'exempt', 'reason' => 'a multipart upload; the kind decides the permission (branding kinds need reports.templates.manage, a signature needs reports.generate); covered by ReportBrandingTest'],

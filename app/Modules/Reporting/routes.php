@@ -1,6 +1,8 @@
 <?php
 
+use App\Modules\Reporting\Http\Controllers\ParentReportCardController;
 use App\Modules\Reporting\Http\Controllers\ReportBrandingController;
+use App\Modules\Reporting\Http\Controllers\ReportCardApprovalController;
 use App\Modules\Reporting\Http\Controllers\ReportCardBatchController;
 use App\Modules\Reporting\Http\Controllers\ReportCardController;
 use App\Modules\Reporting\Http\Controllers\ReportCardTermController;
@@ -28,6 +30,10 @@ Route::middleware(['web', 'auth'])->prefix('reports')->group(function () {
     Route::post('cards/batches', [ReportCardBatchController::class, 'store'])->middleware('throttle:6,1')->name('reports.cards.batches.store');
     Route::post('cards/batches/{batch}/retry', [ReportCardBatchController::class, 'retry'])->middleware('throttle:6,1')->name('reports.cards.batches.retry');
     Route::get('cards/batches/{batch}/zip', [ReportCardBatchController::class, 'zip'])->middleware('throttle:20,1')->name('reports.cards.batches.zip');
+    Route::post('cards/approve', [ReportCardApprovalController::class, 'approve'])->middleware('throttle:12,1')->name('reports.cards.approve');
+    Route::post('cards/publish', [ReportCardApprovalController::class, 'publish'])->middleware('throttle:12,1')->name('reports.cards.publish');
+    Route::post('cards/unpublish', [ReportCardApprovalController::class, 'unpublish'])->middleware('throttle:12,1')->name('reports.cards.unpublish');
+    Route::post('cards/withdraw', [ReportCardApprovalController::class, 'withdraw'])->middleware('throttle:12,1')->name('reports.cards.withdraw');
     Route::get('cards/{card}/pdf', [ReportCardController::class, 'pdf'])->name('reports.cards.pdf');
 
     $groups = array_map(fn (ReportGroup $g) => $g->value, ReportGroup::cases());
@@ -37,3 +43,6 @@ Route::middleware(['web', 'auth'])->prefix('reports')->group(function () {
     Route::get('{group}/{report}', [ReportController::class, 'show'])->whereIn('group', $groups)->name('reports.show');
     Route::post('{group}/{report}/exports', [ReportExportController::class, 'store'])->whereIn('group', $groups)->middleware('throttle:10,1')->name('reports.exports.store');
 });
+
+// A guardian's published cards (4d). The controller reads only through ParentReportCards, so every other family's, unpublished or stale-unapproved card is a 404.
+Route::middleware(['web', 'auth'])->get('parent/report-cards/{uuid}/pdf', [ParentReportCardController::class, 'pdf'])->middleware('throttle:20,1')->whereUuid('uuid')->name('parent.report-cards.pdf');

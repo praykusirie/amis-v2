@@ -20,6 +20,7 @@ use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Subject;
 use App\Modules\Core\Services\AuditService;
+use App\Modules\Reporting\Models\ReportCard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
@@ -134,6 +135,8 @@ class CorrectResultAction
                 throw new MarkConflictException([]);
             }
             ResultCorrection::create(['result_snapshot_id' => $snapshotId, 'reason' => $reason, 'changes' => $changes, 'corrected_by' => $actor->id]);
+            // An approved or published report card of this pupil now shows older marks: flag it for re-approval (4d).
+            ReportCard::flagStale($studentId, $levelTerm->id);
             AuditService::log($actor, 'results.corrected', ResultSnapshot::class, $snapshotId, null, [
                 'level_term_id' => $levelTerm->id, 'section_id' => $subject->section_id, 'snapshot_version' => $version,
                 'cells_changed' => count($changes), 'reason_length' => mb_strlen($reason),

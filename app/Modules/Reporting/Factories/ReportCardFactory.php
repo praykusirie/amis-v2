@@ -37,6 +37,26 @@ class ReportCardFactory extends Factory
         ];
     }
 
+    public function draft(): static
+    {
+        return $this->state(['status' => 'draft', 'render_state' => 'ready']);
+    }
+
+    public function approved(): static
+    {
+        return $this->state(['status' => 'approved', 'render_state' => 'ready', 'approved_at' => now()]);
+    }
+
+    public function published(): static
+    {
+        return $this->state(['status' => 'published', 'render_state' => 'ready', 'approved_at' => now(), 'published_at' => now()]);
+    }
+
+    public function stale(): static
+    {
+        return $this->state(['stale_at' => now()]);
+    }
+
     public function provisional(): static
     {
         return $this->state(['provisional' => true]);

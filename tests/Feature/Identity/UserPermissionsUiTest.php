@@ -50,7 +50,7 @@ class UserPermissionsUiTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('staff/show')
                 ->has('permissionCatalog')
-                ->has('permissionDescriptions', 71)
+                ->has('permissionDescriptions', 72)
                 ->has('viewerIsSuperAdmin')
                 ->has('viewerIsAdmin')
                 ->has('pinnedPermissions')
