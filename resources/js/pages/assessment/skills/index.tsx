@@ -5,6 +5,7 @@ import { SelectField } from '@/components/form/select-field';
 import { useUnsavedChanges } from '@/components/form/use-unsaved-changes';
 import { PageHeader } from '@/components/page-header';
 import { TableSkeleton } from '@/components/skeletons';
+import { StatCard } from '@/components/stat-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -16,7 +17,7 @@ import { cellKey, cellsToSend, hasUnsaved, initRatings, pendingKeys, ratingsRedu
 import { type BreadcrumbItem } from '@/types';
 import { type SkillPageProps } from '@/types/assessment';
 import { Head } from '@inertiajs/react';
-import { CircleAlert, Lock } from 'lucide-react';
+import { CircleAlert, ClipboardList, Lock, Save, Users } from 'lucide-react';
 import { useEffect, useReducer, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Skill ratings', href: '/assessment/skills' }];
@@ -153,8 +154,22 @@ function Sheet({ props }: { props: SkillPageProps }) {
         .map(([k]) => k);
     const selectedName = selected ? `${names[Number(selected.split(':')[0])]}, ${labels[Number(selected.split(':')[1])]}` : '';
 
+    const totalCells = grid.students.length * competencies.length;
+    const saveLabel = state.inFlight ? 'Saving…' : unsaved ? 'Not saved yet' : 'All saved';
+
     return (
         <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-3">
+                <StatCard label="Students" value={grid.students.length} icon={Users} hint="In this class" />
+                <StatCard
+                    label="Skills rated"
+                    value={`${filled.length} / ${totalCells}`}
+                    icon={ClipboardList}
+                    tone="info"
+                    hint={totalCells - filled.length === 0 ? 'Everything is filled in' : `${totalCells - filled.length} still to enter`}
+                />
+                <StatCard label="Saving" value={saveLabel} icon={Save} tone={unsaved ? 'warning' : 'success'} hint="Changes save by themselves" />
+            </div>
             {(grid.message || readOnly) && (
                 <Alert>
                     <Lock className="size-4" aria-hidden />
@@ -217,7 +232,7 @@ function Sheet({ props }: { props: SkillPageProps }) {
                     const rated = competencies.filter((c) => state.cells[cellKey(s.id, c.id)]?.stored !== null).length;
 
                     return (
-                        <details key={s.id} open={i === 0} className="rounded-lg border">
+                        <details key={s.id} open={i === 0} className="bg-card rounded-xl border">
                             <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 px-3 py-2">
                                 <span className="font-medium">{s.name}</span>
                                 <span className="text-muted-foreground text-xs">{s.admission_number}</span>

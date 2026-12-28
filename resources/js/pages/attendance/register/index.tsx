@@ -7,6 +7,7 @@ import { useUnsavedChanges } from '@/components/form/use-unsaved-changes';
 import { InlineSpinner } from '@/components/inline-spinner';
 import { PageHeader } from '@/components/page-header';
 import { TableSkeleton } from '@/components/skeletons';
+import { StatCard } from '@/components/stat-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,7 +20,7 @@ import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 import { type AttendanceStatus, type RegisterPageProps, type RegisterRow, type TrashEntry } from '@/types/attendance';
 import { Head, router } from '@inertiajs/react';
-import { CalendarOff, CircleAlert, Lock, Trash2 } from 'lucide-react';
+import { CalendarOff, CircleAlert, CircleHelp, Clock, Lock, Trash2, UserCheck, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
@@ -241,11 +242,20 @@ function RegisterPage({
                             </Alert>
                         )}
 
-                        <div className="mb-3 flex flex-wrap items-center gap-2" role="status">
-                            <span className="text-muted-foreground text-sm">
-                                {formatDate(date)} · Present {tally.present} · Absent {tally.absent} · Late {tally.late} · Excused {tally.excused} ·
-                                Not recorded {tally.none}
-                            </span>
+                        <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" role="status">
+                            <StatCard label="Present" value={tally.present} icon={UserCheck} tone="success" hint={formatDate(date)} />
+                            <StatCard label="Absent" value={tally.absent} icon={UserX} tone="brand" hint={`Excused ${tally.excused}`} />
+                            <StatCard label="Late" value={tally.late} icon={Clock} tone="warning" hint="Arrived after the bell" />
+                            <StatCard
+                                label="Not recorded"
+                                value={tally.none}
+                                icon={CircleHelp}
+                                tone="info"
+                                hint={tally.none === 0 ? 'Every pupil has a status' : 'Rows left blank are not saved'}
+                            />
+                        </div>
+
+                        <div className="mb-3 flex flex-wrap items-center gap-2">
                             {can.record && (
                                 <span className="flex gap-2 sm:ml-auto">
                                     <Button
@@ -265,7 +275,7 @@ function RegisterPage({
                             )}
                         </div>
 
-                        <ul className="divide-y rounded-lg border" aria-label="Pupils">
+                        <ul className="bg-card divide-y rounded-xl border" aria-label="Pupils">
                             {rows.map((r) => {
                                 const edit = edits[r.student_id];
                                 const status = edit ? edit.status : r.status;

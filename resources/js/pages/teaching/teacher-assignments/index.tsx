@@ -15,6 +15,7 @@ import AppLayout from '@/layouts/app-layout';
 import { inertiaAction } from '@/lib/inertia-action';
 import { type AcademicYear, type BreadcrumbItem, type SchoolClass, type Subject, type TeacherAssignment, type User } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
+import { ArrowLeft, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 
 interface TeacherOption {
@@ -85,7 +86,9 @@ export default function TeacherAssignmentsIndex({ schoolClass, assignments, teac
                     description={`${schoolClass.year_group.section.name}. Which teacher teaches which subject in this class.`}
                     action={
                         <Button variant="outline" asChild className="max-md:h-11">
-                            <Link href="/teacher-assignments">All classes</Link>
+                            <Link href="/teacher-assignments">
+                                <ArrowLeft aria-hidden /> All classes
+                            </Link>
                         </Button>
                     }
                 />
@@ -207,7 +210,13 @@ export default function TeacherAssignmentsIndex({ schoolClass, assignments, teac
                                 </div>
 
                                 <Button type="submit" disabled={processing} className="max-md:h-11">
-                                    {processing ? 'Assigning…' : 'Assign teacher'}
+                                    {processing ? (
+                                        'Assigning…'
+                                    ) : (
+                                        <>
+                                            <UserPlus aria-hidden /> Assign teacher
+                                        </>
+                                    )}
                                 </Button>
                             </form>
                         </CardContent>

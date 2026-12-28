@@ -3,6 +3,7 @@ import { DataTable, type Column } from '@/components/data-table/data-table';
 import { RowActions, type RowAction } from '@/components/data-table/row-actions';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
+import { StatCard } from '@/components/stat-card';
 import { StatusPill } from '@/components/status-pill';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -12,7 +13,7 @@ import { formatDate, formatDateTime } from '@/lib/dates';
 import { LEVEL_LABEL } from '@/lib/labels';
 import { type AcademicYear, type BreadcrumbItem, type LevelTerm, type Term } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { CalendarX, Lock, OctagonX } from 'lucide-react';
+import { CalendarX, CircleCheck, Layers, Lock, OctagonX } from 'lucide-react';
 import { useState } from 'react';
 import { LevelTermDialog, PERIODS } from './level-term-dialog';
 
@@ -178,6 +179,17 @@ export default function AcademicYearShow({ academicYear, canManage }: Props) {
                         <AlertDescription>{problem}</AlertDescription>
                     </Alert>
                 )}
+
+                <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    <StatCard label="Terms" value={academicYear.terms.length} icon={Layers} tone="brand" hint="In this academic year" />
+                    <StatCard
+                        label="Status"
+                        value={academicYear.is_current ? 'Current' : 'Past'}
+                        icon={CircleCheck}
+                        tone={academicYear.is_current ? 'success' : 'warning'}
+                        hint={academicYear.is_current ? 'The year everyone works in' : 'Kept for history'}
+                    />
+                </div>
 
                 <div className="space-y-6">
                     {academicYear.terms.length === 0 ? (

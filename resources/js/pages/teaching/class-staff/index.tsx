@@ -15,6 +15,7 @@ import { inertiaAction } from '@/lib/inertia-action';
 import { roleLabel } from '@/lib/roles';
 import { type BreadcrumbItem, type ClassStaff, type SchoolClass, type User } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
+import { ArrowLeft, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 
 interface TeacherOption {
@@ -69,7 +70,9 @@ export default function ClassStaffIndex({ schoolClass, staff, teachers, canAssig
                     description={`${schoolClass.year_group.section.name}. The homeroom and assistant teachers of this class.`}
                     action={
                         <Button variant="outline" asChild className="max-md:h-11">
-                            <Link href="/class-staff">All classes</Link>
+                            <Link href="/class-staff">
+                                <ArrowLeft aria-hidden /> All classes
+                            </Link>
                         </Button>
                     }
                 />
@@ -147,7 +150,13 @@ export default function ClassStaffIndex({ schoolClass, staff, teachers, canAssig
                                 </div>
 
                                 <Button type="submit" disabled={processing} className="max-md:h-11">
-                                    {processing ? 'Assigning…' : 'Assign staff member'}
+                                    {processing ? (
+                                        'Assigning…'
+                                    ) : (
+                                        <>
+                                            <UserPlus aria-hidden /> Assign staff member
+                                        </>
+                                    )}
                                 </Button>
                             </form>
                         </CardContent>
