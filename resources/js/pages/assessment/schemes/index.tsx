@@ -1,12 +1,14 @@
 import { DataTable, type Column } from '@/components/data-table/data-table';
 import { RowActions } from '@/components/data-table/row-actions';
+import { ListCard } from '@/components/list-card';
 import { PageHeader } from '@/components/page-header';
+import { StatCard } from '@/components/stat-card';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Section } from '@/types';
 import { type AssessmentScheme, type ResultType, type SchemeVersion } from '@/types/assessment';
 import { Head, Link } from '@inertiajs/react';
-import { CirclePlus } from 'lucide-react';
+import { BookOpen, CirclePlus, Layers } from 'lucide-react';
 
 interface Props {
     schemes: AssessmentScheme[];
@@ -76,28 +78,48 @@ export default function SchemesIndex({ schemes, sections }: Props) {
             <Head title="Assessment schemes" />
             <div className="px-4 py-6 sm:px-6">
                 <PageHeader title="Assessment schemes" description="How marks become results. A change is saved as a new version." action={add} />
-                <DataTable
-                    caption="Assessment schemes"
-                    columns={columns}
-                    rows={schemes}
-                    getRowKey={(s) => s.id}
-                    actions={(s) => (
-                        <RowActions label={s.name} actions={[{ label: 'New version', href: `/assessment/schemes/${s.id}/versions/create` }]} />
-                    )}
-                    mobileCard={(s) => (
-                        <div className="space-y-1">
-                            <p className="font-medium">
-                                {s.name}, version {latest(s)?.version}
-                            </p>
-                            <p className="text-muted-foreground text-sm">
-                                {section(s)} · {types[s.result_type]}
-                            </p>
-                            <p className="text-sm">Used by: {usedBy(s)}</p>
-                            <p className="text-sm">{details(s)}</p>
-                        </div>
-                    )}
-                    empty={{ title: 'No schemes yet', description: 'Add a scheme, then set it for a term.', action: add }}
-                />
+                <div className="mb-6 grid gap-4 sm:grid-cols-2">
+                    <StatCard label="Assessment schemes" value={schemes.length} icon={Layers} tone="brand" hint="Every version is kept" />
+                    <StatCard
+                        label="Sections covered"
+                        value={new Set(schemes.map((x) => x.section_id)).size}
+                        icon={BookOpen}
+                        tone="info"
+                        hint="With at least one scheme"
+                    />
+                </div>
+
+                <ListCard
+                    footer={
+                        <span role="status">
+                            Showing {schemes.length} {schemes.length === 1 ? 'scheme' : 'schemes'}
+                        </span>
+                    }
+                >
+                    <DataTable
+                        flush
+                        caption="Assessment schemes"
+                        columns={columns}
+                        rows={schemes}
+                        getRowKey={(s) => s.id}
+                        actions={(s) => (
+                            <RowActions label={s.name} actions={[{ label: 'New version', href: `/assessment/schemes/${s.id}/versions/create` }]} />
+                        )}
+                        mobileCard={(s) => (
+                            <div className="space-y-1">
+                                <p className="font-medium">
+                                    {s.name}, version {latest(s)?.version}
+                                </p>
+                                <p className="text-muted-foreground text-sm">
+                                    {section(s)} · {types[s.result_type]}
+                                </p>
+                                <p className="text-sm">Used by: {usedBy(s)}</p>
+                                <p className="text-sm">{details(s)}</p>
+                            </div>
+                        )}
+                        empty={{ title: 'No schemes yet', description: 'Add a scheme, then set it for a term.', action: add }}
+                    />
+                </ListCard>
             </div>
         </AppLayout>
     );

@@ -1,12 +1,14 @@
 import { DataTable, type Column } from '@/components/data-table/data-table';
 import { RowActions } from '@/components/data-table/row-actions';
+import { ListCard } from '@/components/list-card';
 import { PageHeader } from '@/components/page-header';
+import { StatCard } from '@/components/stat-card';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Section } from '@/types';
 import { type GradeScale } from '@/types/assessment';
 import { Head, Link } from '@inertiajs/react';
-import { CirclePlus } from 'lucide-react';
+import { BookOpen, CirclePlus, Layers } from 'lucide-react';
 
 interface Props {
     scales: GradeScale[];
@@ -39,28 +41,48 @@ export default function GradeScalesIndex({ scales, sections }: Props) {
             <Head title="Grade scales" />
             <div className="px-4 py-6 sm:px-6">
                 <PageHeader title="Grade scales" description="Which score earns which letter. A change is saved as a new version." action={add} />
-                <DataTable
-                    caption="Grade scales"
-                    columns={columns}
-                    rows={scales}
-                    getRowKey={(s) => s.id}
-                    actions={(s) => (
-                        <RowActions
-                            label={`${s.name} version ${s.version}`}
-                            actions={[{ label: 'New version', href: `/assessment/grade-scales/create?from=${s.id}` }]}
-                        />
-                    )}
-                    mobileCard={(s) => (
-                        <div className="space-y-1">
-                            <p className="font-medium">
-                                {s.name}, version {s.version}
-                            </p>
-                            <p className="text-muted-foreground text-sm">{section(s)}</p>
-                            <p className="text-sm">{bands(s)}</p>
-                        </div>
-                    )}
-                    empty={{ title: 'No grade scales yet', description: 'Add one before creating a scheme.', action: add }}
-                />
+                <div className="mb-6 grid gap-4 sm:grid-cols-2">
+                    <StatCard label="Grade scales" value={scales.length} icon={Layers} tone="brand" hint="Every version is kept" />
+                    <StatCard
+                        label="Sections covered"
+                        value={new Set(scales.map((x) => x.section_id)).size}
+                        icon={BookOpen}
+                        tone="info"
+                        hint="With at least one scale"
+                    />
+                </div>
+
+                <ListCard
+                    footer={
+                        <span role="status">
+                            Showing {scales.length} {scales.length === 1 ? 'scale' : 'scales'}
+                        </span>
+                    }
+                >
+                    <DataTable
+                        flush
+                        caption="Grade scales"
+                        columns={columns}
+                        rows={scales}
+                        getRowKey={(s) => s.id}
+                        actions={(s) => (
+                            <RowActions
+                                label={`${s.name} version ${s.version}`}
+                                actions={[{ label: 'New version', href: `/assessment/grade-scales/create?from=${s.id}` }]}
+                            />
+                        )}
+                        mobileCard={(s) => (
+                            <div className="space-y-1">
+                                <p className="font-medium">
+                                    {s.name}, version {s.version}
+                                </p>
+                                <p className="text-muted-foreground text-sm">{section(s)}</p>
+                                <p className="text-sm">{bands(s)}</p>
+                            </div>
+                        )}
+                        empty={{ title: 'No grade scales yet', description: 'Add one before creating a scheme.', action: add }}
+                    />
+                </ListCard>
             </div>
         </AppLayout>
     );
