@@ -1,5 +1,6 @@
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { useBreadcrumbs } from '@/components/breadcrumbs-context';
+import { CurrentTermChip } from '@/components/current-term-chip';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 
 export function AppSidebarHeader() {
@@ -10,6 +11,7 @@ export function AppSidebarHeader() {
                 <SidebarTrigger className="-ml-1" />
                 {!inline && <Breadcrumbs breadcrumbs={breadcrumbs} />}
             </div>
+            <CurrentTermChip />
         </header>
     );
 }

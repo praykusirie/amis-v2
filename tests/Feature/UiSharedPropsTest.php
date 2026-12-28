@@ -1,6 +1,10 @@
 <?php
 
 use App\Models\User;
+use App\Modules\Core\Models\AcademicYear;
+use App\Modules\Core\Models\CurrentLevelTerm;
+use App\Modules\Core\Models\LevelTerm;
+use App\Modules\Core\Models\Term;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -31,4 +35,19 @@ test('staff list sorts by whitelisted columns and ignores others', function () {
         ->assertInertia(fn ($p) => $p->where('staff.data.0.name', 'Zed')->where('filters.sort', 'name'));
 
     $this->get(route('staff.index', ['sort' => 'password']))->assertOk();
+});
+
+test('every page shares the current term of each level as read-only text', function () {
+    $year = AcademicYear::factory()->create(['year_label' => '2026-2027', 'is_current' => true]);
+    $term = Term::factory()->create(['academic_year_id' => $year->id, 'name' => 'Term 1']);
+    $levelTerm = LevelTerm::factory()->forLevel('primary')->create(['term_id' => $term->id]);
+    CurrentLevelTerm::create(['level' => 'primary', 'level_term_id' => $levelTerm->id]);
+
+    $this->actingAs(uiAdmin())->get(route('staff.index'))
+        ->assertInertia(fn ($p) => $p->where('schoolTerms', [['level' => 'primary', 'label' => 'Term 1, 2026-2027']]));
+});
+
+test('no current term is shared as an empty list', function () {
+    $this->actingAs(uiAdmin())->get(route('staff.index'))
+        ->assertInertia(fn ($p) => $p->where('schoolTerms', []));
 });
