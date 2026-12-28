@@ -2,7 +2,7 @@ import { ActionError } from '@/components/action-error';
 import { ColumnMenu, useColumnVisibility } from '@/components/column-menu';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DataTable, type Column } from '@/components/data-table/data-table';
-import { RowActions } from '@/components/data-table/row-actions';
+import { IconRowActions } from '@/components/data-table/icon-row-actions';
 import { EmptyState } from '@/components/empty-state';
 import { FilterPopover } from '@/components/filter-popover';
 import { IconTile } from '@/components/icon-tile';
@@ -26,7 +26,7 @@ import { downloadCsv } from '@/lib/csv';
 import { inertiaAction } from '@/lib/inertia-action';
 import { type BreadcrumbItem, type SchoolClass, type Section } from '@/types';
 import { Head, Link } from '@inertiajs/react';
-import { BookOpen, CircleCheck, CircleSlash, Download, School, Search } from 'lucide-react';
+import { BookOpen, CircleCheck, CircleSlash, Download, Eye, Pencil, School, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 type Status = 'all' | 'active' | 'inactive';
@@ -128,16 +128,20 @@ export default function ClassesIndex({ classes, sections, filters, listState, co
             rows.map((c) => [c.display_name, c.year_group?.name, c.year_group?.section?.name, c.stream, c.is_active ? 'Active' : 'Inactive']),
         );
 
-    const rowActions = (c: SchoolClass) =>
-        canManage ? (
-            <RowActions
-                label={c.display_name}
-                actions={[
-                    { label: 'Edit', href: `/classes/${c.id}/edit` },
-                    { label: 'Delete', destructive: true, onSelect: () => setPending(c) },
-                ]}
-            />
-        ) : undefined;
+    const rowActions = (c: SchoolClass) => (
+        <IconRowActions
+            label={c.display_name}
+            actions={[
+                { label: 'View details', icon: Eye, href: `/classes/${c.id}`, primary: true },
+                ...(canManage
+                    ? [
+                          { label: 'Edit', icon: Pencil, href: `/classes/${c.id}/edit`, primary: true },
+                          { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => setPending(c) },
+                      ]
+                    : []),
+            ]}
+        />
+    );
 
     const empty = activeFilters
         ? { title: 'No classes match', description: 'Try other filters or clear them.', onClearFilters: clearAll }
@@ -281,7 +285,7 @@ export default function ClassesIndex({ classes, sections, filters, listState, co
                             rows={rows}
                             getRowKey={(c) => c.id}
                             busy={busy}
-                            actions={canManage ? rowActions : undefined}
+                            actions={rowActions}
                             mobileCard={(c) => (
                                 <div className="space-y-1">
                                     <p className="font-medium">{c.display_name}</p>
@@ -311,7 +315,7 @@ export default function ClassesIndex({ classes, sections, filters, listState, co
                                                 </div>
                                                 {status(c)}
                                             </div>
-                                            {canManage && rowActions(c)}
+                                            {rowActions(c)}
                                         </CardContent>
                                     </Card>
                                 </li>

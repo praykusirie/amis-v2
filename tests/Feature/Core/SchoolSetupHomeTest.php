@@ -54,7 +54,8 @@ class SchoolSetupHomeTest extends TestCase
         $primary = Section::factory()->create(['code' => 'primary', 'name' => 'Primary', 'sort_order' => 1]);
         $other = Section::factory()->create(['code' => 'igcse', 'name' => 'IGCSE', 'sort_order' => 2]);
         $yearGroup = YearGroup::factory()->create(['section_id' => $primary->id]);
-        SchoolClass::factory()->count(2)->create(['year_group_id' => $yearGroup->id]);
+        SchoolClass::factory()->create(['year_group_id' => $yearGroup->id, 'stream' => 'A']);
+        SchoolClass::factory()->create(['year_group_id' => $yearGroup->id, 'stream' => 'B']);
 
         $year = AcademicYear::factory()->current()->create(['year_label' => '2026-2027']);
         $term = Term::factory()->create(['academic_year_id' => $year->id, 'name' => 'Term 1', 'sort_order' => 1]);

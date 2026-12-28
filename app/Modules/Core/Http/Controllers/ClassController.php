@@ -4,6 +4,7 @@ namespace App\Modules\Core\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Core\Actions\DeleteClassAction;
+use App\Modules\Core\Actions\GetClassOverviewAction;
 use App\Modules\Core\Actions\StoreClassAction;
 use App\Modules\Core\Actions\UpdateClassAction;
 use App\Modules\Core\Http\Requests\StoreClassRequest;
@@ -98,6 +99,25 @@ class ClassController extends Controller
 
         return to_route('classes.index')
             ->with('message', 'Class created.');
+    }
+
+    public function show(SchoolClass $schoolClass, GetClassOverviewAction $overview): Response
+    {
+        $this->authorize('view', $schoolClass);
+
+        $user = request()->user();
+        $schoolClass->load('yearGroup.section');
+
+        return Inertia::render('core/classes/show', [
+            'schoolClass' => $schoolClass,
+            ...$overview->execute($schoolClass),
+            'can' => [
+                'manage' => $user->can('update', $schoolClass),
+                'viewStudents' => $user->can('students.view'),
+                'viewStaff' => $user->can('class_staff.view'),
+                'viewAssignments' => $user->can('teacher_assignments.view'),
+            ],
+        ]);
     }
 
     public function edit(SchoolClass $schoolClass): Response

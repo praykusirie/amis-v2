@@ -73,6 +73,7 @@ return [
         'year-groups.update' => $any('year_groups.manage', ['body' => ['name' => '#uniq']]),
         'year-groups.destroy' => $any('year_groups.manage'),
         'classes.index' => $any('classes.view'),
+        'classes.show' => $any('classes.view'),
         'classes.create' => $any('classes.manage'),
         'classes.edit' => $any('classes.manage'),
         'classes.store' => $any('classes.manage', ['body' => ['year_group_id' => '@yearGroup.id', 'stream' => 'Z']]),

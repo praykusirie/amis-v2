@@ -35,6 +35,7 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::get('classes', [ClassController::class, 'index'])->name('classes.index');
     Route::get('classes/create', [ClassController::class, 'create'])->name('classes.create');
     Route::post('classes', [ClassController::class, 'store'])->name('classes.store');
+    Route::get('classes/{schoolClass}', [ClassController::class, 'show'])->whereNumber('schoolClass')->name('classes.show');
     Route::get('classes/{schoolClass}/edit', [ClassController::class, 'edit'])->name('classes.edit');
     Route::patch('classes/{schoolClass}', [ClassController::class, 'update'])->name('classes.update');
     Route::delete('classes/{schoolClass}', [ClassController::class, 'destroy'])->name('classes.destroy');
