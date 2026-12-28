@@ -132,7 +132,7 @@
         ]
       },
       {
-        "matcher": "Bash|mcp__fastsh__.*",
+        "matcher": "Bash|PowerShell|mcp__fastsh__.*",
         "hooks": [
           {
             "type": "command",

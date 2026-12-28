@@ -1,7 +1,7 @@
 // PreToolUse hook, tier 2: before `git push` or `gh pr create` the tests RELATED to the change run once. CI stays the final gate.
 // On failure or timeout the command is denied with a message; this hook never hangs.
 //
-//  - Registered for `Bash|mcp__fastsh__.*`: the command is read from `command` (Bash) or `cmd`, `cmds[]`, `jobs[].cmd`, `input` (fastsh run, run_batch, session).
+//  - Registered for `Bash|PowerShell|mcp__fastsh__.*`: the command is read from `command` (Bash) or `cmd`, `cmds[]`, `jobs[].cmd`, `input` (fastsh run, run_batch, session).
 //  - Only fires when a command segment starts with `git push` or `gh pr create` (text inside echo/commit messages does not).
 //  - What runs is chosen by lib/select-tests.mjs (pure, tested in pre-push-validate.mjs): nothing for docs/hooks, `npm run lint:check` + `types` for front-end only,
 //    the core set plus the changed modules' folders (and their "also" modules) for module code. For shared code (migrations, seeders, config, routes,
@@ -22,7 +22,7 @@ const CACHE = '.claude/.prepush-pass.json';
 
 let input = {};
 try { input = JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch { process.exit(0); }
-if (!/^(Bash|mcp__fastsh__.+)$/.test(input.tool_name ?? '')) process.exit(0);
+if (!/^(Bash|PowerShell|mcp__fastsh__.+)$/.test(input.tool_name ?? '')) process.exit(0);
 const ti = input.tool_input ?? {};
 const cmd = [ti.command, ti.cmd, ...(ti.cmds ?? []), ...(ti.jobs ?? []).map((j) => j?.cmd), ti.input].filter((x) => typeof x === 'string').join('\n');
 
@@ -38,7 +38,7 @@ const suite = loadOverride().suite ?? ['php', '-d', 'memory_limit=512M', 'artisa
 const related = loadOverride().related ?? ['php', '-d', 'memory_limit=512M', 'vendor/bin/pest', '--compact'];
 const timeoutMs = Number(argValue('timeout-ms') ?? SUITE_TIMEOUT_MS);
 const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8' }).trim(); } catch { return null; } };
-const forceFull = process.env.PREPUSH_FULL === '1' || /\bPREPUSH_FULL=1\b/.test(cmd) || process.argv.includes('--full');
+const forceFull = process.env.PREPUSH_FULL === '1' || /\bPREPUSH_FULL=1\b|\$env:PREPUSH_FULL\s*=\s*['"]?1\b/.test(cmd) || process.argv.includes('--full');
 const say = (msg) => { process.stderr.write(`${msg}\n`); process.stdout.write(JSON.stringify({ systemMessage: msg })); };
 
 // Changed paths against the base branch (renames give old and new), plus dirty files. No base: run everything.
