@@ -14,6 +14,7 @@ use App\Modules\Reporting\Actions\ApproveReportCardsAction;
 use App\Modules\Reporting\Actions\GenerateReportCardAction;
 use App\Modules\Reporting\Actions\PublishReportCardsAction;
 use App\Modules\Reporting\Actions\ReverseReportCardsAction;
+use App\Modules\Reporting\Actions\SetReportCardTermAction;
 use App\Modules\Reporting\Jobs\RenderReportCardJob;
 use App\Modules\Reporting\Models\ReportCard;
 use App\Modules\Reporting\Models\ReportCardTerm;
@@ -410,6 +411,61 @@ class ReportCardApprovalTest extends TestCase
         $this->assertSame(['approved', 'published', 'ready', 'reapproval'], $states);
         $this->assertSame(['approved' => 1, 'published' => 1, 'reapproval' => 1], $page['approval']);
         $this->assertSame(4, $page['counts']['ready'], 'counts keep their 4c shape');
+    }
+
+    // ---- closing a term while cards are live -----------------------------------------------------------------------------------------------
+
+    private function closeTerm(string $code = 'igcse'): void
+    {
+        app(SetReportCardTermAction::class)
+            ->execute($this->admin, $this->term, Section::where('code', $code)->firstOrFail(), 'closed', 'The term is finished for cards.');
+    }
+
+    public function test_closing_a_card_term_is_refused_while_a_card_is_approved_or_published(): void
+    {
+        $s = $this->pupil();
+        $this->ready($s);
+        $this->approve();
+
+        foreach (['approved', 'published'] as $state) {
+            if ($state === 'published') {
+                $this->publish();
+            }
+            try {
+                $this->closeTerm();
+                $this->fail("Closing must be refused while a card is {$state}.");
+            } catch (InvalidArgumentException $e) {
+                $this->assertStringContainsString('Unpublish and withdraw', $e->getMessage());
+            }
+            $this->assertTrue(ReportCardTerm::isOpen($this->term->id, Section::where('code', 'igcse')->value('id')));
+        }
+        $this->assertSame(0, AuditEvent::where('action', 'report_card.term_closed')->count());
+    }
+
+    public function test_closing_is_allowed_once_the_cards_are_unpublished_and_withdrawn_a_draft_never_blocks_it_and_other_sections_do_not(): void
+    {
+        $this->ready($this->pupil());
+        $this->closeTerm('lower_secondary'); // an unrelated section, no cards: allowed
+        $this->approve();
+        $this->publish();
+        app(ReverseReportCardsAction::class)->execute($this->admin, 'unpublish', $this->class, $this->term, 'Taking this down for a check.');
+        app(ReverseReportCardsAction::class)->execute($this->admin, 'withdraw', $this->class, $this->term, 'Taking this down for a check.');
+
+        $this->closeTerm();
+
+        $this->assertFalse(ReportCardTerm::isOpen($this->term->id, Section::where('code', 'igcse')->value('id')));
+        $this->assertSame(1, AuditEvent::where('action', 'report_card.term_closed')->where('after_json->section_id', Section::where('code', 'igcse')->value('id'))->count());
+    }
+
+    public function test_an_approved_card_of_another_section_does_not_block_closing_this_one(): void
+    {
+        $s = $this->pupil();
+        $card = $this->ready($s);
+        $this->approve();
+        // The pupil belongs to igcse; closing a section with no pupils of its own is unaffected.
+        $this->closeTerm('a_level');
+
+        $this->assertSame('approved', $card->fresh()->status);
     }
 
     // ---- R6/R8: the way back ---------------------------------------------------------------------------------------------------------------
