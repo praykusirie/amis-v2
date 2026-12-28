@@ -36,7 +36,7 @@ link_document_root() {
         target=$(readlink "$link")
         case "$target" in
         *..*) stop "public_html/v2test-web points outside the app folder; not replaced" ;;
-        "$app"/*) ;;
+        "$app" | "$app"/*) ;;
         *) stop "public_html/v2test-web points outside the app folder; not replaced" ;;
         esac
     elif [ -e "$link" ]; then
