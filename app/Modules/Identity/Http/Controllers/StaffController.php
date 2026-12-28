@@ -64,6 +64,14 @@ class StaffController extends Controller
             $query->role($role);
         }
 
+        // Quick-chip counts cover the search, role and section scope but ignore the status filter itself.
+        $counts = null;
+        if (! $limited) {
+            $activeCount = (clone $query)->where('is_active', true)->count();
+            $inactiveCount = (clone $query)->where('is_active', false)->count();
+            $counts = ['all' => $activeCount + $inactiveCount, 'active' => $activeCount, 'inactive' => $inactiveCount];
+        }
+
         if (! $limited && $request->has('active')) {
             $query->where('is_active', (bool) $request->boolean('active'));
         }
@@ -86,6 +94,7 @@ class StaffController extends Controller
         return Inertia::render('staff/index', [
             'limited' => $limited,
             'staff' => $staff,
+            'counts' => $counts,
             'roles' => Role::orderBy('name')->pluck('name'),
             'filters' => $request->only(['search', 'role', 'active', 'section_id', 'sort', 'dir']),
         ]);

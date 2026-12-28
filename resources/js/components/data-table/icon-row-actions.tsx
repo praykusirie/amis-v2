@@ -23,7 +23,7 @@ const touch = 'max-md:size-11';
  * Every icon button carries an aria-label, so it is never icon-only for assistive tech.
  */
 export function IconRowActions({ actions, label }: { actions: IconRowAction[]; label: string }) {
-    const inline = actions.filter((a) => a.primary && !a.destructive);
+    const inline = actions.filter((a) => a.primary);
     const menu = actions.filter((a) => !inline.includes(a)).sort((a, b) => Number(!!a.destructive) - Number(!!b.destructive));
     if (actions.length === 0) return null;
 

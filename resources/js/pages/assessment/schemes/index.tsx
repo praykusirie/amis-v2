@@ -6,6 +6,7 @@ import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Section } from '@/types';
 import { type AssessmentScheme, type ResultType, type SchemeVersion } from '@/types/assessment';
 import { Head, Link } from '@inertiajs/react';
+import { CirclePlus } from 'lucide-react';
 
 interface Props {
     schemes: AssessmentScheme[];
@@ -55,7 +56,9 @@ export default function SchemesIndex({ schemes, sections }: Props) {
     const section = (s: AssessmentScheme) => sections.find((x) => x.id === s.section_id)?.name ?? '—';
     const add = (
         <Button asChild className="max-md:h-11">
-            <Link href="/assessment/schemes/create">Add scheme</Link>
+            <Link href="/assessment/schemes/create">
+                <CirclePlus aria-hidden /> Add scheme
+            </Link>
         </Button>
     );
 

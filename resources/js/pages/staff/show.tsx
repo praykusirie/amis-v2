@@ -2,9 +2,13 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import AccessHistoryList from '@/components/identity/access-history-list';
 import UserPermissionsPanel from '@/components/identity/user-permissions-panel';
 import UserRolesPanel from '@/components/identity/user-roles-panel';
+import { PageHeader } from '@/components/page-header';
 import { StatusPill } from '@/components/status-pill';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useInitials } from '@/hooks/use-initials';
 import AppLayout from '@/layouts/app-layout';
 import { inertiaAction } from '@/lib/inertia-action';
 import { roleLabel } from '@/lib/roles';
@@ -17,6 +21,7 @@ import {
     type StaffMember,
 } from '@/types';
 import { Head, Link } from '@inertiajs/react';
+import { Mail, Pencil, UserCheck, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 
 interface SharedProps {
@@ -52,6 +57,7 @@ export default function StaffShow(props: Props) {
         { title: staff.name, href: `/staff/${staff.id}` },
     ];
 
+    const initials = useInitials();
     const [confirming, setConfirming] = useState<'deactivate' | 'reactivate' | 'resend' | null>(null);
 
     const p = props.limited ? null : props.staff.staff_profile;
@@ -61,74 +67,86 @@ export default function StaffShow(props: Props) {
             <Head title={staff.name} />
 
             <div className="px-4 py-6 sm:px-6">
-                <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                        <h1 className="text-xl font-semibold">{staff.name}</h1>
-                        <p className="text-muted-foreground text-sm">
-                            {props.limited ? (props.staff.staff_profile.job_title ?? '—') : props.staff.email}
-                        </p>
-                        <div className="mt-1 flex gap-2">
-                            {staff.roles.map((r) => (
-                                <Badge key={r.name} variant="outline">
-                                    {roleLabel(r.name)}
-                                </Badge>
-                            ))}
-                            {!props.limited &&
-                                (props.staff.is_active ? (
-                                    <StatusPill variant="active">Active</StatusPill>
+                <PageHeader
+                    title="Staff profile"
+                    action={
+                        canManage && (
+                            <div className="flex flex-wrap gap-2">
+                                <Button asChild className="max-md:h-11">
+                                    <Link href={`/staff/${staff.id}/edit`}>
+                                        <Pencil aria-hidden /> Edit staff
+                                    </Link>
+                                </Button>
+                                {!props.limited && props.staff.is_active ? (
+                                    <Button variant="outline" className="text-destructive max-md:h-11" onClick={() => setConfirming('deactivate')}>
+                                        <UserMinus aria-hidden /> Deactivate
+                                    </Button>
                                 ) : (
-                                    <StatusPill variant="inactive">Inactive</StatusPill>
-                                ))}
-                        </div>
-                    </div>
+                                    <Button variant="outline" className="max-md:h-11" onClick={() => setConfirming('reactivate')}>
+                                        <UserCheck aria-hidden /> Reactivate
+                                    </Button>
+                                )}
+                                <Button variant="outline" className="max-md:h-11" onClick={() => setConfirming('resend')}>
+                                    <Mail aria-hidden /> Resend set-password
+                                </Button>
+                            </div>
+                        )
+                    }
+                />
 
-                    {canManage && (
-                        <div className="flex flex-wrap gap-2">
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href={`/staff/${staff.id}/edit`}>Edit</Link>
-                            </Button>
-                            {!props.limited && props.staff.is_active ? (
-                                <Button variant="outline" size="sm" className="text-destructive" onClick={() => setConfirming('deactivate')}>
-                                    Deactivate
-                                </Button>
-                            ) : (
-                                <Button variant="outline" size="sm" onClick={() => setConfirming('reactivate')}>
-                                    Reactivate
-                                </Button>
-                            )}
-                            <Button variant="outline" size="sm" onClick={() => setConfirming('resend')}>
-                                Resend set-password
-                            </Button>
+                <Card className="mb-6">
+                    <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+                        <Avatar className="size-20 shrink-0">
+                            <AvatarFallback className="text-xl">{initials(staff.name)}</AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0 flex-1 space-y-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h2 className="text-2xl font-bold tracking-tight">{staff.name}</h2>
+                                {!props.limited &&
+                                    (props.staff.is_active ? (
+                                        <StatusPill variant="active">Active</StatusPill>
+                                    ) : (
+                                        <StatusPill variant="inactive">Inactive</StatusPill>
+                                    ))}
+                            </div>
+                            <p className="text-muted-foreground text-sm">
+                                {props.limited ? (props.staff.staff_profile.job_title ?? '—') : props.staff.email}
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                                {staff.roles.map((r) => (
+                                    <Badge key={r.name} variant="outline">
+                                        {roleLabel(r.name)}
+                                    </Badge>
+                                ))}
+                                {staff.sections.map((sec) => (
+                                    <Badge key={sec.id} variant="secondary">
+                                        {sec.name}
+                                    </Badge>
+                                ))}
+                            </div>
                         </div>
-                    )}
-                </div>
+                    </CardContent>
+                </Card>
 
                 {/* Profile details: not sent to limited viewers */}
                 {!props.limited && (
-                    <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        <Field label="Staff number" value={p?.staff_number} />
-                        <Field label="Phone" value={p?.phone} />
-                        <Field label="Job title" value={p?.job_title} />
-                        <Field label="Department" value={p?.department} />
-                        <Field label="Employment type" value={p?.employment_type ? roleLabel(p.employment_type) : null} />
-                        <Field label="Date joined" value={p?.date_joined} />
-                        <Field label="Emergency contact" value={p?.emergency_contact_name} />
-                        <Field label="Emergency phone" value={p?.emergency_contact_phone} />
-                    </dl>
-                )}
-
-                {/* Sections */}
-                {staff.sections.length > 0 && (
-                    <div className="mt-6">
-                        <h2 className="mb-2 text-sm font-medium">Sections</h2>
-                        <div className="flex flex-wrap gap-1">
-                            {staff.sections.map((s) => (
-                                <Badge key={s.id} variant="secondary">
-                                    {s.name}
-                                </Badge>
-                            ))}
-                        </div>
-                    </div>
+                    <Card className="mb-6">
+                        <CardHeader>
+                            <CardTitle className="text-base">Staff details</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                                <Field label="Staff number" value={p?.staff_number} />
+                                <Field label="Phone" value={p?.phone} />
+                                <Field label="Job title" value={p?.job_title} />
+                                <Field label="Department" value={p?.department} />
+                                <Field label="Employment type" value={p?.employment_type ? roleLabel(p.employment_type) : null} />
+                                <Field label="Date joined" value={p?.date_joined} />
+                                <Field label="Emergency contact" value={p?.emergency_contact_name} />
+                                <Field label="Emergency phone" value={p?.emergency_contact_phone} />
+                            </dl>
+                        </CardContent>
+                    </Card>
                 )}
 
                 {props.assignableRoles.length > 0 && (

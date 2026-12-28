@@ -623,6 +623,20 @@ class StaffTest extends TestCase
         $response->assertOk()->assertInertia(fn ($page) => $page->component('staff/index'));
     }
 
+    public function test_staff_index_counts_active_and_inactive_whatever_the_status_filter(): void
+    {
+        $admin = $this->admin();
+        $before = User::query()->withoutRole('super_admin')->where('is_active', true)->count();
+        User::factory()->count(2)->create(['is_active' => true]);
+        User::factory()->create(['is_active' => false]);
+
+        $this->actingAs($admin)->get(route('staff.index', ['active' => '0']))
+            ->assertInertia(fn ($page) => $page
+                ->where('counts.active', $before + 2)
+                ->where('counts.inactive', 1)
+                ->where('counts.all', $before + 3));
+    }
+
     public function test_staff_create_renders_for_admin(): void
     {
         $admin = $this->admin();
