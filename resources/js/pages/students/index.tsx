@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/page-header';
 import { PaginationBar } from '@/components/pagination-bar';
 import { PersonCell } from '@/components/person-cell';
 import { QuickChips } from '@/components/quick-chips';
+import { SavedViewsMenu, type SavedView } from '@/components/saved-views-menu';
 import { StatCard } from '@/components/stat-card';
 import { StatusPill } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -41,6 +42,7 @@ interface Props {
     canAdd: boolean;
     canEdit: boolean;
     canImport: boolean;
+    savedViews: SavedView[];
 }
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Students', href: '/students' }];
@@ -48,7 +50,7 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Students', href: '/students' }]
 /** "all" stands for no filter: Radix Select rejects an empty-string item value. */
 const ALL = 'all';
 
-export default function StudentsIndex({ students, sections, classes, filters, counts, canAdd, canEdit, canImport }: Props) {
+export default function StudentsIndex({ students, sections, classes, filters, counts, canAdd, canEdit, canImport, savedViews }: Props) {
     const importClasses = classes.map((c) => ({ id: c.id, name: c.display_name }));
     const { busy, visit } = useTableQuery('/students', filters as Record<string, string | undefined>);
     const [search, setSearch] = useState(filters.search ?? '');
@@ -230,6 +232,26 @@ export default function StudentsIndex({ students, sections, classes, filters, co
                                     </Select>
                                 </div>
                             </FilterPopover>
+                            <SavedViewsMenu
+                                page="students"
+                                views={savedViews}
+                                current={
+                                    Object.fromEntries(Object.entries(filters).filter(([, v]) => typeof v === 'string' && v !== '')) as Record<
+                                        string,
+                                        string
+                                    >
+                                }
+                                onApply={(f) =>
+                                    visit({
+                                        search: f.search,
+                                        section_id: f.section_id,
+                                        class_id: f.class_id,
+                                        status: f.status,
+                                        sort: f.sort,
+                                        dir: f.dir,
+                                    })
+                                }
+                            />
                             <div className="ml-auto">
                                 <ViewToggle value={view} onChange={setView} />
                             </div>

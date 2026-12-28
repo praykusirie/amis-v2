@@ -13,6 +13,7 @@ use App\Modules\Core\Http\Requests\MoveStudentRequest;
 use App\Modules\Core\Http\Requests\StoreStudentRequest;
 use App\Modules\Core\Http\Requests\UpdateStudentRequest;
 use App\Modules\Core\Models\AcademicYear;
+use App\Modules\Core\Models\SavedView;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Student;
@@ -124,6 +125,7 @@ class StudentController extends Controller
             'canAdd' => $user->can('students.add'),
             'canEdit' => $user->can('students.edit'),
             'canImport' => $user->can('create', Import::class),
+            'savedViews' => SavedView::where('user_id', $user->id)->where('page', 'students')->orderBy('name')->get(['id', 'name', 'filters']),
         ]);
     }
 
