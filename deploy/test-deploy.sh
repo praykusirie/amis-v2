@@ -333,6 +333,16 @@ test_wrong_link_inside_app_folder_is_repaired() {
     check "logged" has "$(log_of "$s")" "v2test-web"
 }
 
+test_link_to_the_app_folder_itself_is_repaired() {
+    needs_links || return 0
+    local s link
+    s=$(new_server linkself)
+    link=$(web_link "$s")
+    ln -s "$s" "$link"
+    cron "$s"
+    check "only the public folder is served" test "$link" -ef "$s/public"
+}
+
 test_link_outside_app_folder_is_not_replaced() {
     needs_links || return 0
     local s link
