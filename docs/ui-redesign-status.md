@@ -90,3 +90,6 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 
 ## 2026-12-29: attendance ring on the student profile
 - Student profile header shows this term's attendance (ring plus present/late, absent, excused and days recorded), only to people who may open the student's class history (`viewHistory`). No term running or nothing recorded shows no ring, never 0%. Saved views (Students only) is next; results ring waits for after report card work.
+
+## 2026-12-29: blend rule sweep
+- Found and fixed screens missing the white-card-on-near-white-page rule: subject new/edit forms (now in a card), My exports (list card), absences grid, attendance dashboard/register/term totals/closures, release and correction lists, permission groups. Merged: #132 (attendance ring on the student profile).
