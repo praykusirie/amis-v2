@@ -167,8 +167,8 @@ wipe)
     artisan migrate:fresh --force
     seed
     STEP=up
-    # A failed deploy still needs a good one before the site may come back.
-    [ -e .deploy-failed ] || artisan up
+    # A half-installed release (failed or killed after the swap began) stays down until a good deploy.
+    [ -e releases/broken ] || artisan up
     ;;
 esac
 

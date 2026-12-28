@@ -219,6 +219,19 @@ test_wipe_after_failed_deploy_stays_down() {
     check "site stays down" lacks "$STUB_LOG" "artisan up"
 }
 
+test_wipe_after_refused_package_brings_the_site_back() {
+    local s
+    s=$(new_server wiperefused)
+    deploy "$s" v1
+    make_release "$s" v2
+    echo damaged >>"$s/deploy-incoming/release.tar.gz"
+    echo v2 >"$s/.deploy-pending"
+    cron "$s"
+    echo fake_db >"$s/.wipe-pending"
+    cron "$s"
+    check "old release was never touched, so it comes back up" has "$STUB_LOG" "artisan up"
+}
+
 test_seed_and_wipe_read_the_current_env() {
     local s
     s=$(new_server freshenv)

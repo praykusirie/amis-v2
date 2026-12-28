@@ -54,7 +54,7 @@ These were set up already. Check them; if one is different, stop and tell the de
 2. Open **MySQL Databases** and look at "Current Databases".
    *You should see:* the new test database, with only the new test user next to it.
 3. In the same page, check that the new test user is not listed beside any other database.
-   *You should see:* it appears once only. This is what keeps the old gradebook safe.
+   *You should see:* under "Current Databases" it appears once only. This is what keeps the old gradebook safe.
 4. Open **FTP Accounts** and find the new account.
    *You should see:* its directory is the `v2test` folder, not `public_html` and not your home folder.
 5. Open **MultiPHP Manager** and find `v2test.arushameru.sc.tz`.
@@ -210,7 +210,7 @@ Only after the developer has seen your `php-check.txt`.
 1. Wait three minutes. In File Manager, open `v2test`, `storage`, `logs`, right-click `deploy.log` and choose **View**.
    *You should see:* a last line like `2027-01-05 10:12:01 OK deploy 1a2b3c...`.
 2. Open a **private** (incognito) window and go to `https://v2test.arushameru.sc.tz`.
-   *You should see:* a box asking for a user name and password, **before** any page. If the sign-in page appears without that box, **stop**: delete the three cron jobs and tell the developer.
+   *You should see:* a box asking for a user name and password, **before** any page. If the sign-in page appears without that box, **stop**: in File Manager rename `v2test/public/index.php` to `index.off` (this takes the site offline at once), delete the three cron jobs, and tell the developer.
 3. In the same window, go to `https://v2test.arushameru.sc.tz/.env`.
    *You should see:* the password box, or "not found". If you see settings text, **stop** and tell the developer at once.
 4. If the last line of `deploy.log` says `FAILED`, send that line to the developer. The step name and reason are in it.
