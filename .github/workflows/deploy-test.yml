@@ -1,0 +1,91 @@
+name: deploy-test
+
+# Manual button only. Never add push or pull_request triggers: this job holds the FTP login.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Leave empty for the latest master. To roll back, paste an older commit ID from master.'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-test
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check the five secrets exist
+        env:
+          DEPLOY_FTP_HOST: ${{ secrets.DEPLOY_FTP_HOST }}
+          DEPLOY_FTP_USER: ${{ secrets.DEPLOY_FTP_USER }}
+          DEPLOY_FTP_PASSWORD: ${{ secrets.DEPLOY_FTP_PASSWORD }}
+          DEPLOY_FTP_PATH: ${{ secrets.DEPLOY_FTP_PATH }}
+          DEPLOY_HTPASSWD_PATH: ${{ secrets.DEPLOY_HTPASSWD_PATH }}
+        run: |
+          missing=
+          for name in DEPLOY_FTP_HOST DEPLOY_FTP_USER DEPLOY_FTP_PASSWORD DEPLOY_FTP_PATH DEPLOY_HTPASSWD_PATH; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          [ -z "$missing" ] || { echo "::error::Missing secrets:$missing"; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Use the chosen commit
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          if [ -n "$REF" ]; then
+            [[ $REF =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::Give a commit ID (letters a-f and digits)."; exit 1; }
+            git merge-base --is-ancestor "$REF" HEAD || { echo "::error::That commit is not on master."; exit 1; }
+            git checkout --detach "$REF"
+            [ -f deploy/assemble.sh ] || { echo "::error::That commit is older than the deploy scripts."; exit 1; }
+          fi
+          echo "RELEASE_ID=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Setup PHP (the host's version)
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+
+      - name: Install PHP dependencies (production only)
+        run: composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+
+      - name: Build assets
+        env:
+          VITE_APP_NAME: AMIS
+        run: |
+          npm ci
+          npm run build
+
+      - name: Assemble and check the package
+        env:
+          HTPASSWD_PATH: ${{ secrets.DEPLOY_HTPASSWD_PATH }}
+        run: |
+          bash deploy/assemble.sh "$RUNNER_TEMP/out"
+          bash deploy/verify-release.sh "$RUNNER_TEMP/out/release.tar.gz"
+
+      - name: Upload (FTPS, certificate checked)
+        env:
+          FTP_HOST: ${{ secrets.DEPLOY_FTP_HOST }}
+          FTP_USER: ${{ secrets.DEPLOY_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.DEPLOY_FTP_PASSWORD }}
+          FTP_PATH: ${{ secrets.DEPLOY_FTP_PATH }}
+        run: bash deploy/upload.sh "$RUNNER_TEMP/out"

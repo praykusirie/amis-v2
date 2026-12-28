@@ -1,0 +1,200 @@
+name: deploy-check
+
+# Dry run of the test-site deploy: no secrets, no host. A throwaway MariaDB and folder play the server.
+on:
+  pull_request:
+    branches:
+      - master
+    paths:
+      - 'deploy/**'
+      - '.github/workflows/deploy-test.yml'
+      - '.github/workflows/deploy-check.yml'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'database/seeders/**'
+      - 'public/.htaccess'
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-check:
+    runs-on: ubuntu-latest
+
+    services:
+      mariadb:
+        image: mirror.gcr.io/library/mariadb:10.11
+        env:
+          MYSQL_ROOT_PASSWORD: root_secret
+          MYSQL_DATABASE: amis_v2_test
+          MYSQL_USER: amis_test
+          MYSQL_PASSWORD: amis_secret
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mariadb-admin ping --host=localhost"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      SERVER: /srv/ci/v2test
+      HTPASSWD_PATH: /srv/ci/htpasswd
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Check the shell scripts
+        run: |
+          shellcheck deploy/*.sh
+          bash deploy/test-deploy.sh
+
+      - name: Setup PHP (the host's version)
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+
+      - name: Install PHP dependencies (production only, PHP 8.3)
+        run: |
+          composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+          composer check-platform-reqs --no-dev
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+
+      - name: Build assets
+        env:
+          VITE_APP_NAME: AMIS
+        run: |
+          npm ci
+          npm run build
+
+      - name: Assemble and check the package
+        run: |
+          bash deploy/assemble.sh "$RUNNER_TEMP/out"
+          bash deploy/verify-release.sh "$RUNNER_TEMP/out/release.tar.gz"
+
+      # Not under /tmp: Ubuntu gives Apache its own private copy of it.
+      - name: Upload to a real FTPS server
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y vsftpd > /dev/null
+          sudo useradd -m -s /bin/bash ftpci
+          echo 'ftpci:throwaway-ci' | sudo chpasswd
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+            -addext 'subjectAltName=DNS:localhost' -keyout "$RUNNER_TEMP/ftp.key" -out "$RUNNER_TEMP/ftp.crt" 2>/dev/null
+          sudo cp "$RUNNER_TEMP/ftp.key" "$RUNNER_TEMP/ftp.crt" /etc/ssl/private/
+          printf '%s\n' listen=YES listen_ipv6=NO local_enable=YES write_enable=YES local_umask=022 \
+            chroot_local_user=YES allow_writeable_chroot=YES pam_service_name=vsftpd \
+            ssl_enable=YES force_local_logins_ssl=YES force_local_data_ssl=YES require_ssl_reuse=NO \
+            rsa_cert_file=/etc/ssl/private/ftp.crt rsa_private_key_file=/etc/ssl/private/ftp.key |
+            sudo tee /etc/vsftpd.conf > /dev/null
+          sudo systemctl restart vsftpd
+
+          export CURL_CA_BUNDLE="$RUNNER_TEMP/ftp.crt"
+          export FTP_HOST=localhost FTP_USER=ftpci FTP_PASSWORD=throwaway-ci FTP_PATH=/ RELEASE_ID=ci-upload
+          upload() { bash deploy/upload.sh "$RUNNER_TEMP/out"; }
+          home=/home/ftpci
+
+          if upload; then echo "uploaded without .deploy-target"; exit 1; fi
+          [ -z "$(sudo ls "$home")" ]
+
+          sudo -u ftpci touch "$home/.deploy-target"
+          upload
+          upload # a second run replaces the files and renames the script over the first one
+          sudo cmp "$RUNNER_TEMP/out/release.tar.gz" "$home/deploy-incoming/release.tar.gz"
+          sudo cmp deploy/post-deploy.sh "$home/deploy/post-deploy.sh"
+          [ "$(sudo cat "$home/.deploy-pending")" = ci-upload ]
+
+          # The certificate names localhost only, so the address must be refused.
+          if FTP_HOST=127.0.0.1 upload 2> "$RUNNER_TEMP/mismatch.txt"; then echo "accepted a wrong certificate"; exit 1; fi
+          grep 'certificate does not match' "$RUNNER_TEMP/mismatch.txt"
+
+      - name: Prepare a fake server
+        run: |
+          sudo install -d -o "$(id -un)" /srv/ci
+          mkdir -p "$SERVER/deploy" "$SERVER/public" "$SERVER/deploy-incoming"
+          cp deploy/post-deploy.sh "$SERVER/deploy/"
+          cp "$RUNNER_TEMP"/out/release.tar.gz* "$SERVER/deploy-incoming/"
+          touch "$SERVER/.deploy-target"
+          printf '%s\n' \
+            APP_ENV=staging APP_DEBUG=false "APP_KEY=base64:$(php -r 'echo base64_encode(random_bytes(32));')" \
+            APP_URL=https://example.test DB_CONNECTION=mariadb DB_HOST=127.0.0.1 DB_PORT=3306 \
+            DB_DATABASE=amis_v2_test DB_USERNAME=amis_test DB_PASSWORD=amis_secret \
+            MAIL_MAILER=log LOG_LEVEL=debug SESSION_DRIVER=database CACHE_STORE=database QUEUE_CONNECTION=database \
+            > "$SERVER/.env"
+          printf '%s\n' \
+            '# php -- BEGIN cPanel-generated handler, do not edit' \
+            '<IfModule mime_module>' \
+            '  AddHandler application/x-httpd-ea-php83 .php' \
+            '</IfModule>' \
+            '# php -- END cPanel-generated handler, do not edit' \
+            > "$SERVER/public/.htaccess"
+          cat > "$RUNNER_TEMP/cron.sh" <<'EOF'
+          set -e
+          bash "$SERVER/deploy/post-deploy.sh" "$(command -v php)"
+          if ls "$SERVER"/.*-failed >/dev/null 2>&1; then
+            cat "$SERVER/storage/logs/deploy.log" "$SERVER/storage/logs/deploy-detail.log"
+            exit 1
+          fi
+          tail -n 1 "$SERVER/storage/logs/deploy.log" | grep ' OK '
+          grep -q 'AddHandler application/x-httpd-ea-php83' "$SERVER/public/.htaccess"
+          [ "$(grep -c 'BEGIN cPanel-generated' "$SERVER/public/.htaccess")" = 1 ]
+          EOF
+
+      - name: First deploy, seed, second deploy, wipe and reseed
+        run: |
+          echo first > "$SERVER/.deploy-pending"
+          bash "$RUNNER_TEMP/cron.sh"
+          touch "$SERVER/.seed-pending"
+          bash "$RUNNER_TEMP/cron.sh"
+          echo second > "$SERVER/.deploy-pending"
+          bash "$RUNNER_TEMP/cron.sh"
+          echo amis_v2_test > "$SERVER/.wipe-pending"
+          bash "$RUNNER_TEMP/cron.sh"
+          cd "$SERVER"
+          php artisan env | grep staging
+          php artisan schedule:run
+          php artisan queue:work --stop-when-empty --max-time=50
+          [ ! -e storage/framework/down ]
+
+      - name: The app answers
+        working-directory: /srv/ci/v2test/public
+        run: |
+          php -S 127.0.0.1:8099 index.php > "$RUNNER_TEMP/php-server.log" 2>&1 &
+          sleep 2
+          curl -fsS http://127.0.0.1:8099/up > /dev/null
+          curl -fsS http://127.0.0.1:8099/login | grep -q '/build/assets/'
+
+      - name: Apache asks for the password
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y apache2 apache2-utils > /dev/null
+          htpasswd -bc "$HTPASSWD_PATH" tester throwaway
+          mkdir -p "$SERVER/public/.well-known/acme-challenge"
+          echo token > "$SERVER/public/.well-known/acme-challenge/t"
+          printf '%s\n' '<VirtualHost *:80>' "DocumentRoot $SERVER/public" \
+            "<Directory $SERVER/public>" 'AllowOverride All' 'Require all granted' '</Directory>' '</VirtualHost>' |
+            sudo tee /etc/apache2/sites-available/000-default.conf > /dev/null
+          sudo a2enmod -q rewrite headers
+          sudo systemctl restart apache2
+          status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          check() {
+            echo "$1: got $2, want $3"
+            [ "$2" = "$3" ] && return
+            sudo tail -n 20 /var/log/apache2/error.log
+            namei -l "$SERVER/public/.htaccess"
+            return 1
+          }
+          check 'no password' "$(status http://127.0.0.1/robots.txt)" 401
+          check 'home page, no password' "$(status http://127.0.0.1/)" 401
+          check 'wrong password' "$(status -u tester:wrong http://127.0.0.1/robots.txt)" 401
+          check 'right password' "$(status -u tester:throwaway http://127.0.0.1/robots.txt)" 200
+          check 'certificate renewal path' "$(status http://127.0.0.1/.well-known/acme-challenge/t)" 200
+          curl -sI -u tester:throwaway http://127.0.0.1/robots.txt | grep -i '^x-robots-tag: noindex'

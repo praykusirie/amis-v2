@@ -1,0 +1,16 @@
+# TEST SITE ONLY, added above public/.htaccess by deploy/assemble.sh. Never part of production.
+# Not wrapped in <IfModule>: if Apache cannot do this, the site must fail rather than open up.
+AuthType Basic
+AuthName "AMIS test site"
+AuthUserFile "__HTPASSWD_PATH__"
+# Certificate renewal (AutoSSL) must get through without the password.
+<RequireAny>
+    Require expr %{REQUEST_URI} =~ m#^/\.well-known/(acme-challenge|pki-validation)/#
+    Require valid-user
+</RequireAny>
+# Without this, a missing 401 page can be rewritten to Laravel and the password box never shows.
+ErrorDocument 401 "Password required"
+<IfModule mod_headers.c>
+    Header always set X-Robots-Tag "noindex, nofollow"
+</IfModule>
+
