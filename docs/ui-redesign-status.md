@@ -6,7 +6,7 @@ Direction: Preskool-style layout in our brand red, flat (1px borders, no box sha
 
 | Module | Chosen option | PRs | State |
 |---|---|---|---|
-| School Setup | Option 3 home, option 1 lists, blended concept approved 2026-12-28 | #112 | Home page, tokens, KPI card, breadcrumbs under title, sidebar icon tiles, quick chips, list card and progress ring are built. Next: PR 2 list pages (Classes, Sections, Year groups, Academic years). |
+| School Setup | Option 3 home, option 1 lists, blended concept approved 2026-12-28 | #112 | Home page, tokens, KPI card, breadcrumbs under title, sidebar icon tiles, quick chips, list card and progress ring are built. Classes list is built in the new pattern (KPI strip, one list card, quick chips, Filters panel, Columns, Sort, table or card view, CSV export). Next: Sections, Year groups, Academic years in the same pattern. |
 | Students, Attendance, Marks, Report cards, Parent dashboard | not started | | |
 
-Open decisions: (1) a popover package for the Filters panel (needs `@radix-ui/react-popover`, not installed; until approved the Filters panel opens as a side sheet), (2) a chart package (`recharts`) for dashboards; until approved we use progress rings and bar rows.
+Packages approved by the owner 2026-12-28 and installed: `@radix-ui/react-popover` (Filters panel) and `recharts` (charts, with the shadcn chart wrapper). Not used for charts yet.

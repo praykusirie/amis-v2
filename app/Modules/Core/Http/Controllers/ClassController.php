@@ -11,6 +11,7 @@ use App\Modules\Core\Http\Requests\UpdateClassRequest;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\YearGroup;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -38,9 +39,31 @@ class ClassController extends Controller
 
         $query->inSection(request()->integer('section_id'));
 
+        $search = trim((string) request()->query('q', ''));
+        if ($search !== '') {
+            $like = '%'.addcslashes($search, '%_\\').'%';
+            $query->where(fn (Builder $q) => $q
+                ->where('stream', 'like', $like)
+                ->orWhereHas('yearGroup', fn (Builder $y) => $y->where('name', 'like', $like)));
+        }
+
+        // Counts cover the whole scope (section and search) so the quick chips stay stable while a chip is selected.
+        $counts = [
+            'all' => (clone $query)->count(),
+            'active' => (clone $query)->where('is_active', true)->count(),
+            'inactive' => (clone $query)->where('is_active', false)->count(),
+        ];
+
+        $status = in_array(request()->query('status'), ['active', 'inactive'], true) ? request()->query('status') : 'all';
+        if ($status !== 'all') {
+            $query->where('is_active', $status === 'active');
+        }
+
         return Inertia::render('core/classes/index', [
             'sections' => Section::visibleTo($user)->orderBy('sort_order')->get(['id', 'name']),
             'filters' => ['section_id' => request()->integer('section_id') ?: null],
+            'listState' => ['status' => $status, 'q' => $search],
+            'counts' => $counts,
             'classes' => $query->get(),
             'canManage' => $user->can('classes.manage'),
         ]);
