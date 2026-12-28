@@ -456,7 +456,7 @@ function RegisterPage({
                             Trash
                         </h2>
                         <p className="text-muted-foreground mb-3 text-sm">Cleared registers of this class are kept for 90 days.</p>
-                        <ul className="divide-y rounded-lg border" aria-label="Cleared registers">
+                        <ul className="bg-card divide-y rounded-xl border" aria-label="Cleared registers">
                             {trash.map((t) => (
                                 <li key={t.id} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
                                     <div>

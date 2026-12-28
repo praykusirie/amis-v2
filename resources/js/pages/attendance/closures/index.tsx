@@ -85,7 +85,7 @@ export default function ClosuresIndex({ closures, can_manage }: { closures: Clos
                         description="Add the public holidays and other days the school is shut, so they are not counted as missed registers."
                     />
                 ) : (
-                    <ul className="divide-y rounded-lg border" aria-label="School closures">
+                    <ul className="bg-card divide-y rounded-xl border" aria-label="School closures">
                         {closures.map((c) => (
                             <li key={c.id} className="flex items-center justify-between gap-3 p-3">
                                 <div>

@@ -161,7 +161,7 @@ export default function TermTotalsIndex({ classes, terms, class_id, term_id, sta
                 {!loading && state === 'ready' && (
                     <>
                         <div className="hidden md:block">
-                            <div className="rounded-lg border">
+                            <div className="bg-card rounded-xl border">
                                 <Table>
                                     <caption className="sr-only">
                                         Term totals for {className}, {termName}
@@ -201,7 +201,7 @@ export default function TermTotalsIndex({ classes, terms, class_id, term_id, sta
                             </div>
                         </div>
 
-                        <ul className="divide-y rounded-lg border md:hidden" aria-label={`Term totals for ${className}, ${termName}`}>
+                        <ul className="bg-card divide-y rounded-xl border md:hidden" aria-label={`Term totals for ${className}, ${termName}`}>
                             {rows.map((r) => (
                                 <li key={r.student_id} className="flex flex-col gap-3 p-3">
                                     <div>

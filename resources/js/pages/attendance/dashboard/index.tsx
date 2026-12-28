@@ -160,7 +160,7 @@ function Alerts({ alerts, onHistory }: { alerts: DashboardAlerts; onHistory: (s:
                     {unrecorded.total === 0 ? (
                         <p className="text-muted-foreground text-sm">Every class has attendance for the school days so far.</p>
                     ) : (
-                        <ul className="divide-y rounded-lg border">
+                        <ul className="bg-card divide-y rounded-xl border">
                             {unrecorded.classes.map((c) => (
                                 <li key={c.class_id} className="flex items-center justify-between gap-3 p-3">
                                     <div className="min-w-0">
@@ -205,7 +205,7 @@ function Alerts({ alerts, onHistory }: { alerts: DashboardAlerts; onHistory: (s:
                     {absences.total === 0 ? (
                         <p className="text-muted-foreground text-sm">No student has been absent every one of these days.</p>
                     ) : (
-                        <ul className="divide-y rounded-lg border">
+                        <ul className="bg-card divide-y rounded-xl border">
                             {absences.students.map((s) => (
                                 <li key={s.student_id} className="flex items-center justify-between gap-3 p-3">
                                     <div className="min-w-0">
@@ -297,7 +297,7 @@ function SnapshotView({
                 />
             </div>
 
-            <div className="hidden rounded-lg border md:block">
+            <div className="bg-card hidden rounded-xl border md:block">
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -357,7 +357,7 @@ function SnapshotView({
 
 function MobileCard({ r, range, date, onOpenDay }: { r: SnapshotRow; range: boolean; date: string; onOpenDay: (date: string) => void }) {
     return (
-        <li className="rounded-lg border p-3">
+        <li className="bg-card rounded-xl border p-3">
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                     {range ? (

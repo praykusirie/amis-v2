@@ -86,7 +86,7 @@ function FreezePanel({ progress, stale }: { progress: NonNullable<ReleaseSection
     const percent = progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100);
 
     return (
-        <div role="status" className="space-y-2 rounded-lg border p-3 text-sm">
+        <div role="status" className="bg-card space-y-2 rounded-xl border p-3 text-sm">
             <p className="font-medium">
                 Freezing results: {progress.done} of {progress.total} pupils
             </p>
@@ -174,7 +174,7 @@ function SectionCard({
                 {section.classes.length === 0 ? (
                     <EmptyState title="No classes" description="This section has no active classes with pupils for this term." icon={ClipboardList} />
                 ) : (
-                    <div className="rounded-lg border">
+                    <div className="bg-card rounded-xl border">
                         <Table>
                             <TableHeader>
                                 <TableRow>
