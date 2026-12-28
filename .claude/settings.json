@@ -122,7 +122,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|Read|Edit|Write|MultiEdit",
+        "matcher": "Bash|PowerShell|mcp__fastsh__.*|Read|Edit|Write|MultiEdit",
         "hooks": [
           {
             "type": "command",
