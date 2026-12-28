@@ -38,6 +38,7 @@ jobs:
           --health-retries=5
 
     env:
+      # As on the host: the app folder is beside public_html, never inside it.
       SERVER: /srv/ci/v2test
       HTPASSWD_PATH: /srv/ci/htpasswd
 
@@ -119,7 +120,7 @@ jobs:
       - name: Prepare a fake server
         run: |
           sudo install -d -o "$(id -un)" /srv/ci
-          mkdir -p "$SERVER/deploy" "$SERVER/public" "$SERVER/deploy-incoming"
+          mkdir -p "$SERVER/deploy" "$SERVER/public" "$SERVER/deploy-incoming" /srv/ci/public_html
           cp deploy/post-deploy.sh "$SERVER/deploy/"
           cp "$RUNNER_TEMP"/out/release.tar.gz* "$SERVER/deploy-incoming/"
           touch "$SERVER/.deploy-target"
@@ -146,6 +147,9 @@ jobs:
           tail -n 1 "$SERVER/storage/logs/deploy.log" | grep ' OK '
           grep -q 'AddHandler application/x-httpd-ea-php83' "$SERVER/public/.htaccess"
           [ "$(grep -c 'BEGIN cPanel-generated' "$SERVER/public/.htaccess")" = 1 ]
+          [ -L /srv/ci/public_html/v2test-web ]
+          [ /srv/ci/public_html/v2test-web -ef "$SERVER/public" ]
+          [ "$(grep -c 'linked public_html/v2test-web' "$SERVER/storage/logs/deploy.log")" = 1 ]
           EOF
 
       - name: First deploy, seed, second deploy, wipe and reseed
@@ -172,29 +176,59 @@ jobs:
           curl -fsS http://127.0.0.1:8099/up > /dev/null
           curl -fsS http://127.0.0.1:8099/login | grep -q '/build/assets/'
 
-      - name: Apache asks for the password
+      # The host has nginx in front of Apache; CI has no nginx. This checks the layout and the password on Apache.
+      - name: Apache serves only the linked public folder, behind the password
         run: |
-          sudo apt-get update -qq
           sudo apt-get install -qq -y apache2 apache2-utils > /dev/null
           htpasswd -bc "$HTPASSWD_PATH" tester throwaway
+          web=/srv/ci/public_html/v2test-web # made by post-deploy.sh above
           mkdir -p "$SERVER/public/.well-known/acme-challenge"
           echo token > "$SERVER/public/.well-known/acme-challenge/t"
-          printf '%s\n' '<VirtualHost *:80>' "DocumentRoot $SERVER/public" \
-            "<Directory $SERVER/public>" 'AllowOverride All' 'Require all granted' '</Directory>' '</VirtualHost>' |
-            sudo tee /etc/apache2/sites-available/000-default.conf > /dev/null
+          echo visible > "$SERVER/public/visible-test.txt"
+          for f in secret-test.txt test.log; do echo hidden > "$SERVER/$f"; done
+          site() { printf '%s\n' '<VirtualHost *:80>' "ServerName $1" "DocumentRoot $2" '</VirtualHost>'; }
+          {
+            printf '%s\n' '<Directory /srv/ci/public_html>' 'AllowOverride All' 'Require all granted' '</Directory>'
+            printf '%s\n' "<Directory $SERVER/public>" 'AllowOverride All' 'Require all granted' '</Directory>'
+            site arushameru.sc.tz /srv/ci/public_html
+            site v2test.arushameru.sc.tz "$web"
+          } | sudo tee /etc/apache2/sites-available/000-default.conf > /dev/null
           sudo a2enmod -q rewrite headers
           sudo systemctl restart apache2
-          status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
-          check() {
-            echo "$1: got $2, want $3"
-            [ "$2" = "$3" ] && return
-            sudo tail -n 20 /var/log/apache2/error.log
-            namei -l "$SERVER/public/.htaccess"
-            return 1
+
+          main=arushameru.sc.tz
+          sub=v2test.arushameru.sc.tz
+          failed=0
+          check() { # check <want> <host> <path> [curl arguments]
+            local got
+            got=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $2" "${@:4}" "http://127.0.0.1$3")
+            echo "$2$3 ${4:+(with login)}: got $got, want $1"
+            [ "$got" = "$1" ] || failed=1
           }
-          check 'no password' "$(status http://127.0.0.1/robots.txt)" 401
-          check 'home page, no password' "$(status http://127.0.0.1/)" 401
-          check 'wrong password' "$(status -u tester:wrong http://127.0.0.1/robots.txt)" 401
-          check 'right password' "$(status -u tester:throwaway http://127.0.0.1/robots.txt)" 200
-          check 'certificate renewal path' "$(status http://127.0.0.1/.well-known/acme-challenge/t)" 200
-          curl -sI -u tester:throwaway http://127.0.0.1/robots.txt | grep -i '^x-robots-tag: noindex'
+          pass=(-u tester:throwaway)
+
+          check 401 "$sub" /visible-test.txt
+          check 401 "$sub" /
+          check 401 "$sub" /visible-test.txt -u tester:wrong
+          check 200 "$sub" /visible-test.txt "${pass[@]}"
+          check 200 "$sub" /.well-known/acme-challenge/t
+          asset=$(cd "$web" && ls build/assets/*.js | head -n 1)
+          check 200 "$sub" "/$asset" "${pass[@]}"
+
+          # The main site reaches public/ through the link (same password) and nothing else of the app.
+          check 200 "$main" /v2test-web/visible-test.txt "${pass[@]}"
+          check 401 "$main" /v2test-web/visible-test.txt
+          check 404 "$main" /secret-test.txt
+          check 404 "$main" /test.log
+          check 404 "$main" /v2test/secret-test.txt
+          for path in /secret-test.txt /test.log /.env /v2test-web/../secret-test.txt; do
+            for host in "$main" "$sub"; do
+              if curl -s --path-as-is -H "Host: $host" "${pass[@]}" "http://127.0.0.1$path" | grep -qE '^hidden|APP_KEY='; then
+                echo "$host$path served a private file"
+                failed=1
+              fi
+            done
+          done
+
+          curl -sI -H "Host: $sub" "${pass[@]}" http://127.0.0.1/visible-test.txt | grep -i '^x-robots-tag: noindex' || failed=1
+          [ "$failed" = 0 ] || { sudo tail -n 20 /var/log/apache2/error.log; exit 1; }

@@ -1,7 +1,8 @@
 #!/bin/bash
 # TEST SITE ONLY. Run by a cPanel cron job every minute:
 #   /bin/bash /home/CPUSER/v2test/deploy/post-deploy.sh /opt/cpanel/ea-php83/root/usr/bin/php
-# It does nothing until one of these files exists in the app folder:
+# It keeps <home>/public_html/v2test-web (the subdomain's document root) linked to <app>/public.
+# Otherwise it does nothing until one of these files exists in the app folder:
 #   .deploy-pending  (uploaded by the GitHub workflow)  install the uploaded package
 #   .seed-pending    (made by the owner)                add reference data and the test admin
 #   .wipe-pending    (made by the owner, holds the database name)  empty the database, then seed
@@ -14,6 +15,38 @@ cd "$(dirname "$0")/.." || exit 1
 
 LOG=storage/logs/deploy.log
 DETAIL=storage/logs/deploy-detail.log
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >>"$LOG"; }
+
+# A problem only a person can fix: say it once, not every minute, and run nothing.
+stop() {
+    mkdir -p storage/logs
+    [ "$(tail -n 1 "$LOG" 2>/dev/null | cut -c 21-)" = "STOPPED: $1" ] || log "STOPPED: $1"
+    exit 1
+}
+
+# The app must stay outside public_html: nginx there serves plain files without asking anyone.
+# The only way in is the subdomain's document root, a link to public/.
+link_document_root() {
+    local app=$PWD link target
+    case "$app/" in */public_html/*) stop "the app folder is inside public_html; move it to the home folder" ;; esac
+    link=${app%/*}/public_html/v2test-web
+    [ -d "${link%/*}" ] || return 0
+    [ "$link" -ef "$app/public" ] && return 0
+    if [ -L "$link" ]; then
+        target=$(readlink "$link")
+        case "$target" in
+        *..*) stop "public_html/v2test-web points outside the app folder; not replaced" ;;
+        "$app" | "$app"/*) ;;
+        *) stop "public_html/v2test-web points outside the app folder; not replaced" ;;
+        esac
+    elif [ -e "$link" ]; then
+        stop "public_html/v2test-web is a real folder or file, not a link; not replaced"
+    fi
+    mkdir -p public storage/logs
+    ln -sfn "$app/public" "$link" || stop "could not create the link public_html/v2test-web"
+    log "linked public_html/v2test-web to the app's public folder"
+}
+[ ! -f .deploy-target ] || link_document_root
 # The only paths a deploy replaces. public/.htaccess comes before public/index.php: the password first.
 ITEMS="app bootstrap config database resources routes vendor artisan composer.json composer.lock
 public/build public/.htaccess public/index.php public/favicon.png public/logo.svg public/robots.txt"
@@ -38,7 +71,6 @@ mkdir -p storage/logs
 ID=$(head -n 1 ".$JOB-running" | tr -cd 'A-Za-z0-9._-' | cut -c 1-64)
 STEP=start
 
-log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >>"$LOG"; }
 fail() {
     log "FAILED $JOB $ID at step '$STEP': $1"
     mv -f ".$JOB-running" ".$JOB-failed"
