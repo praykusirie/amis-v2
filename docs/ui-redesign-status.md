@@ -6,7 +6,7 @@ Direction (changed 2026-12-28): the owner dropped the Notion look as too plain. 
 
 | Module | Chosen option | PRs | State |
 |---|---|---|---|
-| School Setup (sections, year groups, classes, academic years and terms, school profile) | not chosen yet | none | Notion options (A, B, C) dropped. Three Preskool-style options shown 2026-12-28: 1 List page, 2 Master-detail, 3 Overview cards. Waiting for the owner's choice. |
+| School Setup (sections, year groups, classes, academic years and terms, school profile) | Option 3 for School Setup home, option 1 for list pages (chosen 2026-12-28) | none yet | Chosen, build plan awaiting owner approval. Notion options were dropped; Preskool-style, flat, no shadows, brand red. |
 | Students, Attendance, Marks, Report cards, Parent dashboard | not started | | |
 
 Next: owner picks an option for School Setup, then build it in small PRs and tick this table.
