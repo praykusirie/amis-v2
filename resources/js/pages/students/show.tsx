@@ -2,6 +2,7 @@ import { DataTable, type Column } from '@/components/data-table/data-table';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { PersonCell } from '@/components/person-cell';
+import { ProgressRing } from '@/components/progress-ring';
 import { StatCard } from '@/components/stat-card';
 import { StatusPill } from '@/components/status-pill';
 import { StudentSubjectsCard, type SubjectsCard } from '@/components/student-subjects-card';
@@ -21,6 +22,17 @@ import { Head, Link } from '@inertiajs/react';
 import { BookOpen, CalendarDays, GraduationCap, Hash, Home, Layers, Pencil, Users } from 'lucide-react';
 import { type ReactNode } from 'react';
 
+/** This term's attendance for the ring; null when the viewer may not see it or no term runs today. */
+interface AttendanceCard {
+    term: string;
+    total: number;
+    present: number;
+    late: number;
+    absent: number;
+    excused: number;
+    rate: number | null;
+}
+
 interface Props {
     student: Student;
     canEdit: boolean;
@@ -28,6 +40,7 @@ interface Props {
     canManageGuardians: boolean;
     canReviewLeave: boolean;
     subjectsCard: SubjectsCard | null;
+    attendanceCard: AttendanceCard | null;
     guardianMatch?: GuardianMatch | null;
 }
 
@@ -50,7 +63,16 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
     );
 }
 
-export default function StudentShow({ student, canEdit, canSubmitLeave, canManageGuardians, canReviewLeave, subjectsCard, guardianMatch }: Props) {
+export default function StudentShow({
+    student,
+    canEdit,
+    canSubmitLeave,
+    canManageGuardians,
+    canReviewLeave,
+    subjectsCard,
+    attendanceCard,
+    guardianMatch,
+}: Props) {
     const [tab, setTab] = useUrlTab(TABS, 'overview');
     const initials = useInitials();
     const fullName = `${student.first_name} ${student.last_name}`;
@@ -132,6 +154,27 @@ export default function StudentShow({ student, canEdit, canSubmitLeave, canManag
                                 </p>
                             )}
                         </div>
+                        {attendanceCard && (
+                            <div className="flex items-center gap-4 sm:pl-4">
+                                {attendanceCard.rate === null ? (
+                                    <div className="text-center">
+                                        <p className="text-muted-foreground text-2xl font-bold">—</p>
+                                        <p className="text-muted-foreground text-xs">Attendance, {attendanceCard.term}</p>
+                                        <p className="text-muted-foreground text-xs">Nothing recorded yet</p>
+                                    </div>
+                                ) : (
+                                    <>
+                                        <ProgressRing value={attendanceCard.rate} label={`Attendance, ${attendanceCard.term}`} />
+                                        <ul className="text-muted-foreground text-xs">
+                                            <li>{attendanceCard.present + attendanceCard.late} present or late</li>
+                                            <li>{attendanceCard.absent} absent</li>
+                                            <li>{attendanceCard.excused} excused</li>
+                                            <li>{attendanceCard.total} days recorded</li>
+                                        </ul>
+                                    </>
+                                )}
+                            </div>
+                        )}
                     </CardContent>
                 </Card>
 
