@@ -81,6 +81,41 @@ jobs:
           bash deploy/verify-release.sh "$RUNNER_TEMP/out/release.tar.gz"
 
       # Not under /tmp: Ubuntu gives Apache its own private copy of it.
+      - name: Upload to a real FTPS server
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y vsftpd > /dev/null
+          sudo useradd -m -s /bin/bash ftpci
+          echo 'ftpci:throwaway-ci' | sudo chpasswd
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+            -addext 'subjectAltName=DNS:localhost' -keyout "$RUNNER_TEMP/ftp.key" -out "$RUNNER_TEMP/ftp.crt" 2>/dev/null
+          sudo cp "$RUNNER_TEMP/ftp.key" "$RUNNER_TEMP/ftp.crt" /etc/ssl/private/
+          printf '%s\n' listen=YES listen_ipv6=NO local_enable=YES write_enable=YES local_umask=022 \
+            chroot_local_user=YES allow_writeable_chroot=YES pam_service_name=vsftpd \
+            ssl_enable=YES force_local_logins_ssl=YES force_local_data_ssl=YES require_ssl_reuse=NO \
+            rsa_cert_file=/etc/ssl/private/ftp.crt rsa_private_key_file=/etc/ssl/private/ftp.key |
+            sudo tee /etc/vsftpd.conf > /dev/null
+          sudo systemctl restart vsftpd
+
+          export CURL_CA_BUNDLE="$RUNNER_TEMP/ftp.crt"
+          export FTP_HOST=localhost FTP_USER=ftpci FTP_PASSWORD=throwaway-ci FTP_PATH=/ RELEASE_ID=ci-upload
+          upload() { bash deploy/upload.sh "$RUNNER_TEMP/out"; }
+          home=/home/ftpci
+
+          if upload; then echo "uploaded without .deploy-target"; exit 1; fi
+          [ -z "$(sudo ls "$home")" ]
+
+          sudo -u ftpci touch "$home/.deploy-target"
+          upload
+          upload # a second run replaces the files and renames the script over the first one
+          sudo cmp "$RUNNER_TEMP/out/release.tar.gz" "$home/deploy-incoming/release.tar.gz"
+          sudo cmp deploy/post-deploy.sh "$home/deploy/post-deploy.sh"
+          [ "$(sudo cat "$home/.deploy-pending")" = ci-upload ]
+
+          # The certificate names localhost only, so the address must be refused.
+          if FTP_HOST=127.0.0.1 upload 2> "$RUNNER_TEMP/mismatch.txt"; then echo "accepted a wrong certificate"; exit 1; fi
+          grep 'certificate does not match' "$RUNNER_TEMP/mismatch.txt"
+
       - name: Prepare a fake server
         run: |
           sudo install -d -o "$(id -un)" /srv/ci
