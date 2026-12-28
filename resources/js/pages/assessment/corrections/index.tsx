@@ -57,7 +57,7 @@ function CorrectionForm({ termId, detail }: { termId: number; detail: Correction
                     <AlertDescription>{errors.cells ?? errors.student_id ?? errors.subject_id}</AlertDescription>
                 </Alert>
             )}
-            <div className="rounded-lg border">
+            <div className="bg-card rounded-xl border">
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -209,7 +209,7 @@ export default function CorrectionsIndex({ terms, selected, search, pupils, subj
                                     />
                                 )}
                                 {pupils.length > 0 && (
-                                    <ul className="max-w-3xl divide-y rounded-lg border" aria-label="Pupils found">
+                                    <ul className="bg-card max-w-3xl divide-y rounded-xl border" aria-label="Pupils found">
                                         {pupils.map((p) => (
                                             <li key={p.id}>
                                                 <button
@@ -270,7 +270,7 @@ export default function CorrectionsIndex({ terms, selected, search, pupils, subj
                                                 ) : (
                                                     <ol className="space-y-3">
                                                         {detail.history.map((h) => (
-                                                            <li key={h.version} className="rounded-lg border p-3 text-sm">
+                                                            <li key={h.version} className="bg-card rounded-xl border p-3 text-sm">
                                                                 <p className="font-medium">
                                                                     Version {h.version}: {h.final ?? 'none'}
                                                                     {h.grade ? `, ${h.grade}` : ''}

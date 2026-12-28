@@ -1,4 +1,5 @@
 import { type Column, DataTable } from '@/components/data-table/data-table';
+import { ListCard } from '@/components/list-card';
 import { PageHeader } from '@/components/page-header';
 import { StatusPill } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -65,24 +66,27 @@ export default function ReportExports({ exports }: { exports: ReportExportItem[]
                     title="My exports"
                     description="Large exports and PDFs are prepared here. Files are kept for 7 days, and only you can download them."
                 />
-                <DataTable
-                    caption="My exports"
-                    columns={columns}
-                    rows={exports}
-                    getRowKey={(e) => e.id}
-                    noun="exports"
-                    mobileCard={(e) => (
-                        <div className="space-y-2">
-                            <p className="font-medium">
-                                {e.title} <span className="text-muted-foreground text-sm">({FORMAT[e.format]})</span>
-                            </p>
-                            <Status e={e} />
-                            <p className="text-muted-foreground text-sm">Requested {formatDateTime(e.created_at)}</p>
-                            {action(e)}
-                        </div>
-                    )}
-                    empty={{ title: 'No exports yet', description: 'Open a report and choose CSV, Excel or PDF. Large files appear here.' }}
-                />
+                <ListCard>
+                    <DataTable
+                        flush
+                        caption="My exports"
+                        columns={columns}
+                        rows={exports}
+                        getRowKey={(e) => e.id}
+                        noun="exports"
+                        mobileCard={(e) => (
+                            <div className="space-y-2">
+                                <p className="font-medium">
+                                    {e.title} <span className="text-muted-foreground text-sm">({FORMAT[e.format]})</span>
+                                </p>
+                                <Status e={e} />
+                                <p className="text-muted-foreground text-sm">Requested {formatDateTime(e.created_at)}</p>
+                                {action(e)}
+                            </div>
+                        )}
+                        empty={{ title: 'No exports yet', description: 'Open a report and choose CSV, Excel or PDF. Large files appear here.' }}
+                    />
+                </ListCard>
             </div>
         </AppLayout>
     );
