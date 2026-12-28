@@ -9,7 +9,7 @@ import AppLayout from '@/layouts/app-layout';
 import { formatDate } from '@/lib/dates';
 import { type AcademicYear, type BreadcrumbItem, type Section, type Term } from '@/types';
 import { Head, Link } from '@inertiajs/react';
-import { BookOpen, Building2, CalendarDays, School } from 'lucide-react';
+import { BookOpen, Building2, CalendarDays, CirclePlus, School } from 'lucide-react';
 
 type SectionWithCounts = Section & { year_groups_count: number; classes_count: number };
 
@@ -60,7 +60,9 @@ export default function SchoolSetupIndex({ academicYear, sections, terms, curren
                             </Button>
                             {canManageClasses && (
                                 <Button asChild className="max-md:h-11">
-                                    <Link href="/classes/create">Add class</Link>
+                                    <Link href="/classes/create">
+                                        <CirclePlus aria-hidden /> Add class
+                                    </Link>
                                 </Button>
                             )}
                         </div>

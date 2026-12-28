@@ -26,7 +26,7 @@ import { downloadCsv } from '@/lib/csv';
 import { inertiaAction } from '@/lib/inertia-action';
 import { type BreadcrumbItem, type SchoolClass, type Section } from '@/types';
 import { Head, Link } from '@inertiajs/react';
-import { BookOpen, CircleCheck, CircleSlash, Download, Eye, Pencil, School, Search, Trash2 } from 'lucide-react';
+import { BookOpen, CircleCheck, CirclePlus, CircleSlash, Download, Eye, Pencil, School, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 type Status = 'all' | 'active' | 'inactive';
@@ -150,7 +150,9 @@ export default function ClassesIndex({ classes, sections, filters, listState, co
               description: 'Add a class so students and staff can be placed in it.',
               action: canManage ? (
                   <Button asChild>
-                      <Link href="/classes/create">Add class</Link>
+                      <Link href="/classes/create">
+                          <CirclePlus aria-hidden /> Add class
+                      </Link>
                   </Button>
               ) : undefined,
           };
@@ -178,7 +180,9 @@ export default function ClassesIndex({ classes, sections, filters, listState, co
                             </DropdownMenu>
                             {canManage && (
                                 <Button asChild className="max-md:h-11">
-                                    <Link href="/classes/create">Add class</Link>
+                                    <Link href="/classes/create">
+                                        <CirclePlus aria-hidden /> Add class
+                                    </Link>
                                 </Button>
                             )}
                         </div>

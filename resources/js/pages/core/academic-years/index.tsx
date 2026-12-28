@@ -10,6 +10,7 @@ import { formatDate } from '@/lib/dates';
 import { inertiaAction } from '@/lib/inertia-action';
 import { type AcademicYear, type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
+import { CirclePlus } from 'lucide-react';
 import { useState } from 'react';
 
 interface Props {
@@ -44,7 +45,9 @@ export default function AcademicYearsIndex({ academicYears, canManage }: Props) 
                     action={
                         canManage && (
                             <Button asChild className="max-md:h-11">
-                                <Link href="/academic-years/create">Add academic year</Link>
+                                <Link href="/academic-years/create">
+                                    <CirclePlus aria-hidden /> Add academic year
+                                </Link>
                             </Button>
                         )
                     }
@@ -81,7 +84,9 @@ export default function AcademicYearsIndex({ academicYears, canManage }: Props) 
                         description: 'Add the first academic year to set up terms, classes and students.',
                         action: canManage ? (
                             <Button asChild>
-                                <Link href="/academic-years/create">Add academic year</Link>
+                                <Link href="/academic-years/create">
+                                    <CirclePlus aria-hidden /> Add academic year
+                                </Link>
                             </Button>
                         ) : undefined,
                     }}

@@ -2,6 +2,7 @@ import { InlineSpinner } from '@/components/inline-spinner';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
+import { Save, X } from 'lucide-react';
 import { createContext, useContext } from 'react';
 
 /** FormPage supplies a guarded "go back"; outside a FormPage Cancel just goes back. */
@@ -32,15 +33,23 @@ export function FormActions({ processing, submitLabel, processingLabel, cancelHr
             )}
         >
             <Button type="submit" disabled={processing || !!disabledReason} className="max-md:h-11">
-                {processing ? <InlineSpinner label={processingLabel} /> : submitLabel}
+                {processing ? (
+                    <InlineSpinner label={processingLabel} />
+                ) : (
+                    <>
+                        <Save aria-hidden /> {submitLabel}
+                    </>
+                )}
             </Button>
             {cancelHref ? (
                 <Button variant="outline" asChild className="max-md:h-11">
-                    <Link href={cancelHref}>Cancel</Link>
+                    <Link href={cancelHref}>
+                        <X aria-hidden /> Cancel
+                    </Link>
                 </Button>
             ) : (
                 <Button type="button" variant="outline" className="max-md:h-11" onClick={goBack}>
-                    Cancel
+                    <X aria-hidden /> Cancel
                 </Button>
             )}
             {disabledReason && <p className="text-muted-foreground w-full text-sm">{disabledReason}</p>}

@@ -136,3 +136,9 @@ Measured spec: findings file `preskool-design-spec-2026-12-28.md` (project files
 - List pages: `PageHeader` with actions on the right, then a KPI strip, then one card with search, filters and quick chips with counts ("Clear all" when active), then the table.
 - Home pages: year and term strip (read-only text), one card per item with `IconTile`, counts from the database only, never invented numbers.
 - Status chips stay pale with an icon and text; never the solid primary red.
+
+### 13. Buttons (measured on the reference demo)
+- Every text button has a leading lucide icon (16px, 8px gap): Add = CirclePlus, Save = Save, Cancel = X, Export = Download, Edit = Pencil, View = Eye. Icon-only buttons need an aria-label and a tooltip.
+- Height 40px (44px on touch), 14px medium text, 10px radius. One primary (filled brand) per view; everything else outline or ghost.
+- Row actions are ghost icon buttons (View, Edit) plus a "More" menu with Delete last (`IconRowActions`).
+- Page and card backgrounds follow section 12: near-white page, white cards, 1px soft border, no shadows.

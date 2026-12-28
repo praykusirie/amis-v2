@@ -13,6 +13,7 @@ import AppLayout from '@/layouts/app-layout';
 import { inertiaAction } from '@/lib/inertia-action';
 import { type BreadcrumbItem, type Section, type YearGroup } from '@/types';
 import { Head, Link } from '@inertiajs/react';
+import { CirclePlus } from 'lucide-react';
 import { useState } from 'react';
 
 interface Props {
@@ -50,7 +51,9 @@ export default function YearGroupsIndex({ yearGroups, sections, filters, canMana
                     action={
                         canManage && (
                             <Button asChild className="max-md:h-11">
-                                <Link href="/year-groups/create">Add year group</Link>
+                                <Link href="/year-groups/create">
+                                    <CirclePlus aria-hidden /> Add year group
+                                </Link>
                             </Button>
                         )
                     }
@@ -105,7 +108,9 @@ export default function YearGroupsIndex({ yearGroups, sections, filters, canMana
                                   description: 'Add a year group before adding classes.',
                                   action: canManage ? (
                                       <Button asChild>
-                                          <Link href="/year-groups/create">Add year group</Link>
+                                          <Link href="/year-groups/create">
+                                              <CirclePlus aria-hidden /> Add year group
+                                          </Link>
                                       </Button>
                                   ) : undefined,
                               }
