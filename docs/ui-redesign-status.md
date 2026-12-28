@@ -87,3 +87,6 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 
 ## 2026-12-29: import entry points
 - Import is now an Import button on the Students, Staff and Teacher Assignments lists. The upload step is a pop-up (`components/imports/import-dialog.tsx`); check, review, import and result stay as pages. Old upload addresses redirect to the list with the pop-up open; the three sidebar entries are gone. Owner chose the pop-up option on 2026-12-28.
+
+## 2026-12-29: attendance ring on the student profile
+- Student profile header shows this term's attendance (ring plus present/late, absent, excused and days recorded), only to people who may open the student's class history (`viewHistory`). No term running or nothing recorded shows no ring, never 0%. Saved views (Students only) is next; results ring waits for after report card work.

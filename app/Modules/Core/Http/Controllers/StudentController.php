@@ -4,6 +4,8 @@ namespace App\Modules\Core\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Attendance\Models\DailyAttendance;
+use App\Modules\Attendance\Support\StudentTermAttendance;
 use App\Modules\Core\Actions\MoveStudentAction;
 use App\Modules\Core\Actions\StoreStudentAction;
 use App\Modules\Core\Actions\UpdateStudentAction;
@@ -190,6 +192,9 @@ class StudentController extends Controller
             'canManageGuardians' => $user->can('guardians.manage'),
             'canReviewLeave' => $canReviewLeave,
             'subjectsCard' => $this->subjectsCard($student, $user),
+            'attendanceCard' => $user->can('viewHistory', [DailyAttendance::class, $student])
+                ? app(StudentTermAttendance::class)->summary($user, $student)
+                : null,
             'guardianMatch' => fn () => session('guardian_match'),
         ]);
     }
