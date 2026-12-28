@@ -22,14 +22,14 @@ has() { grep -qF -- "$2" "$1"; }
 lacks() { ! grep -qF -- "$2" "$1"; }
 times() { test "$(grep -cF -- "$2" "$1")" = "$3"; }
 
-# Git Bash on Windows copies instead of linking, so link tests run on Linux only (CI).
+# Git Bash on Windows copies instead of linking. There, servers get no public_html (so the script
+# leaves the link alone) and the link tests are skipped; CI runs them.
+ln -s "$ROOT" "$ROOT/link-probe" 2>/dev/null
+CAN_LINK=
+[ -L "$ROOT/link-probe" ] && CAN_LINK=1
+rm -rf "$ROOT/link-probe"
 needs_links() {
-    ln -s "$ROOT" "$ROOT/link-probe" 2>/dev/null
-    if [ -L "$ROOT/link-probe" ]; then
-        rm "$ROOT/link-probe"
-        return 0
-    fi
-    rm -rf "$ROOT/link-probe"
+    [ -n "$CAN_LINK" ] && return 0
     echo "  skipped: this system cannot make symlinks"
     return 1
 }
@@ -72,7 +72,8 @@ CPANEL_INI='# BEGIN cPanel-generated php ini directives, do not edit
 # new_server <name>: what the owner sets up by hand, plus the cron script.
 new_server() {
     local s="$ROOT/$1/v2test"
-    mkdir -p "$ROOT/$1/public_html" "$s/deploy" "$s/public/.well-known" "$s/storage/app/private"
+    mkdir -p "$s/deploy" "$s/public/.well-known" "$s/storage/app/private"
+    [ -z "$CAN_LINK" ] || mkdir -p "$ROOT/$1/public_html"
     cp "$HERE/post-deploy.sh" "$s/deploy/"
     printf 'APP_ENV=staging\nDB_DATABASE=fake_db\n' >"$s/.env"
     : >"$s/.deploy-target"
@@ -351,7 +352,7 @@ test_real_folder_is_not_replaced() {
     local s link
     s=$(new_server linkfolder)
     link=$(web_link "$s")
-    mkdir "$link"
+    mkdir -p "$link"
     echo keep >"$link/index.html"
     deploy "$s" v1
     cron "$s"
