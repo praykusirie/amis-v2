@@ -13,7 +13,7 @@ export function CurrentTermChip() {
 
     return (
         <span
-            className="bg-muted text-muted-foreground ml-auto inline-flex min-w-0 items-center gap-2 rounded-full border px-3 py-1 text-xs sm:text-sm"
+            className="bg-muted text-muted-foreground inline-flex min-w-0 items-center gap-2 rounded-full border px-3 py-1 text-xs sm:text-sm"
             title="The year and term are set by the school and change automatically."
         >
             <CalendarDays className="size-4 shrink-0" aria-hidden />
