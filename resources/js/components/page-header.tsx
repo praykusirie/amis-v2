@@ -17,7 +17,7 @@ export function PageHeader({ title, description, action }: Props) {
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
                 <h1 className="text-2xl font-bold tracking-tight sm:text-[32px] sm:leading-10">{title}</h1>
-                {trail.length > 0 && (
+                {trail.length > 0 && !(trail.length === 1 && trail[0].title === 'Dashboard') && (
                     <div className="mt-1">
                         <Breadcrumbs breadcrumbs={breadcrumbs} />
                     </div>
