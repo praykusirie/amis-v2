@@ -10,3 +10,8 @@ Direction: Preskool-style layout in our brand red, flat (1px borders, no box sha
 | Students, Attendance, Marks, Report cards, Parent dashboard | not started | | |
 
 Packages approved by the owner 2026-12-28 and installed: `@radix-ui/react-popover` (Filters panel) and `recharts` (charts, with the shadcn chart wrapper). Not used for charts yet.
+
+## 2026-12-28 update: class details and icon actions
+- Classes list rows now use icon buttons with tooltips: View details (eye), Edit (pencil), and a More menu with Delete last (`IconRowActions`).
+- New class details page `/classes/{id}` (`classes.show`, policy `view`): KPI cards (students, class staff, subjects with a teacher), class details card, class staff list, subjects and teachers list. Real data only, for the current academic year.
+- Next: class edit form restyle, then Sections, Year groups and Academic years lists in the same pattern.
