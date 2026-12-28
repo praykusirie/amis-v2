@@ -322,6 +322,13 @@ export const navigation: AppNavGroup[] = [
                 keywords: ['school setup', 'overview', 'terms', 'year', 'sections'],
             },
             {
+                title: 'School Profile',
+                routeName: 'school-setup.profile',
+                icon: School,
+                permission: 'sections.view',
+                keywords: ['school name', 'motto', 'contact', 'phone', 'email', 'address', 'website'],
+            },
+            {
                 title: 'Sections',
                 routeName: 'sections.index',
                 icon: Building2,
