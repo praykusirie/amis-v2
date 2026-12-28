@@ -26,3 +26,7 @@ Packages approved by the owner 2026-12-28 and installed: `@radix-ui/react-popove
 ## 2026-12-28 sweep
 - Done: shared RowActions renders icon buttons on every table; Staff list and profile; Subjects list; Add buttons carry icons everywhere; PR #112 reviewed (class details hides staff and teacher names without permission; one grouped count query).
 - Still on the old layout (inherit the shared look only): class staff, teacher assignments, student subjects pages, assessment scheme/scale lists, leave requests, academic year details, Reports, Attendance, Imports, settings and login pages. Marks, CPA, skills, corrections, releases and the attendance register are data-entry grids and keep their layout until after go-live.
+
+## 2026-12-28: PR #112 merged
+- School Setup, Students, Staff and Subjects pages, shared components and icon row actions are on master.
+- PR 2 (this branch, restarted from master): remaining pages. Order: teaching pages, assessment setup lists and academic year details, withdrawal requests, Reports/Attendance/Imports headers, settings and login, then student and staff forms. Data-entry grids stay as they are until after go-live (4 Jan 2027).
