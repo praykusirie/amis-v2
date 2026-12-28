@@ -45,21 +45,36 @@ This site holds **fake data only**. Never put real students, staff or marks in i
 6. Send the developer the text of `php-check.txt` (it holds no passwords).
    *You should see:* a reply saying you can continue. **Do not add the other cron jobs before that reply.**
 
-### 1.3 Look at the file cPanel wrote
+### 1.3 Check what was prepared for the site
+
+These were set up already. Check them; if one is different, stop and tell the developer.
+
+1. In cPanel, open **Domains** and find `v2test.arushameru.sc.tz`.
+   *You should see:* its **Document Root** ends in `v2test/public`. If it ends in just `v2test`, **stop**: your private settings would be readable by anyone.
+2. Open **MySQL Databases** and look at "Current Databases".
+   *You should see:* the new test database, with only the new test user next to it.
+3. In the same page, check that the new test user is not listed beside any other database.
+   *You should see:* it appears once only. This is what keeps the old gradebook safe.
+4. Open **FTP Accounts** and find the new account.
+   *You should see:* its directory is the `v2test` folder, not `public_html` and not your home folder.
+5. Open **MultiPHP Manager** and find `v2test.arushameru.sc.tz`.
+   *You should see:* PHP 8.3 (`ea-php83`).
+
+### 1.4 Look at the file cPanel wrote
 
 1. In File Manager, open `v2test`, then `public`.
    *You should see:* a few files, possibly one called `.htaccess`.
 2. If `.htaccess` is there, right-click it, choose **View**, and send the developer its text.
    *You should see:* either nothing, or lines between `BEGIN cPanel-generated` and `END cPanel-generated`. Those lines are kept by every deployment.
 
-### 1.4 Force HTTPS
+### 1.5 Force HTTPS
 
 1. In cPanel, open **Domains**.
    *You should see:* a list that includes `v2test.arushameru.sc.tz`.
 2. Switch **Force HTTPS Redirect** on for that line.
    *You should see:* the switch shows On.
 
-### 1.5 Make the site password
+### 1.6 Make the site password
 
 1. In File Manager, go to your home folder (`/home/CPUSER`) and click **+ Folder**. Name it `privacy-throwaway`.
    *You should see:* the new folder in your home folder, outside `public_html` and `v2test`.
@@ -76,7 +91,7 @@ This site holds **fake data only**. Never put real students, staff or marks in i
 
 Do not delete the `privacy-throwaway` or `.htpasswds` folders later: the test site reads this password file.
 
-### 1.6 Mark the folder as the deployment target
+### 1.7 Mark the folder as the deployment target
 
 1. In File Manager, open the `v2test` folder. Check the address bar says `v2test` and not `public_html`.
    *You should see:* the test site's folder.
@@ -85,7 +100,7 @@ Do not delete the `privacy-throwaway` or `.htpasswds` folders later: the test si
 
 The upload refuses to start without this file, so a wrong FTP setting cannot write into another site.
 
-### 1.7 Create the settings file (.env)
+### 1.8 Create the settings file (.env)
 
 1. On your own computer, in the project folder, run `php artisan key:generate --show` (or ask the developer to show you how).
    *You should see:* one line starting `base64:`. This is the key. Keep it private.
@@ -95,6 +110,8 @@ The upload refuses to start without this file, so a wrong FTP setting cannot wri
    *You should see:* the editor with your text.
 4. Replace the parts in `<angle brackets>` with your own values, then click **Save Changes**.
    *You should see:* "saved" message.
+5. Right-click `.env`, choose **Change Permissions**, set the number to `600`, and save.
+   *You should see:* `0600` in the Permissions column.
 
 ```
 APP_NAME=AMIS
@@ -129,7 +146,7 @@ RODSMS_ENABLED=false
 
 If you change `.env` later, run the workflow again (Part 2) so the site reads the new values.
 
-### 1.8 Add the five secrets in GitHub
+### 1.9 Add the five secrets in GitHub
 
 1. On github.com, open the `amis-v2` project and click **Settings** (the tab at the top).
    *You should see:* a menu on the left.
@@ -143,7 +160,7 @@ If you change `.env` later, run the workflow again (Part 2) so the site reads th
    | `DEPLOY_FTP_USER` | the restricted FTP user (the whole name, with `@...`) |
    | `DEPLOY_FTP_PASSWORD` | its password |
    | `DEPLOY_FTP_PATH` | `/` (because that FTP account already starts in `v2test`) |
-   | `DEPLOY_HTPASSWD_PATH` | the full path from 1.5 step 6 |
+   | `DEPLOY_HTPASSWD_PATH` | the full path from 1.6 step 6 |
 
    *You should see:* all five names listed. GitHub never shows the values again.
 
@@ -188,14 +205,18 @@ Only after the developer has seen your `php-check.txt`.
    ```
    *You should see:* three new jobs.
 
-### 2.3 Read the result
+### 2.3 Read the result and check the password box
 
 1. Wait three minutes. In File Manager, open `v2test`, `storage`, `logs`, right-click `deploy.log` and choose **View**.
    *You should see:* a last line like `2027-01-05 10:12:01 OK deploy 1a2b3c...`.
-2. If the last line says `FAILED`, send that line to the developer. The step name and reason are in it.
+2. Open a **private** (incognito) window and go to `https://v2test.arushameru.sc.tz`.
+   *You should see:* a box asking for a user name and password, **before** any page. If the sign-in page appears without that box, **stop**: delete the three cron jobs and tell the developer.
+3. In the same window, go to `https://v2test.arushameru.sc.tz/.env`.
+   *You should see:* the password box, or "not found". If you see settings text, **stop** and tell the developer at once.
+4. If the last line of `deploy.log` says `FAILED`, send that line to the developer. The step name and reason are in it.
    *You should see:* nothing else to do. The server does not retry by itself.
 
-A damaged upload leaves the previous version running. A failure after installation has started leaves the site showing "Service Unavailable" until a good deployment.
+A damaged upload leaves the previous version running. A failure after installation has started normally leaves the site showing "Service Unavailable" until a good deployment.
 
 ### 2.4 Add the fake data and the test administrator
 
@@ -209,7 +230,7 @@ A damaged upload leaves the previous version running. A failure after installati
 The test administrator is `admin@example.test`. It has no password until you set one.
 
 1. Open `https://v2test.arushameru.sc.tz` in your browser.
-   *You should see:* the browser asking for a user name and password. Type the ones from 1.5.
+   *You should see:* the browser asking for a user name and password. Type the ones from 1.6.
 2. On the sign-in page, click **Forgot password**, type `admin@example.test`, and submit.
    *You should see:* "A reset link will be sent if the account exists."
 3. In File Manager, open `v2test`, `storage`, `logs`. Right-click `laravel.log` and choose **View** (not Download).
@@ -254,9 +275,9 @@ This deletes **everything** in the test database. It cannot reach the old gradeb
 | What you see | What to do |
 |---|---|
 | A file ending `-failed` in `v2test` | Read the last line of `deploy.log` and send it to the developer. Delete the file only when asked. |
-| A file ending `-running` for more than 10 minutes | The server stopped the job half way. Delete that file, then run the workflow again. |
+| A file ending `-running` for more than 30 minutes | The server stopped the job half way. Delete that file. For a deployment, run the workflow again; for seeding or wiping, create the file from 2.4 or 2.7 again. |
 | `deploy.log` says `public/.htaccess was changed outside cPanel's marked blocks` | Something else (often a cPanel setting) wrote into that file. Send the developer its text. Do not delete it. |
-| "Internal Server Error" instead of the password box | Check that `DEPLOY_HTPASSWD_PATH` is exactly the path from 1.5, then run the workflow again. |
+| "Internal Server Error" after you type the site password | Check that `DEPLOY_HTPASSWD_PATH` is exactly the path from 1.6, then run the workflow again. |
 
 ### 2.9 Temporary extension check (only if the developer asks)
 

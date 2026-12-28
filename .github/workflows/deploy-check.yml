@@ -148,7 +148,13 @@ jobs:
           sudo a2enmod -q rewrite headers
           sudo systemctl restart apache2
           status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
-          check() { echo "$1: got $2, want $3"; [ "$2" = "$3" ]; }
+          check() {
+            echo "$1: got $2, want $3"
+            [ "$2" = "$3" ] && return
+            sudo tail -n 20 /var/log/apache2/error.log
+            namei -l "$SERVER/public/.htaccess"
+            return 1
+          }
           check 'no password' "$(status http://127.0.0.1/robots.txt)" 401
           check 'home page, no password' "$(status http://127.0.0.1/)" 401
           check 'wrong password' "$(status -u tester:wrong http://127.0.0.1/robots.txt)" 401

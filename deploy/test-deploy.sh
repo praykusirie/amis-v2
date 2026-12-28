@@ -209,6 +209,53 @@ test_seed_and_wipe() {
     check "then reseeds" has "$STUB_LOG" "--class=StagingAdminSeeder"
 }
 
+test_wipe_after_failed_deploy_stays_down() {
+    local s
+    s=$(new_server wipefailed)
+    STUB_FAIL="migrate --force" deploy "$s" v1
+    echo fake_db >"$s/.wipe-pending"
+    cron "$s"
+    check "database wiped" has "$STUB_LOG" "artisan migrate:fresh --force"
+    check "site stays down" lacks "$STUB_LOG" "artisan up"
+}
+
+test_seed_and_wipe_read_the_current_env() {
+    local s
+    s=$(new_server freshenv)
+    deploy "$s" v1
+    echo fake_db >"$s/.wipe-pending"
+    cron "$s"
+    check "config rebuilt before the wipe" bash -c 'grep -m1 -E "config:cache|migrate:fresh" "$1" | grep -q config:cache' _ "$STUB_LOG"
+}
+
+test_maintenance_holds_even_if_artisan_down_fails() {
+    local s
+    s=$(new_server downfails)
+    deploy "$s" v1
+    STUB_FAIL="down" deploy "$s" v2
+    check "down file written anyway" test -e "$s/storage/framework/down"
+}
+
+test_retry_keeps_the_last_good_release() {
+    local s
+    s=$(new_server retry)
+    deploy "$s" v1
+    STUB_FAIL="migrate --force" deploy "$s" v2
+    STUB_FAIL="migrate --force" deploy "$s" v3
+    check "last good release kept" has "$s/releases/previous/app/v" v1
+}
+
+# The job can be killed between replacing public/.htaccess and recording what was shipped.
+test_interrupted_htaccess_swap_does_not_block_later_deploys() {
+    local s
+    s=$(new_server killed)
+    deploy "$s" v1
+    printf 'AuthType Basic\nRewriteEngine On\nOptions -Indexes\n' >"$s/public/.htaccess"
+    cp "$s/public/.htaccess" "$s/releases/htaccess.next"
+    deploy "$s" v2
+    check "installs" has "$s/app/v" v2
+}
+
 # upload.sh with a stub curl that records its arguments and config, and can fail on the sentinel check.
 test_upload() {
     local bin="$ROOT/bin" pkg="$ROOT/pkg"
@@ -249,7 +296,7 @@ EOF
     check "path is used" has "$CURL_LOG" "ftp://ftp.example.test/sites/v2test/.deploy-target"
 }
 
-for t in $(declare -F | awk '{print $3}' | grep '^test_'); do
+for t in $(declare -F | awk '{print $3}' | grep '^test_' | grep "${1:-}"); do
     before=$FAILED
     FAILED=0
     echo "$t"

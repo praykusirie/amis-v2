@@ -14,9 +14,9 @@ cd "$(dirname "$0")/.." || exit 1
 
 LOG=storage/logs/deploy.log
 DETAIL=storage/logs/deploy-detail.log
-# The only paths a deploy replaces. public/.htaccess stays last (see swap).
+# The only paths a deploy replaces. public/.htaccess comes before public/index.php: the password first.
 ITEMS="app bootstrap config database resources routes vendor artisan composer.json composer.lock
-public/build public/index.php public/favicon.png public/logo.svg public/robots.txt public/.htaccess"
+public/build public/.htaccess public/index.php public/favicon.png public/logo.svg public/robots.txt"
 
 # One job at a time. A leftover .<job>-running means the server stopped it half way: see the runbook.
 for job in deploy seed wipe; do
@@ -48,6 +48,11 @@ trap 'fail "the script was interrupted"' HUP INT TERM
 run() { "$@" >>"$DETAIL" 2>&1 || fail "see storage/logs/deploy-detail.log"; }
 artisan() { run "$PHP" artisan "$@" --no-interaction; }
 env_value() { sed -n "s/^$1=//p" .env | tail -n 1 | tr -d "\"' \r"; }
+# Re-reads .env. The cached file holds the database password, so only this account may read it.
+cache_config() {
+    artisan config:cache
+    [ ! -f bootstrap/cache/config.php ] || run chmod 600 bootstrap/cache/config.php
+}
 
 # cPanel writes its PHP settings into public/.htaccess between these markers.
 cpanel_blocks() {
@@ -72,7 +77,9 @@ seed() {
 }
 
 deploy() {
-    local next=releases/next old=releases/previous item blocks
+    local next=releases/next old=releases/previous item blocks live
+    # After a half-finished deploy, keep the older good copy in previous.
+    [ ! -e releases/broken ] || old=releases/failed
 
     STEP=checksum
     rm -rf "$next" releases/incoming
@@ -89,25 +96,36 @@ deploy() {
     done
 
     STEP=htaccess
-    cp "$next/public/.htaccess" releases/htaccess.next
     if [ -f public/.htaccess ]; then
         blocks=$(cpanel_blocks public/.htaccess) ||
             fail "public/.htaccess has a cPanel BEGIN line without an END line; nothing was replaced"
-        [ "$(own_lines public/.htaccess)" = "$(own_lines releases/htaccess.shipped)" ] ||
+        # htaccess.next: what an interrupted deploy had just put there.
+        live=$(own_lines public/.htaccess)
+        [ "$live" = "$(own_lines releases/htaccess.shipped)" ] || [ "$live" = "$(own_lines releases/htaccess.next)" ] ||
             fail "public/.htaccess was changed outside cPanel's marked blocks; nothing was replaced"
         [ -z "$blocks" ] || printf '\n%s\n' "$blocks" >>"$next/public/.htaccess"
     fi
+    # What to compare with next time is the package's own file, without cPanel's blocks.
+    tar -xzOf releases/incoming/release.tar.gz ./public/.htaccess >releases/htaccess.next
 
     STEP=maintenance
     # Tolerated: on the first deploy there is no app yet, and a broken one must still be replaceable.
     [ -f artisan ] && "$PHP" artisan down >>"$DETAIL" 2>&1
+    mkdir -p storage/framework
+    [ -e storage/framework/down ] || echo '{"status":503}' >storage/framework/down
 
     STEP=swap
     rm -rf "$old"
     mkdir -p "$old/public" public
+    : >releases/broken
     for item in $ITEMS; do
-        if [ -e "$item" ]; then run mv "$item" "$old/$item"; fi
-        run mv "$next/$item" "$item"
+        # A file is copied aside and then replaced in one step, so it is never missing.
+        if [ -f "$item" ]; then
+            run cp "$item" "$old/$item"
+        elif [ -e "$item" ]; then
+            run mv "$item" "$old/$item"
+        fi
+        run mv -f "$next/$item" "$item"
     done
     mv -f releases/htaccess.next releases/htaccess.shipped
     mkdir -p storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views bootstrap/cache
@@ -119,7 +137,7 @@ deploy() {
     STEP=migrate
     artisan migrate --force
     STEP=cache
-    artisan config:cache
+    cache_config
     artisan route:cache
     artisan view:cache
     STEP=storage-link
@@ -127,13 +145,14 @@ deploy() {
         log "WARNING storage:link failed (the site works; files on the public disk will not show)"
     STEP=up
     artisan up
-    rm -rf "$next" releases/incoming
+    rm -rf "$next" releases/incoming releases/broken releases/failed
 }
 
 case $JOB in
 deploy) deploy ;;
 seed)
     [ -f artisan ] || fail "nothing is installed yet"
+    cache_config
     seed
     ;;
 wipe)
@@ -143,11 +162,13 @@ wipe)
         fail "the file does not contain the database name from .env; nothing was wiped"
     ID=database
     STEP=wipe
+    cache_config
     artisan down
     artisan migrate:fresh --force
     seed
     STEP=up
-    artisan up
+    # A failed deploy still needs a good one before the site may come back.
+    [ -e .deploy-failed ] || artisan up
     ;;
 esac
 

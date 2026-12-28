@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\User;
 use App\Modules\Core\Services\AuditService;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Spatie\Permission\Models\Role;
@@ -28,10 +29,13 @@ class StagingAdminSeeder extends Seeder
             return;
         }
 
-        $user = User::create(['name' => 'Test Administrator', 'email' => self::EMAIL, 'password' => Str::password(40), 'is_active' => true]);
-        $user->forceFill(['email_verified_at' => now()])->save();
-        $user->assignRole(Role::firstOrCreate(['name' => 'super_admin', 'guard_name' => 'web']));
+        // All or nothing: a half-made account would be skipped by the next run.
+        DB::transaction(function (): void {
+            $user = User::create(['name' => 'Test Administrator', 'email' => self::EMAIL, 'password' => Str::password(40), 'is_active' => true]);
+            $user->forceFill(['email_verified_at' => now()])->save();
+            $user->assignRole(Role::firstOrCreate(['name' => 'super_admin', 'guard_name' => 'web']));
 
-        AuditService::log(null, 'role.assigned', User::class, $user->id, ['roles' => []], ['roles' => ['super_admin']]);
+            AuditService::log(null, 'role.assigned', User::class, $user->id, ['roles' => []], ['roles' => ['super_admin']]);
+        });
     }
 }
