@@ -12,13 +12,16 @@ use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Student;
 use App\Modules\Reporting\Actions\StartClassBatchAction;
+use App\Modules\Reporting\Actions\StoreReportAssetAction;
 use App\Modules\Reporting\Jobs\GenerateClassReportCardsJob;
 use App\Modules\Reporting\Models\ReportCard;
 use App\Modules\Reporting\Models\ReportCardBatch;
 use App\Modules\Reporting\Models\ReportCardTerm;
+use App\Modules\Reporting\Support\CardPdf;
 use Database\Seeders\ReportingSeeder;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\ReportsWorld;
@@ -343,6 +346,32 @@ class ReportCardBatchesTest extends TestCase
         ReportCardBatch::query()->delete();
         $this->actingAs($this->makeUser('deputy_upper_secondary'))->post('/reports/cards/batches', $body)->assertRedirect();
         $this->assertSame($classes, ReportCardBatch::count());
+    }
+
+    public function test_a_homeroom_teacher_of_every_class_of_the_section_still_cannot_run_the_whole_section(): void
+    {
+        $this->pupils(1);
+        $homeroom = $this->makeUser('homeroom_teacher', 'igcse');
+        foreach (SchoolClass::whereIn('year_group_id', Section::where('code', 'igcse')->firstOrFail()->yearGroups()->select('id'))->get() as $i => $class) {
+            $this->makeHomeroom($homeroom, $class, $i === 0 ? 'homeroom' : 'assistant');
+        }
+
+        $this->actingAs($homeroom)->post('/reports/cards/batches', ['class_id' => $this->class->id, 'term_id' => $this->term->term_id, 'scope' => 'section'])->assertForbidden();
+        $this->assertSame(0, ReportCardBatch::count());
+    }
+
+    public function test_a_card_that_could_not_be_drawn_is_not_in_the_zip(): void
+    {
+        $this->pupils(2);
+        app(StoreReportAssetAction::class)->execute($this->admin, 'logo', UploadedFile::fake()->createWithContent('a.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')));
+        CardPdf::$gdLoaded = false;
+        $batch = $this->start();
+        $this->drain($batch);
+        CardPdf::$gdLoaded = null;
+
+        $this->assertSame(['done', 0, 2, 0], [$batch->fresh()->status, $batch->fresh()->done, $batch->fresh()->failed, $batch->fresh()->zip_files]);
+        $this->assertNull($batch->fresh()->zip_path);
+        $this->assertSame(['gd_missing'], $batch->items()->pluck('failure_code')->unique()->all());
     }
 
     public function test_two_clicks_on_generate_make_one_batch(): void
