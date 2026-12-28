@@ -36,3 +36,9 @@ Packages approved by the owner 2026-12-28 and installed: `@radix-ui/react-popove
 - Attendance register: four count cards (present, absent, late, not recorded) replace the text tally; list sits in a white card.
 - Corrections and Releases already used cards; unchanged.
 - Still pending: student and staff add/edit forms in settings-row layout, Reports, Imports and Attendance dashboard KPI strips, student profile rings (needs real attendance/results numbers), saved views (needs storage), school profile screen, top bar year/term text and global search.
+
+## 2026-12-28: PR #115 merged; Preskool gap list A to F chosen (all, small PRs)
+Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
+- A attendance register chips + search + day export: PR 4 (this branch)
+- B marks/CPA/skills progress + missing-marks chips + export: next
+- C student/staff form jump menu and section cards, E top bar year/term text + global search, D reports hub (backend), F scale/scheme list extras (backend): after B

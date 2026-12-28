@@ -6,6 +6,7 @@ import { SelectField } from '@/components/form/select-field';
 import { useUnsavedChanges } from '@/components/form/use-unsaved-changes';
 import { InlineSpinner } from '@/components/inline-spinner';
 import { PageHeader } from '@/components/page-header';
+import { QuickChips } from '@/components/quick-chips';
 import { TableSkeleton } from '@/components/skeletons';
 import { StatCard } from '@/components/stat-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -14,13 +15,25 @@ import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import AppLayout from '@/layouts/app-layout';
 import { postAttendance } from '@/lib/attendance-api';
-import { applyServer, counts, dirtyRows, dropEdits, type Edits, markAllPresent, payload, STATUS_LABELS } from '@/lib/attendance-register';
+import {
+    applyServer,
+    counts,
+    dirtyRows,
+    dropEdits,
+    type Edits,
+    filterRows,
+    markAllPresent,
+    payload,
+    type RegisterFilter,
+    STATUS_LABELS,
+} from '@/lib/attendance-register';
+import { downloadCsv } from '@/lib/csv';
 import { formatDate } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 import { type AttendanceStatus, type RegisterPageProps, type RegisterRow, type TrashEntry } from '@/types/attendance';
 import { Head, router } from '@inertiajs/react';
-import { CalendarOff, CircleAlert, CircleHelp, Clock, Lock, Trash2, UserCheck, UserX } from 'lucide-react';
+import { CalendarOff, CircleAlert, CircleHelp, Clock, Download, Lock, Search, Trash2, UserCheck, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
@@ -72,6 +85,22 @@ function RegisterPage({
     const needsReason = !isToday && dirty.some((r) => r.version > 0);
     const tally = counts(rows, edits);
     const anyRecorded = rows.some((r) => r.status !== null);
+    const [filter, setFilter] = useState<RegisterFilter>('all');
+    const [query, setQuery] = useState('');
+    const shownRows = filterRows(rows, edits, filter, query);
+
+    function exportDay() {
+        downloadCsv(
+            `attendance-${date}.csv`,
+            ['Admission number', 'Pupil', 'Status', 'Note'],
+            rows.map((r) => [
+                r.admission_number,
+                r.name,
+                STATUS_LABELS[(edits[r.student_id]?.status ?? r.status) as AttendanceStatus] ?? 'Not recorded',
+                edits[r.student_id]?.note ?? r.note ?? '',
+            ]),
+        );
+    }
     const unsaved = useUnsavedChanges(dirty.length > 0, saving);
 
     function go(next: { class_id?: string; date?: string }) {
@@ -275,8 +304,44 @@ function RegisterPage({
                             )}
                         </div>
 
+                        <div className="bg-card mb-3 space-y-3 rounded-xl border p-4">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <div className="relative min-w-52 flex-1 sm:max-w-sm">
+                                    <Search
+                                        className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+                                        aria-hidden
+                                    />
+                                    <Input
+                                        type="search"
+                                        aria-label="Search pupils"
+                                        placeholder="Search name or admission number"
+                                        value={query}
+                                        onChange={(e) => setQuery(e.target.value)}
+                                        className="pl-9 max-md:h-11"
+                                    />
+                                </div>
+                                <Button variant="outline" className="max-md:h-11 sm:ml-auto" onClick={exportDay}>
+                                    <Download className="me-2 size-4" aria-hidden /> Export day
+                                </Button>
+                            </div>
+                            <QuickChips
+                                label="Filter the register by status"
+                                value={filter}
+                                onChange={(k) => setFilter(k as RegisterFilter)}
+                                chips={[
+                                    { key: 'all', label: 'All', count: rows.length },
+                                    { key: 'absent', label: 'Absent', count: tally.absent },
+                                    { key: 'late', label: 'Late', count: tally.late },
+                                    { key: 'excused', label: 'Excused', count: tally.excused },
+                                    { key: 'none', label: 'Not recorded', count: tally.none },
+                                ]}
+                            />
+                        </div>
+
+                        {shownRows.length === 0 && <EmptyState title="No pupils match" description="Change the search or pick another chip." />}
+
                         <ul className="bg-card divide-y rounded-xl border" aria-label="Pupils">
-                            {rows.map((r) => {
+                            {shownRows.map((r) => {
                                 const edit = edits[r.student_id];
                                 const status = edit ? edit.status : r.status;
                                 const ok = editable(r);
