@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canRetryRun, runPercent } from './report-run';
 
-const run = { active: false, stale: false, failed: 1, pending: 0 };
+const run = { active: false, stale: false, failed: 1, pending: 0, status: 'done' as const, zip_ready: true };
 
 describe('runPercent', () => {
     it('counts made and failed cards as handled', () => {
@@ -28,5 +28,10 @@ describe('canRetryRun', () => {
         expect(canRetryRun({ ...run, failed: 0 }, true)).toBe(false);
         expect(canRetryRun(null, true)).toBe(false);
         expect(canRetryRun(run, false)).toBe(false);
+    });
+
+    it('allows a stopped run with every card made but no zip', () => {
+        expect(canRetryRun({ ...run, failed: 0, status: 'failed', zip_ready: false }, true)).toBe(true);
+        expect(canRetryRun({ ...run, failed: 0, status: 'done', zip_ready: true }, true)).toBe(false);
     });
 });

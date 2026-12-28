@@ -46,7 +46,13 @@ export function ClassRunPanel({ run, classId, termId, loading, onOpenPupil }: Pr
     const active = batch?.active ?? false;
     useEffect(() => {
         if (!active) return;
-        const id = window.setInterval(() => router.reload({ only: ['run'] }), 3000);
+        let waiting = false;
+        // One request at a time: a slow server never gets a pile of reloads, and a failed poll just tries again at the next tick.
+        const id = window.setInterval(() => {
+            if (waiting) return;
+            waiting = true;
+            router.reload({ only: ['run'], onFinish: () => (waiting = false) });
+        }, 3000);
         return () => window.clearInterval(id);
     }, [active]);
 
@@ -165,13 +171,25 @@ export function ClassRunPanel({ run, classId, termId, loading, onOpenPupil }: Pr
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-3">
+                        <p role="status" className="sr-only">
+                            Run{' '}
+                            {batch.status === 'queued'
+                                ? 'waiting to start'
+                                : batch.status === 'running'
+                                  ? 'running'
+                                  : batch.status === 'done'
+                                    ? 'finished'
+                                    : 'stopped'}
+                        </p>
                         <Progress value={pct} aria-label="Cards made" />
-                        <p role="status" className="text-sm">
+                        <p className="text-sm">
                             {batch.done + batch.failed} of {batch.total} cards handled, {batch.done} made
                             {batch.failed > 0 ? `, ${batch.failed} failed` : ''}.
                             <span className="text-muted-foreground"> Last updated {batch.updated}.</span>
                         </p>
-                        {batch.stale && <p className="text-warning text-sm">This run has not moved for 10 minutes. Try again to start it.</p>}
+                        {batch.stale && (
+                            <p className="text-warning text-sm">This run has not moved for 10 minutes. Press Retry failed to start it again.</p>
+                        )}
                         {batch.status === 'failed' && (
                             <Alert variant="destructive">
                                 <CircleAlert aria-hidden />
@@ -229,6 +247,7 @@ export function ClassRunPanel({ run, classId, termId, loading, onOpenPupil }: Pr
                                 variant="outline"
                                 onClick={() => batch && post(`/reports/cards/batches/${batch.uuid}/retry`)}
                                 disabled={busy || !canRetry}
+                                aria-describedby="generate-why"
                                 className="max-md:h-11"
                             >
                                 <RotateCcw aria-hidden /> Retry failed
@@ -240,7 +259,7 @@ export function ClassRunPanel({ run, classId, termId, loading, onOpenPupil }: Pr
                                     </a>
                                 </Button>
                             ) : (
-                                <Button variant="outline" disabled className="max-md:h-11">
+                                <Button variant="outline" disabled aria-describedby="generate-why" className="max-md:h-11">
                                     <Download aria-hidden /> Download zip
                                 </Button>
                             )}
@@ -252,7 +271,8 @@ export function ClassRunPanel({ run, classId, termId, loading, onOpenPupil }: Pr
                         </div>
                         <p id="generate-why" className="text-muted-foreground text-xs">
                             {generateWhy ?? 'A new version of a card is made only when something printed has changed.'}
-                            {!batch?.zip_ready && ' The zip is ready when a run has finished.'}
+                            {!canRetry && ' Retry failed is available when a finished run has failed cards.'}
+                            {!batch?.zip_ready && ' The zip can be downloaded when a run has finished.'}
                         </p>
                     </div>
                 }

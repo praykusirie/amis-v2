@@ -162,10 +162,19 @@ export default function Cards({ classes, terms, students, selected, card, run }:
                             ) : (
                                 <p className="text-muted-foreground text-sm">No card has been prepared for this pupil and term yet.</p>
                             )}
-                            <Button onClick={prepare} disabled={busy || working} className="max-md:h-11">
+                            <Button
+                                onClick={prepare}
+                                disabled={busy || working || run?.term_open === false}
+                                aria-describedby={run?.term_open === false ? 'prepare-why' : undefined}
+                                className="max-md:h-11"
+                            >
                                 {busy ? <InlineSpinner label="Preparing" /> : card ? 'Prepare again' : 'Prepare the card'}
                             </Button>
-                            <p className="text-muted-foreground text-xs">A new version is made only when something printed has changed.</p>
+                            <p id="prepare-why" className="text-muted-foreground text-xs">
+                                {run?.term_open === false
+                                    ? 'Cards are not open for this term, so no card can be prepared.'
+                                    : 'A new version is made only when something printed has changed.'}
+                            </p>
                         </CardContent>
                     </Card>
                 )}
