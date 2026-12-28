@@ -51,6 +51,7 @@ export default function StudentCreate({ classes, currentYear }: Props) {
 
     return (
         <FormPage
+            layout="sections"
             title="Add student"
             description="Create the student record and enrol them in a class."
             breadcrumbs={breadcrumbs}

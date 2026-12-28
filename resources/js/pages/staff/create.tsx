@@ -55,6 +55,7 @@ export default function StaffCreate({ roles }: Props) {
 
     return (
         <FormPage
+            layout="sections"
             title="Add staff member"
             description="Create the account and the staff profile."
             breadcrumbs={breadcrumbs}

@@ -57,6 +57,7 @@ export default function StaffEdit({ staff, canChangeEmail }: Props) {
 
     return (
         <FormPage
+            layout="sections"
             title={`Edit ${staff.name}`}
             breadcrumbs={breadcrumbs}
             errors={errors}
