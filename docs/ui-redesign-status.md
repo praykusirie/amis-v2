@@ -22,3 +22,7 @@ Packages approved by the owner 2026-12-28 and installed: `@radix-ui/react-popove
 - Owner chose: list with KPI strip plus card toggle, and a profile with header card, KPI cards and tabs (2026-12-28).
 - Built: students list (KPI strip, one list card, search, Filters, quick chips with server counts, table/card toggle, icon actions) and the profile (header card, KPI cards, tabs). Attendance ring and results tabs wait until those modules expose real data.
 - Next: add/edit student form in the card + settings-row pattern, then the next module.
+
+## 2026-12-28 sweep
+- Done: shared RowActions renders icon buttons on every table; Staff list and profile; Subjects list; Add buttons carry icons everywhere; PR #112 reviewed (class details hides staff and teacher names without permission; one grouped count query).
+- Still on the old layout (inherit the shared look only): class staff, teacher assignments, student subjects pages, assessment scheme/scale lists, leave requests, academic year details, Reports, Attendance, Imports, settings and login pages. Marks, CPA, skills, corrections, releases and the attendance register are data-entry grids and keep their layout until after go-live.
