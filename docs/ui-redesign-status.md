@@ -56,5 +56,10 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 
 ## 2026-12-28: #120 merged; gap E in PR 7
 - E: top bar shows the current year and term as read-only text (shared Inertia prop `schoolTerms`, one query, `ListCurrentTermLabelsAction`). One label when both levels share a term, else per level. No year switcher.
-- Global search across students and staff is NOT built: needs an authorized, section-scoped search endpoint (backend). The sidebar menu search stays.
+- Global search was built in the next PR (see below); the sidebar menu search stays.
 - Next: D (reports hub) and F (scale/scheme list extras), both with backend.
+
+## 2026-12-28: #121 merged; global search in the next PR
+- E part 2: top-bar search over students, staff and classes (`GET /search`, `GlobalSearchAction`, `components/global-search.tsx`). Opens with the Search button, "/" or Ctrl/Cmd+K; 2+ letters; 5 hits per group; debounced.
+- Scoping mirrors each list page: students via `Student::visibleTo`, classes via `scopedSections()`, staff only for viewers who may list staff (limited viewers see own-section staff and cannot match by email); super_admin never listed to others. Results carry name, one detail line and a link only. Throttled to 60 a minute.
+- Next: D (reports hub, backend), F (scale/scheme list extras, backend). Still unbuilt: saved views, school profile screen, profile rings.
