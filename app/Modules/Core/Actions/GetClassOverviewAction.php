@@ -15,18 +15,21 @@ use App\Modules\Core\Models\TeacherAssignment;
 class GetClassOverviewAction
 {
     /**
+     * Staff and teacher names are only loaded when the viewer holds the matching permission, so they never
+     * reach the browser otherwise; their counts are null then.
+     *
      * @return array{
      *     academicYear: AcademicYear|null,
      *     staff: list<array{id: int, user_id: int, name: string, role: string}>,
      *     subjects: list<array{id: int, subject: string, teacher: string}>,
-     *     stats: array{students: int, staff: int, subjects: int}
+     *     stats: array{students: int, staff: int|null, subjects: int|null}
      * }
      */
-    public function execute(SchoolClass $class): array
+    public function execute(SchoolClass $class, bool $withStaff = false, bool $withAssignments = false): array
     {
         $year = AcademicYear::query()->where('is_current', true)->first();
 
-        $staff = ClassStaff::query()
+        $staff = ! $withStaff ? [] : ClassStaff::query()
             ->where('class_id', $class->id)
             ->with('user:id,name')
             ->get()
@@ -35,7 +38,7 @@ class GetClassOverviewAction
             ->values()
             ->all();
 
-        $subjects = $year
+        $subjects = $year && $withAssignments
             ? TeacherAssignment::query()
                 ->where('class_id', $class->id)
                 ->where('academic_year_id', $year->id)
@@ -55,7 +58,11 @@ class GetClassOverviewAction
             'academicYear' => $year,
             'staff' => $staff,
             'subjects' => $subjects,
-            'stats' => ['students' => $students, 'staff' => count($staff), 'subjects' => count($subjects)],
+            'stats' => [
+                'students' => $students,
+                'staff' => $withStaff ? count($staff) : null,
+                'subjects' => $withAssignments ? count($subjects) : null,
+            ],
         ];
     }
 }

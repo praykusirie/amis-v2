@@ -100,7 +100,7 @@ class ClassShowTest extends TestCase
         $subject = Subject::factory()->create(['name' => 'Class Show Maths']);
         TeacherAssignment::create(['user_id' => $teacher->id, 'class_id' => $class->id, 'subject_id' => $subject->id, 'academic_year_id' => $year->id]);
 
-        $this->actingAs($this->admin('classes.view', 'classes.manage', 'students.view'))
+        $this->actingAs($this->admin('classes.view', 'classes.manage', 'students.view', 'class_staff.view', 'teacher_assignments.view'))
             ->get(route('classes.show', $class))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
@@ -144,5 +144,56 @@ class ClassShowTest extends TestCase
 
         $this->actingAs($this->scoped($section, 'classes.view'))->get(route('classes.show', $class))
             ->assertInertia(fn (AssertableInertia $page) => $page->where('can.viewStudents', false));
+    }
+
+    public function test_staff_and_teacher_names_are_not_sent_without_their_permissions(): void
+    {
+        $section = Section::factory()->create();
+        $class = $this->classIn($section);
+        $year = AcademicYear::factory()->current()->create();
+        $teacher = User::factory()->create(['name' => 'Hidden Teacher Name']);
+        ClassStaff::create(['class_id' => $class->id, 'user_id' => $teacher->id, 'role' => 'homeroom']);
+        TeacherAssignment::create([
+            'user_id' => $teacher->id,
+            'class_id' => $class->id,
+            'subject_id' => Subject::factory()->create()->id,
+            'academic_year_id' => $year->id,
+        ]);
+
+        $response = $this->actingAs($this->scoped($section, 'classes.view'))->get(route('classes.show', $class))->assertOk();
+
+        $response->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('staff', [])
+            ->where('subjects', [])
+            ->where('stats.staff', null)
+            ->where('stats.subjects', null));
+        $this->assertStringNotContainsString('Hidden Teacher Name', $response->getContent());
+    }
+
+    public function test_staff_names_need_only_the_staff_permission_and_teachers_only_the_assignment_permission(): void
+    {
+        $section = Section::factory()->create();
+        $class = $this->classIn($section);
+        $year = AcademicYear::factory()->current()->create();
+        $teacher = User::factory()->create(['name' => 'Visible Staff Name']);
+        ClassStaff::create(['class_id' => $class->id, 'user_id' => $teacher->id, 'role' => 'homeroom']);
+        TeacherAssignment::create([
+            'user_id' => $teacher->id,
+            'class_id' => $class->id,
+            'subject_id' => Subject::factory()->create()->id,
+            'academic_year_id' => $year->id,
+        ]);
+
+        $this->actingAs($this->scoped($section, 'classes.view', 'class_staff.view'))->get(route('classes.show', $class))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('stats.staff', 1)
+                ->where('stats.subjects', null)
+                ->where('subjects', []));
+
+        $this->actingAs($this->scoped($section, 'classes.view', 'teacher_assignments.view'))->get(route('classes.show', $class))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('staff', [])
+                ->where('stats.staff', null)
+                ->where('stats.subjects', 1));
     }
 }

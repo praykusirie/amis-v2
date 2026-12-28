@@ -16,7 +16,7 @@ interface Props {
     academicYear: AcademicYear | null;
     staff: { id: number; user_id: number; name: string; role: 'homeroom' | 'assistant' }[];
     subjects: { id: number; subject: string; teacher: string }[];
-    stats: { students: number; staff: number; subjects: number };
+    stats: { students: number; staff: number | null; subjects: number | null };
     can: { manage: boolean; viewStudents: boolean; viewStaff: boolean; viewAssignments: boolean };
 }
 
@@ -58,7 +58,7 @@ export default function ClassShow({ schoolClass, academicYear, staff, subjects, 
                     }
                 />
 
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     <StatCard
                         label="Students"
                         value={stats.students}
@@ -66,8 +66,12 @@ export default function ClassShow({ schoolClass, academicYear, staff, subjects, 
                         tone="brand"
                         hint={yearLabel ? `Enrolled in ${yearLabel}` : 'No current year'}
                     />
-                    <StatCard label="Class staff" value={stats.staff} icon={UserCheck} tone="success" hint="Homeroom and assistants" />
-                    <StatCard label="Subjects taught" value={stats.subjects} icon={BookOpen} tone="info" hint="With a teacher assigned" />
+                    {stats.staff !== null && (
+                        <StatCard label="Class staff" value={stats.staff} icon={UserCheck} tone="success" hint="Homeroom and assistants" />
+                    )}
+                    {stats.subjects !== null && (
+                        <StatCard label="Subjects taught" value={stats.subjects} icon={BookOpen} tone="info" hint="With a teacher assigned" />
+                    )}
                 </div>
 
                 <div className="mt-6 grid gap-6 lg:grid-cols-3">
@@ -105,68 +109,74 @@ export default function ClassShow({ schoolClass, academicYear, staff, subjects, 
                     </Card>
 
                     <div className="space-y-6 lg:col-span-2">
-                        <Card>
-                            <CardHeader className="flex-row items-start justify-between gap-3">
-                                <div>
-                                    <CardTitle className="text-base">Class staff</CardTitle>
-                                    <CardDescription>Homeroom teacher and assistants</CardDescription>
-                                </div>
-                                {can.viewStaff && (
-                                    <Button asChild variant="outline" size="sm">
-                                        <Link href={`/classes/${schoolClass.id}/staff`}>Manage staff</Link>
-                                    </Button>
-                                )}
-                            </CardHeader>
-                            <CardContent>
-                                {staff.length === 0 ? (
-                                    <EmptyState
-                                        icon={UserCheck}
-                                        title="No class staff yet"
-                                        description="A homeroom teacher has not been assigned to this class."
-                                    />
-                                ) : (
-                                    <ul className="divide-y">
-                                        {staff.map((s) => (
-                                            <li key={s.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                                                <PersonCell name={s.name} secondary={ROLE_LABEL[s.role]} />
-                                            </li>
-                                        ))}
-                                    </ul>
-                                )}
-                            </CardContent>
-                        </Card>
+                        {can.viewStaff && (
+                            <Card>
+                                <CardHeader className="flex-row items-start justify-between gap-3">
+                                    <div>
+                                        <CardTitle className="text-base">Class staff</CardTitle>
+                                        <CardDescription>Homeroom teacher and assistants</CardDescription>
+                                    </div>
+                                    {can.viewStaff && (
+                                        <Button asChild variant="outline" size="sm">
+                                            <Link href={`/classes/${schoolClass.id}/staff`}>Manage staff</Link>
+                                        </Button>
+                                    )}
+                                </CardHeader>
+                                <CardContent>
+                                    {staff.length === 0 ? (
+                                        <EmptyState
+                                            icon={UserCheck}
+                                            title="No class staff yet"
+                                            description="A homeroom teacher has not been assigned to this class."
+                                        />
+                                    ) : (
+                                        <ul className="divide-y">
+                                            {staff.map((s) => (
+                                                <li key={s.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                                                    <PersonCell name={s.name} secondary={ROLE_LABEL[s.role]} />
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        )}
 
-                        <Card>
-                            <CardHeader className="flex-row items-start justify-between gap-3">
-                                <div>
-                                    <CardTitle className="text-base">Subjects and teachers</CardTitle>
-                                    <CardDescription>{yearLabel ? `Assignments for ${yearLabel}` : 'Needs a current academic year'}</CardDescription>
-                                </div>
-                                {can.viewAssignments && (
-                                    <Button asChild variant="outline" size="sm">
-                                        <Link href={`/classes/${schoolClass.id}/teacher-assignments`}>Manage teachers</Link>
-                                    </Button>
-                                )}
-                            </CardHeader>
-                            <CardContent>
-                                {subjects.length === 0 ? (
-                                    <EmptyState
-                                        icon={BookOpen}
-                                        title="No subject teachers yet"
-                                        description="Assign a teacher to each subject taught in this class."
-                                    />
-                                ) : (
-                                    <ul className="divide-y">
-                                        {subjects.map((s) => (
-                                            <li key={s.id} className="flex items-center justify-between gap-3 py-3 text-sm first:pt-0 last:pb-0">
-                                                <span className="font-medium">{s.subject}</span>
-                                                <span className="text-muted-foreground">{s.teacher}</span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                )}
-                            </CardContent>
-                        </Card>
+                        {can.viewAssignments && (
+                            <Card>
+                                <CardHeader className="flex-row items-start justify-between gap-3">
+                                    <div>
+                                        <CardTitle className="text-base">Subjects and teachers</CardTitle>
+                                        <CardDescription>
+                                            {yearLabel ? `Assignments for ${yearLabel}` : 'Needs a current academic year'}
+                                        </CardDescription>
+                                    </div>
+                                    {can.viewAssignments && (
+                                        <Button asChild variant="outline" size="sm">
+                                            <Link href={`/classes/${schoolClass.id}/teacher-assignments`}>Manage teachers</Link>
+                                        </Button>
+                                    )}
+                                </CardHeader>
+                                <CardContent>
+                                    {subjects.length === 0 ? (
+                                        <EmptyState
+                                            icon={BookOpen}
+                                            title="No subject teachers yet"
+                                            description="Assign a teacher to each subject taught in this class."
+                                        />
+                                    ) : (
+                                        <ul className="divide-y">
+                                            {subjects.map((s) => (
+                                                <li key={s.id} className="flex items-center justify-between gap-3 py-3 text-sm first:pt-0 last:pb-0">
+                                                    <span className="font-medium">{s.subject}</span>
+                                                    <span className="text-muted-foreground">{s.teacher}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        )}
                     </div>
                 </div>
             </div>

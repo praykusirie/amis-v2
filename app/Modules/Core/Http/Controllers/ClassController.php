@@ -108,14 +108,17 @@ class ClassController extends Controller
         $user = request()->user();
         $schoolClass->load('yearGroup.section');
 
+        $canViewStaff = $user->can('class_staff.view');
+        $canViewAssignments = $user->can('teacher_assignments.view');
+
         return Inertia::render('core/classes/show', [
             'schoolClass' => $schoolClass,
-            ...$overview->execute($schoolClass),
+            ...$overview->execute($schoolClass, $canViewStaff, $canViewAssignments),
             'can' => [
                 'manage' => $user->can('update', $schoolClass),
                 'viewStudents' => $user->can('students.view'),
-                'viewStaff' => $user->can('class_staff.view'),
-                'viewAssignments' => $user->can('teacher_assignments.view'),
+                'viewStaff' => $canViewStaff,
+                'viewAssignments' => $canViewAssignments,
             ],
         ]);
     }

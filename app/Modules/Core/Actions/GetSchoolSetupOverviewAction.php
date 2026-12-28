@@ -32,12 +32,19 @@ class GetSchoolSetupOverviewAction
             ->withCount('yearGroups')
             ->orderBy('sort_order')
             ->orderBy('name')
-            ->get()
-            ->each(function (Section $section): void {
-                $section->setAttribute('classes_count', SchoolClass::query()
-                    ->whereHas('yearGroup', fn ($q) => $q->where('section_id', $section->id))
-                    ->count());
-            });
+            ->get();
+
+        // One grouped query for every section's class count, instead of one query per section.
+        $classCounts = SchoolClass::query()
+            ->join('year_groups', 'year_groups.id', '=', 'classes.year_group_id')
+            ->whereIn('year_groups.section_id', $sections->modelKeys())
+            ->toBase()
+            ->select('year_groups.section_id')
+            ->selectRaw('count(*) as total')
+            ->groupBy('year_groups.section_id')
+            ->pluck('total', 'section_id');
+
+        $sections->each(fn (Section $section) => $section->setAttribute('classes_count', (int) ($classCounts[$section->id] ?? 0)));
 
         $academicYear = AcademicYear::query()->where('is_current', true)->first();
         $terms = $academicYear
