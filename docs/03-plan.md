@@ -81,7 +81,7 @@ publish; email/SMS dispatch with logs and retries; signed parent download links.
 - [x] 4a Comment screens: rules admin screen (3.6b), class and subject comment grids, read-only auto-suggest.
 - [x] chore suite-speed: memory limit in phpunit.xml and the hook, v1 fixture built once per process (suite 892 s to 780 s). (PR #103)
   - The 900 s pre-push limit (hook timeout 930 s) stays as a ceiling and is not to be raised without asking. The revisit note is satisfied by the chore below: the hook now runs only the related tests (suite was 852 s on a quiet PC).
-- [ ] chore prepush-related-tests: the pre-push hook runs the core set plus the tests of the changed modules (`.claude/hooks/lib/select-tests.mjs`, pure and table-tested), the full suite for shared code, an unknown path, Core, more than 3 modules or `PREPUSH_FULL=1`; the hook now also covers `mcp__fastsh__*` shells. CI still runs everything.
+- [ ] chore prepush-related-tests: the pre-push hook runs the core set plus the tests of the changed modules (`.claude/hooks/lib/select-tests.mjs`, pure and table-tested); for shared code, an unknown path, Core or more than 3 modules it runs the core set plus changed tests only (`core+changed`, the full suite runs in CI); `PREPUSH_FULL=1` or `--full` forces the full local suite; the hook now also covers `mcp__fastsh__*` shells. CI still runs everything.
 - [ ] chore branch-guard: a git pre-commit hook (.githooks/pre-commit, install with git config core.hooksPath .githooks) refuses commits on master or main.
 - [x] 4a2 Import v1 `comment_rules` (rules only, run by the owner). (PR #104)
 - [ ] 4b Templates (5 layouts: ey_skill3, ey_skill4, primary_y1_2, primary_y3_6, secondary), assets, single-card PDF; the Dompdf timing test came first (0.36 s a card).

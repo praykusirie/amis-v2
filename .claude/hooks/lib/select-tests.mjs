@@ -26,11 +26,11 @@ const VIEW_MODULE = { reports: 'Reporting' };
 /**
  * @param {string[]} paths changed paths (renames: pass old and new; deleted files: pass the old path)
  * @param {{ exists?: (p: string) => boolean, full?: boolean }} opts
- * @returns {{ mode: 'none'|'js'|'related'|'full', paths: string[], js: boolean, modules: string[], why: string[] }}
+ * @returns {{ mode: 'none'|'js'|'related'|'full', forced?: boolean, paths: string[], js: boolean, modules: string[], why: string[] }}
  */
 export function selectTests(paths, { exists = () => true, full = false } = {}) {
-  const full_ = (why) => ({ mode: 'full', paths: [], js: false, modules: [], why: [why] });
-  if (full) return full_('forced full suite (PREPUSH_FULL=1 or --full)');
+  const full_ = (why, forced = false) => ({ mode: 'full', forced, paths: [], js: false, modules: [], why: [why] });
+  if (full) return full_('forced full suite (PREPUSH_FULL=1 or --full)', true);
 
   const changed = new Set();
   const tests = new Set();
@@ -76,4 +76,14 @@ export function selectTests(paths, { exists = () => true, full = false } = {}) {
   if (tests.size) why.push(`${tests.size} changed test file(s)`);
   why.push('core set');
   return { mode: 'related', paths: list, js, modules: [...run].sort(), why };
+}
+
+/**
+ * What a push runs locally when selectTests says `full` and nobody forced it: the core set plus any changed test files that still exist.
+ * The whole suite then runs in CI only (owner decision 2026-12-28; the full local run no longer fits the 900 s ceiling).
+ */
+export function coreAndChanged(paths, { exists = () => true } = {}) {
+  const tests = paths.map((p) => p.replace(/\\/g, '/')).filter((p) => /^tests\/(Feature|Unit)\/.+\.php$/.test(p) && exists(p));
+  const out = new Set([...CORE_SET, ...tests]);
+  return [...out].filter((p) => ![...out].some((q) => q !== p && p.startsWith(`${q}/`))).sort();
 }
