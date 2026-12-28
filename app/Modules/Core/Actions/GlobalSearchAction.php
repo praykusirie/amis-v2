@@ -76,7 +76,7 @@ class GlobalSearchAction
             ->map(fn (Student $s) => [
                 'id' => $s->id,
                 'name' => trim($s->first_name.' '.$s->last_name),
-                'detail' => trim($s->admission_number.' · '.($s->activeEnrollment?->schoolClass?->display_name ?? 'Not enrolled'), ' ·'),
+                'detail' => trim($s->admission_number.' · '.($s->activeEnrollment === null ? 'Not enrolled' : $s->activeEnrollment->schoolClass->display_name), ' ·'),
                 'href' => route('students.show', $s, false),
             ])->all();
     }
@@ -112,7 +112,7 @@ class GlobalSearchAction
             ->map(fn (User $u) => [
                 'id' => $u->id,
                 'name' => $u->name,
-                'detail' => $u->roles->isEmpty() ? 'Staff' : Str::headline((string) $u->roles->first()->name),
+                'detail' => ($role = $u->roles->pluck('name')->first()) === null ? 'Staff' : Str::headline((string) $role),
                 'href' => route('staff.show', $u, false),
             ])->all();
     }
@@ -140,7 +140,7 @@ class GlobalSearchAction
             ->map(fn (SchoolClass $c) => [
                 'id' => $c->id,
                 'name' => $c->display_name,
-                'detail' => $c->yearGroup?->section?->name ?? 'Class',
+                'detail' => $c->yearGroup->section->name,
                 'href' => route('classes.show', $c, false),
             ])->all();
     }
