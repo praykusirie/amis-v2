@@ -192,6 +192,17 @@ class ParentReportCardsTest extends TestCase
         $this->assertStringNotContainsString('Canary', json_encode($event->toArray()) ?: '');
     }
 
+    public function test_r11_a_missing_file_is_a_404_and_is_not_audited(): void
+    {
+        $s = $this->child();
+        $parent = $this->parentOf([$s]);
+        $card = $this->card($s);
+        Storage::disk('private')->delete($card->pdf_path);
+
+        $this->download($parent, $card->uuid)->assertNotFound();
+        $this->assertSame(0, AuditEvent::where('action', 'report_card.parent_downloaded')->count());
+    }
+
     public function test_r11_unpublish_then_download_is_a_404(): void
     {
         $s = $this->child();

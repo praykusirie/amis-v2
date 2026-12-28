@@ -438,6 +438,52 @@ class ReportCardApprovalTest extends TestCase
         $this->assertArrayNotHasKey('last_reason', $card->fresh()->toArray());
     }
 
+    public function test_r6_unpublish_reaches_a_published_version_even_when_a_newer_draft_exists(): void
+    {
+        $s = $this->pupil();
+        $v1 = $this->ready($s);
+        $this->approve();
+        $this->publish();
+        ReportComment::where('student_id', $s->id)->update(['class_teacher_notes' => 'A different comment for version two.']);
+        $v2 = app(GenerateReportCardAction::class)->prepare($this->admin, $s, $this->term);
+        $this->assertSame('draft', $v2->status);
+
+        $result = app(ReverseReportCardsAction::class)->execute($this->admin, 'unpublish', $this->class, $this->term, 'Version one is wrong now.');
+
+        $this->assertSame(['changed' => 1, 'skipped' => 0], $result);
+        $this->assertSame('approved', $v1->fresh()->status);
+    }
+
+    public function test_r6_an_unpublished_stale_card_cannot_be_published_again_without_re_approval(): void
+    {
+        $s = $this->pupil();
+        $card = $this->ready($s);
+        $this->approve();
+        $this->publish();
+        ReportCard::flagStale($s->id, $this->term->id);
+        app(ReverseReportCardsAction::class)->execute($this->admin, 'unpublish', $this->class, $this->term, 'Marks were corrected today.');
+
+        $this->assertNotNull($card->fresh()->stale_at);
+        $this->assertSame(['published' => 0, 'skipped' => ['stale' => 1]], $this->publish());
+        $this->assertSame(1, $this->approve()['approved'], 'approving again rebuilds, compares and clears the flag');
+        $this->assertSame(1, $this->publish()['published']);
+    }
+
+    public function test_r1_pupils_without_a_comment_do_not_use_the_budget_or_starve_the_rest(): void
+    {
+        foreach (range(1, 3) as $_) {
+            $this->ready($this->pupil(comment: false));
+        }
+        $good = $this->ready($this->pupil());
+
+        $result = $this->approve(budget: 0);
+
+        $this->assertSame(1, $result['approved']);
+        $this->assertSame(0, $result['remaining']);
+        $this->assertSame(3, $result['skipped']['no_comment']);
+        $this->assertSame('approved', $good->fresh()->status);
+    }
+
     public function test_r8_withdraw_returns_an_approved_card_to_draft_with_a_reason(): void
     {
         $s = $this->pupil();

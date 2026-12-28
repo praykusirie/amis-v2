@@ -60,13 +60,15 @@ class ReverseReportCardsAction extends CardStateAction
         $out = ['changed' => 0, 'skipped' => 0];
         foreach ($classes as $class) {
             foreach ($this->pupils($class, $levelTerm, $only) as $studentId) {
-                $done = DB::transaction(function () use ($actor, $studentId, $levelTerm, $reason, $from, $to, $action): bool {
+                $done = DB::transaction(function () use ($actor, $mode, $studentId, $levelTerm, $reason, $from, $to, $action): bool {
                     $row = ReportCard::select(['id', 'student_id', 'level_term_id', 'version', 'status'])
-                        ->where('student_id', $studentId)->where('level_term_id', $levelTerm->id)->orderByDesc('version')->lockForUpdate()->first();
-                    if ($row === null || $row->status !== $from) {
+                        ->where('student_id', $studentId)->where('level_term_id', $levelTerm->id)->where('status', $from)->orderByDesc('version')->lockForUpdate()->first();
+                    // The newest row IN the "from" state: a published version stays reachable even when a newer draft exists (guardians still read it).
+                    if ($row === null) {
                         return false;
                     }
-                    $row->update(['status' => $to, 'reversed_by' => $actor->id, 'reversed_at' => now(), 'last_reason' => trim($reason), 'stale_at' => null]);
+                    // Unpublishing keeps a stale flag: the card must be approved again (rebuilt and compared) before it can be published.
+                    $row->update(['status' => $to, 'reversed_by' => $actor->id, 'reversed_at' => now(), 'last_reason' => trim($reason)] + ($mode === 'withdraw' ? ['stale_at' => null] : []));
                     AuditService::log($actor, $action, ReportCard::class, $row->id, ['status' => $from], [
                         'student_id' => $studentId, 'level_term_id' => $levelTerm->id, 'version' => $row->version, 'status' => $to, 'reason_length' => mb_strlen(trim($reason)),
                     ]);

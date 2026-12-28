@@ -8,8 +8,9 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The report-card lock on comments, CPA and skill ratings (4d). One rule:
- *  - where cards are OPEN for the (level term, section): a pupil's entries are refused while the LATEST card version of that pupil and term is
- *    approved, published or sent. A head's "withdraw approval" lifts it. Pupils without an approved card stay editable, released or not;
+ *  - where cards are OPEN for the (level term, section): a pupil's entries are refused while ANY card version of that pupil and term is
+ *    approved, published or sent (an older published version still locks when a newer draft exists, so the lock cannot be lifted by regenerating).
+ *    A head lifts it by unpublishing and withdrawing the approval. Pupils without an approved card stay editable, released or not;
  *  - where cards are NOT open (a closed term such as the frozen Term 1, or a section the admin has not opened): the older section-wide
  *    ReleaseGuard rule applies unchanged.
  * Marks never come here: they keep going through ReleaseGuard::assertMarksOpen and the 3.8 corrections. Call it inside the transaction that writes.
@@ -45,7 +46,6 @@ class CardLock
 
         return DB::table('report_cards as c')->where('c.level_term_id', $levelTermId)->whereIn('c.student_id', array_map('intval', $studentIds))
             ->whereIn('c.status', ReportCard::LOCKING)
-            ->whereNotExists(fn ($q) => $q->from('report_cards as n')->whereColumn('n.student_id', 'c.student_id')->whereColumn('n.level_term_id', 'c.level_term_id')->whereColumn('n.version', '>', 'c.version'))
-            ->pluck('c.student_id')->map(fn ($id) => (int) $id)->all();
+            ->distinct()->pluck('c.student_id')->map(fn ($id) => (int) $id)->all();
     }
 }

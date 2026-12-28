@@ -3,6 +3,7 @@
 namespace App\Modules\Reporting\Actions;
 
 use App\Models\User;
+use App\Modules\Assessment\Models\ReportComment;
 use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
@@ -61,9 +62,11 @@ class ApproveReportCardsAction extends CardStateAction
             }
             $ids = $this->pupils($class, $levelTerm, $only);
             $latest = $this->latest($levelTerm, $ids);
+            // A pupil without a class comment is ruled out here for free: a rebuild that persists nothing must not eat the time budget and starve the rest.
+            $commented = ReportComment::where('level_term_id', $levelTerm->id)->whereIn('student_id', $ids)->where('class_teacher_notes', '!=', '')->pluck('student_id')->flip();
             foreach ($ids as $id) {
                 $card = $latest->get($id);
-                $skip = $this->skipReason($card);
+                $skip = $this->skipReason($card) ?? ($commented->has($id) ? null : 'no_comment');
                 if ($skip !== null) {
                     $out['skipped'][$skip] = ($out['skipped'][$skip] ?? 0) + 1;
 

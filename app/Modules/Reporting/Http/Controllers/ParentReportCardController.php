@@ -21,7 +21,7 @@ class ParentReportCardController extends Controller
     {
         $this->authorize('viewOwnChildren', ReportCard::class);
         $card = $cards->find($request->user(), $uuid);
-        abort_if($card === null, 404);
+        abort_if($card === null || ! Storage::disk(ReportAsset::DISK)->exists((string) $card->pdf_path), 404);
 
         AuditService::log($request->user(), 'report_card.parent_downloaded', ReportCard::class, $card->id, null, [
             'student_id' => $card->student_id, 'level_term_id' => $card->level_term_id, 'version' => $card->version,

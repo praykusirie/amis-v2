@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Assessment\Models\CpaRating;
 use App\Modules\Assessment\Models\ReportComment;
 use App\Modules\Assessment\Models\ResultRelease;
+use App\Modules\Assessment\Models\SkillRating;
 use App\Modules\Assessment\Services\CardLock;
 use App\Modules\Assessment\Services\EntryLockedException;
 use App\Modules\Core\Models\LevelTerm;
@@ -121,15 +122,41 @@ class CardLockTest extends TestCase
         $this->assertSame('saved', $this->saveNote($s)['cells'][0]['status']);
     }
 
-    public function test_r7_only_the_latest_version_counts(): void
+    public function test_r7_a_published_version_still_locks_when_a_newer_draft_exists(): void
     {
         $this->openCardsFor($this->secTerm, 'igcse');
         $s = $this->enrolStudent($this->class);
         $this->card($s, 'published', 1);
         $this->card($s, 'draft', 2);
 
-        $this->assertSame([], app(CardLock::class)->lockedStudentIds($this->secTerm->id, [$s->id]));
+        $this->assertSame([$s->id], app(CardLock::class)->lockedStudentIds($this->secTerm->id, [$s->id]));
+        $this->expectException(EntryLockedException::class);
+        $this->saveNote($s);
+    }
+
+    public function test_r7_a_superseded_version_does_not_lock(): void
+    {
+        $this->openCardsFor($this->secTerm, 'igcse');
+        $s = $this->enrolStudent($this->class);
+        $this->card($s, 'published', 1)->update(['status' => 'superseded']);
+        $this->card($s, 'draft', 2);
+
         $this->assertSame('saved', $this->saveNote($s)['cells'][0]['status']);
+    }
+
+    public function test_r7_the_skill_save_is_locked_by_an_approved_card(): void
+    {
+        $term = $this->primaryTerm();
+        $this->openCardsFor($term, 'early_years');
+        $class = $this->classOf('Nursery', null);
+        $teacher = $this->makeUser('homeroom_teacher', 'early_years');
+        $this->makeHomeroom($teacher, $class);
+        $student = $this->enrolStudent($class);
+        $this->card($student, 'approved', 1, $term);
+        $cell = $this->skillCell($student, $this->skillCompetencyIds('Skill-3')[0], $this->skillOption('Secure', 'Skill-3'));
+
+        $this->postSkills($teacher, $class, [$cell], $term)->assertStatus(423);
+        $this->assertSame(0, SkillRating::count());
     }
 
     public function test_r7_a_closed_card_term_keeps_the_section_wide_release_guard(): void
@@ -167,14 +194,13 @@ class CardLockTest extends TestCase
         $this->assertSame(0, CpaRating::count());
     }
 
-    public function test_r7_marks_are_untouched_by_the_card_lock(): void
+    public function test_r7_locked_student_ids_reports_only_the_pupils_with_a_live_card_and_nothing_for_no_pupils(): void
     {
         $this->openCardsFor($this->secTerm, 'igcse');
-        $s = $this->enrolStudent($this->class);
-        $this->card($s, 'approved');
+        [$a, $b] = [$this->enrolStudent($this->class), $this->enrolStudent($this->class)];
+        $this->card($a, 'approved');
 
-        // Marks keep their own guard (a released section refuses the grid and sends the user to a correction); the lock adds nothing to it.
-        $this->assertSame([$s->id], app(CardLock::class)->lockedStudentIds($this->secTerm->id, [$s->id]));
+        $this->assertSame([$a->id], app(CardLock::class)->lockedStudentIds($this->secTerm->id, [$a->id, $b->id]));
         $this->assertSame([], app(CardLock::class)->lockedStudentIds($this->secTerm->id, []));
     }
 }
