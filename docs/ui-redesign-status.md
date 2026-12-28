@@ -76,3 +76,11 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 ## 2026-12-28: #127 merged; school profile in the next PR, old-UI audit done
 - School profile (School Setup > School Profile, `/school-setup/profile`): school name, motto, phone, email, address, website. Stored in the existing `settings` table (no new table); name and motto are the same rows report cards read (`reports.school_name`, `reports.school_motto`), contact fields are new `school.*` keys (`Core\Support\SchoolProfile`, closed key list). Saving needs the same permission as report settings (`reports.templates.manage`, via the Setting policy); everyone with `sections.view` sees it read-only. Audit action `school_profile.saved` names keys, never values. Logos stay on the report card branding page.
 - Audit of old-looking pages (next PR, all front end): settings pages (profile, password, two-factor, appearance), term schemes (also two identical pencil icons per row), withdrawal requests (no KPI strip/list card), imports (title in top bar, no breadcrumb), teaching index pages (class staff, teacher assignments, student subjects). Left alone for now: class and subject comment grids (4d touches them), login pages (own layout, not compared with Preskool).
+
+## 2026-12-29: #129 merged; old-page fixes in the next PR
+- School profile merged (#129).
+- Term schemes: KPI strip (links, can change, locked, needs attention), status chips with counts, one list card. The two identical pencil icons are fixed: "Default" now has its own star icon (`iconFor` in `components/data-table/row-actions.tsx`, with a unit test).
+- Withdrawal requests: KPI strip and status chips with counts replace the dropdown; counts come from the server inside the viewer's own scope (`counts` prop, test added in `LeaveRequestScopingTest`).
+- Imports (students, staff, teaching load): 32px page title with breadcrumb above the stepper, card heading reads "Choose a file".
+- Settings pages: one shared layout change (`layouts/settings/layout.tsx`): page title and breadcrumb, a left menu card with icons and a pale-brand active item, content in one white card.
+- Still left alone: teaching index pages (class staff, teacher assignments, student subjects: card plus table per class, fine for now), class and subject comment grids (4d touches them), login pages (own layout).

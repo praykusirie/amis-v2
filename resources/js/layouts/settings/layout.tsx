@@ -1,9 +1,11 @@
-import Heading from '@/components/heading';
+import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
+import { KeyRound, Palette, ShieldCheck, User, type LucideIcon } from 'lucide-react';
+
+const ICONS: Record<string, LucideIcon> = { Profile: User, Password: KeyRound, 'Two-Factor Auth': ShieldCheck, Appearance: Palette };
 
 const sidebarNavItems: NavItem[] = [
     {
@@ -32,34 +34,38 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
     const currentPath = window.location.pathname;
 
     return (
-        <div className="px-4 py-6">
-            <Heading title="Settings" description="Manage your profile and account settings" />
+        <div className="px-4 py-6 sm:px-6">
+            <PageHeader title="Settings" description="Manage your profile and account settings" />
 
-            <div className="flex flex-col space-y-8 lg:flex-row lg:space-y-0 lg:space-x-12">
-                <aside className="w-full max-w-xl lg:w-48">
-                    <nav className="flex flex-col space-y-1 space-x-0">
-                        {sidebarNavItems.map((item) => (
-                            <Button
-                                key={item.url}
-                                size="sm"
-                                variant="ghost"
-                                asChild
-                                className={cn('w-full justify-start [@media(pointer:coarse)]:min-h-11', {
-                                    'bg-muted': currentPath === item.url,
-                                })}
-                            >
-                                <Link href={item.url} prefetch>
-                                    {item.title}
-                                </Link>
-                            </Button>
-                        ))}
+            <div className="flex flex-col gap-6 lg:flex-row">
+                <aside className="w-full lg:w-56 lg:shrink-0">
+                    <nav aria-label="Settings" className="bg-card flex flex-col gap-1 rounded-xl border p-2">
+                        {sidebarNavItems.map((item) => {
+                            const Icon = ICONS[item.title];
+                            const active = currentPath === item.url;
+
+                            return (
+                                <Button
+                                    key={item.url}
+                                    variant="ghost"
+                                    asChild
+                                    className={cn(
+                                        'w-full justify-start gap-3 [@media(pointer:coarse)]:min-h-11',
+                                        active && 'bg-primary/10 text-primary hover:bg-primary/10 font-semibold',
+                                    )}
+                                >
+                                    <Link href={item.url} prefetch aria-current={active ? 'page' : undefined}>
+                                        {Icon && <Icon aria-hidden />}
+                                        {item.title}
+                                    </Link>
+                                </Button>
+                            );
+                        })}
                     </nav>
                 </aside>
 
-                <Separator className="my-6 md:hidden" />
-
-                <div className="flex-1 md:max-w-2xl">
-                    <section className="max-w-xl space-y-12">{children}</section>
+                <div className="bg-card min-w-0 flex-1 rounded-xl border p-5 sm:p-6">
+                    <section className="max-w-xl space-y-10">{children}</section>
                 </div>
             </div>
         </div>

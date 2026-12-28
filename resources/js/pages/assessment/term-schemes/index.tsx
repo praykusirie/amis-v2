@@ -2,7 +2,10 @@ import { DataTable, type Column } from '@/components/data-table/data-table';
 import { RowActions, type RowAction } from '@/components/data-table/row-actions';
 import { FormActions } from '@/components/form/form-actions';
 import { SelectField } from '@/components/form/select-field';
+import { ListCard } from '@/components/list-card';
 import { PageHeader } from '@/components/page-header';
+import { QuickChips } from '@/components/quick-chips';
+import { StatCard } from '@/components/stat-card';
 import { StatusPill, type StatusVariant } from '@/components/status-pill';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -11,7 +14,7 @@ import { formatDateTime } from '@/lib/dates';
 import { type BreadcrumbItem } from '@/types';
 import { type AssessmentScheme, type EntryKind, type TermSchemeRow } from '@/types/assessment';
 import { Head, useForm } from '@inertiajs/react';
-import { Info } from 'lucide-react';
+import { CircleCheck, Info, Layers, Lock, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 
 interface Props {
@@ -106,8 +109,15 @@ function ChangeDialog({ editing, schemes, onClose }: { editing: Editing; schemes
     );
 }
 
-export default function TermSchemesIndex({ rows, schemes, note }: Props) {
+const NEEDS_ATTENTION: TermSchemeRow['state'][] = ['unpinned', 'no_default', 'no_term'];
+
+export default function TermSchemesIndex({ rows: allRows, schemes, note }: Props) {
     const [editing, setEditing] = useState<Editing | null>(null);
+    const [view, setView] = useState('all');
+    const open = allRows.filter((r) => r.state === 'open').length;
+    const locked = allRows.filter((r) => r.state === 'locked').length;
+    const attention = allRows.filter((r) => NEEDS_ATTENTION.includes(r.state)).length;
+    const rows = view === 'all' ? allRows : allRows.filter((r) => (view === 'attention' ? NEEDS_ATTENTION.includes(r.state) : r.state === view));
 
     const actions = (row: TermSchemeRow): RowAction[] => [
         ...(row.can_change ? [{ label: 'Change', onSelect: () => setEditing({ row, mode: 'term' }) }] : []),
@@ -153,23 +163,52 @@ export default function TermSchemesIndex({ rows, schemes, note }: Props) {
                     </Alert>
                 )}
 
-                <DataTable
-                    caption="Scheme in force for each year group"
-                    columns={columns}
-                    rows={rows}
-                    getRowKey={(r) => `${r.year_group_id}:${r.kind}`}
-                    actions={(r) => <RowActions label={label(r)} actions={actions(r)} />}
-                    mobileCard={(r) => (
-                        <div className="space-y-1">
-                            <p className="font-medium">{label(r)}</p>
-                            <p className="text-muted-foreground text-sm">
-                                {r.scheme ?? 'No scheme'} · {r.term ?? 'No current term'}
-                            </p>
-                            {status(r)}
-                        </div>
-                    )}
-                    empty={{ title: 'No year groups', description: 'Add year groups under Academic setup, then run the school seed data.' }}
-                />
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <StatCard label="Links this term" value={allRows.length} icon={Layers} tone="brand" hint="One per year group and type" />
+                    <StatCard label="Can change" value={open} icon={CircleCheck} tone="success" hint="No marks entered yet" />
+                    <StatCard label="Locked" value={locked} icon={Lock} tone="info" hint="Marks already entered" />
+                    <StatCard label="Needs attention" value={attention} icon={TriangleAlert} tone="warning" hint="No default or not fixed yet" />
+                </div>
+
+                <ListCard
+                    chips={
+                        <QuickChips
+                            label="Status"
+                            value={view}
+                            onChange={setView}
+                            chips={[
+                                { key: 'all', label: 'All', count: allRows.length },
+                                { key: 'open', label: 'Can change', count: open },
+                                { key: 'locked', label: 'Locked', count: locked },
+                                { key: 'attention', label: 'Needs attention', count: attention },
+                            ]}
+                        />
+                    }
+                    footer={
+                        <span role="status">
+                            Showing {rows.length} of {allRows.length} links
+                        </span>
+                    }
+                >
+                    <DataTable
+                        flush
+                        caption="Scheme in force for each year group"
+                        columns={columns}
+                        rows={rows}
+                        getRowKey={(r) => `${r.year_group_id}:${r.kind}`}
+                        actions={(r) => <RowActions label={label(r)} actions={actions(r)} />}
+                        mobileCard={(r) => (
+                            <div className="space-y-1">
+                                <p className="font-medium">{label(r)}</p>
+                                <p className="text-muted-foreground text-sm">
+                                    {r.scheme ?? 'No scheme'} · {r.term ?? 'No current term'}
+                                </p>
+                                {status(r)}
+                            </div>
+                        )}
+                        empty={{ title: 'No year groups', description: 'Add year groups under Academic setup, then run the school seed data.' }}
+                    />
+                </ListCard>
             </div>
             {editing && <ChangeDialog editing={editing} schemes={schemes} onClose={() => setEditing(null)} />}
         </AppLayout>
