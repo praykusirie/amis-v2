@@ -5,9 +5,10 @@ import { useUnsavedChanges } from '@/components/form/use-unsaved-changes';
 import { PageHeader } from '@/components/page-header';
 import { Card, CardContent } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
+import { uniqueSectionIds } from '@/lib/section-id';
 import { type BreadcrumbItem } from '@/types';
 import { Head } from '@inertiajs/react';
-import { type FormEvent, type ReactNode } from 'react';
+import { Children, createContext, isValidElement, useContext, type FormEvent, type ReactElement, type ReactNode } from 'react';
 
 interface Props {
     title: string;
@@ -20,16 +21,42 @@ interface Props {
     dirty?: boolean;
     processing?: boolean;
     onSubmit: (e: FormEvent) => void;
+    /**
+     * "sections" gives each FormSection its own card and a jump menu on the left (long forms with several parts).
+     * The default keeps one card for the whole form.
+     */
+    layout?: 'single' | 'sections';
     /** Rendered below the form (for example a second, separate form). */
     after?: ReactNode;
     children: ReactNode;
 }
 
 /** PageHeader, form container, error summary, focus on the first invalid field, and the opt-in unsaved-changes guard. */
-export function FormPage({ title, description, breadcrumbs, errors, summaryLabels, dirty = false, processing, onSubmit, after, children }: Props) {
+const SectionCardContext = createContext<{ ids: string[]; titles: string[] } | null>(null);
+
+type SectionProps = { title: string; description?: string; children: ReactNode };
+
+export function FormPage({
+    title,
+    description,
+    breadcrumbs,
+    errors,
+    summaryLabels,
+    dirty = false,
+    processing,
+    onSubmit,
+    layout = 'single',
+    after,
+    children,
+}: Props) {
     const { dialog, goBack } = useUnsavedChanges(dirty, processing);
 
     useFocusFirstError(errors);
+
+    const sections = Children.toArray(children).filter((c): c is ReactElement<SectionProps> => isValidElement(c) && c.type === FormSection);
+    const titles = sections.map((c) => c.props.title);
+    const ids = uniqueSectionIds(titles);
+    const withSections = layout === 'sections' && sections.length > 1;
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -37,14 +64,40 @@ export function FormPage({ title, description, breadcrumbs, errors, summaryLabel
             <div className="px-4 py-6 sm:px-6">
                 <PageHeader title={title} description={description} />
                 {/* noValidate: the server checks every field, so an empty submit shows the inline errors and the summary instead of a browser tooltip. */}
-                <form onSubmit={onSubmit} noValidate className="max-w-2xl">
-                    <Card>
-                        <CardContent className="space-y-6 p-4 sm:p-6">
+                {withSections ? (
+                    <div className="grid items-start gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
+                        <nav aria-label="Form sections" className="bg-card sticky top-4 hidden rounded-xl border lg:block">
+                            <p className="border-b px-4 py-3 text-sm font-semibold">Form sections</p>
+                            <ul className="p-2">
+                                {titles.map((t, i) => (
+                                    <li key={ids[i]}>
+                                        <a
+                                            href={`#${ids[i]}`}
+                                            className="hover:bg-muted focus-visible:ring-ring block rounded-md px-3 py-2 text-sm outline-none focus-visible:ring-2"
+                                        >
+                                            {t}
+                                        </a>
+                                    </li>
+                                ))}
+                            </ul>
+                        </nav>
+                        <form onSubmit={onSubmit} noValidate className="max-w-3xl space-y-4 [&_.sticky]:mx-0 [&_.sticky]:px-0">
                             {summaryLabels && <ErrorSummary errors={errors} labels={summaryLabels} />}
-                            <GoBackContext.Provider value={goBack}>{children}</GoBackContext.Provider>
-                        </CardContent>
-                    </Card>
-                </form>
+                            <GoBackContext.Provider value={goBack}>
+                                <SectionCardContext.Provider value={{ ids, titles }}>{children}</SectionCardContext.Provider>
+                            </GoBackContext.Provider>
+                        </form>
+                    </div>
+                ) : (
+                    <form onSubmit={onSubmit} noValidate className="max-w-2xl">
+                        <Card>
+                            <CardContent className="space-y-6 p-4 sm:p-6">
+                                {summaryLabels && <ErrorSummary errors={errors} labels={summaryLabels} />}
+                                <GoBackContext.Provider value={goBack}>{children}</GoBackContext.Provider>
+                            </CardContent>
+                        </Card>
+                    </form>
+                )}
                 {after}
             </div>
             {dialog}
@@ -52,12 +105,34 @@ export function FormPage({ title, description, breadcrumbs, errors, summaryLabel
     );
 }
 
-export function FormSection({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+export function FormSection({ title, description, children }: SectionProps) {
+    const cards = useContext(SectionCardContext);
+    const index = cards ? cards.titles.indexOf(title) : -1;
+
+    if (!cards || index === -1) {
+        return (
+            <fieldset className="space-y-4">
+                <legend className="text-base font-semibold">{title}</legend>
+                {description && <p className="text-muted-foreground -mt-2 text-sm">{description}</p>}
+                {children}
+            </fieldset>
+        );
+    }
+
+    // Two sections with the same title take the id of the first; forms use distinct titles.
+    const id = cards.ids[index];
+
     return (
-        <fieldset className="space-y-4">
-            <legend className="text-base font-semibold">{title}</legend>
-            {description && <p className="text-muted-foreground -mt-2 text-sm">{description}</p>}
-            {children}
-        </fieldset>
+        <Card id={id} className="scroll-mt-6 gap-0 overflow-hidden py-0">
+            <fieldset aria-labelledby={`${id}-title`}>
+                <div className="bg-muted/40 border-b px-5 py-3">
+                    <h2 id={`${id}-title`} className="text-base font-semibold">
+                        {title}
+                    </h2>
+                    {description && <p className="text-muted-foreground text-sm">{description}</p>}
+                </div>
+                <CardContent className="space-y-4 p-5">{children}</CardContent>
+            </fieldset>
+        </Card>
     );
 }

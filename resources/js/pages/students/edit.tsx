@@ -78,6 +78,7 @@ export default function StudentEdit({ student, classes }: Props) {
 
     return (
         <FormPage
+            layout="sections"
             title={`Edit ${student.last_name}, ${student.first_name}`}
             breadcrumbs={breadcrumbs}
             errors={errors}
