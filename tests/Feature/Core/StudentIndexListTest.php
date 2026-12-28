@@ -187,3 +187,31 @@ test('the class filter options never list classes outside the viewer scope', fun
     // Known gap (reported, not changed here): class-staff teachers have no scoped section, so the list is empty for them.
     expect($ids)->not->toContain($other['class']->id);
 });
+
+test('status counts cover the search and class scope, whatever the status filter', function () {
+    $ctx = listClass();
+    listStudent($ctx, 'Alpha');
+    listStudent($ctx, 'Bravo');
+    listStudent($ctx, 'Charlie', 'Ann', ['status' => 'left']);
+
+    $this->actingAs(listAdmin())
+        ->get(route('students.index', ['status' => 'left']))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('counts.all', 3)
+            ->where('counts.active', 2)
+            ->where('counts.left', 1)
+            ->has('students.data', 1));
+});
+
+test('status counts follow the search term', function () {
+    $ctx = listClass();
+    listStudent($ctx, 'Alpha');
+    listStudent($ctx, 'Bravo', 'Ann', ['status' => 'left']);
+
+    $this->actingAs(listAdmin())
+        ->get(route('students.index', ['search' => 'Bravo']))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('counts.all', 1)
+            ->where('counts.active', 0)
+            ->where('counts.left', 1));
+});
