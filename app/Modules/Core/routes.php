@@ -5,6 +5,7 @@ use App\Modules\Core\Http\Controllers\ClassController;
 use App\Modules\Core\Http\Controllers\ClassStaffController;
 use App\Modules\Core\Http\Controllers\GlobalSearchController;
 use App\Modules\Core\Http\Controllers\LevelTermController;
+use App\Modules\Core\Http\Controllers\SchoolProfileController;
 use App\Modules\Core\Http\Controllers\SchoolSetupController;
 use App\Modules\Core\Http\Controllers\SectionController;
 use App\Modules\Core\Http\Controllers\StudentController;
@@ -20,6 +21,8 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['web', 'auth'])->group(function () {
     Route::get('search', [GlobalSearchController::class, 'index'])->middleware('throttle:60,1')->name('search.index');
     Route::get('school-setup', [SchoolSetupController::class, 'index'])->name('school-setup.index');
+    Route::get('school-setup/profile', [SchoolProfileController::class, 'show'])->name('school-setup.profile');
+    Route::put('school-setup/profile', [SchoolProfileController::class, 'update'])->middleware('throttle:20,1')->name('school-setup.profile.update');
 
     Route::get('sections', [SectionController::class, 'index'])->name('sections.index');
     Route::post('sections', [SectionController::class, 'store'])->name('sections.store');

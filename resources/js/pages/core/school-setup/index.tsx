@@ -58,6 +58,9 @@ export default function SchoolSetupIndex({ academicYear, sections, terms, curren
                             <Button asChild variant="outline" className="max-md:h-11">
                                 <Link href="/academic-years">Academic years</Link>
                             </Button>
+                            <Button asChild variant="outline" className="max-md:h-11">
+                                <Link href="/school-setup/profile">School profile</Link>
+                            </Button>
                             {canManageClasses && (
                                 <Button asChild className="max-md:h-11">
                                     <Link href="/classes/create">

@@ -61,6 +61,8 @@ return [
 
         // sections, year groups, classes, subjects
         'school-setup.index' => $any('sections.view'),
+        'school-setup.profile' => $any('sections.view'),
+        'school-setup.profile.update' => $any('reports.templates.manage', ['body' => ['name' => 'School', 'motto' => 'Motto']]),
         'sections.index' => $any('sections.view'),
         'sections.edit' => $any('sections.manage'),
         'sections.store' => $any('sections.manage', ['body' => ['code' => 'sweep_new', 'name' => 'Sweep new']]),
