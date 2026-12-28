@@ -74,5 +74,73 @@ for (const [expected, name, cmd] of cases) {
   if (!ok) console.log(`       got: ${got}`);
   ok ? pass++ : fail++;
 }
-console.log(`\n${pass}/${cases.length} passed${fail ? ` — ${fail} FAILED` : ''}`);
+// ---- every shell tool and input shape gets the same decision (Bash command, fastsh run/run_batch/session, and a renamed future field) ----
+const run = (input) => {
+  const r = spawnSync(process.execPath, [guardPath], { input: typeof input === 'string' ? input : JSON.stringify(input), encoding: 'utf8' });
+  if (!r.stdout) return 'allow';
+  try { return JSON.parse(r.stdout).hookSpecificOutput?.permissionDecision ?? 'allow'; } catch { return 'allow'; }
+};
+const shapes = {
+  'Bash command': (c) => ({ tool_name: 'Bash', tool_input: { command: c } }),
+  'fastsh run cmd': (c) => ({ tool_name: 'mcp__fastsh__run', tool_input: { cmd: c, cwd: 'C:/proj' } }),
+  'fastsh run_batch cmds[]': (c) => ({ tool_name: 'mcp__fastsh__run_batch', tool_input: { cwd: 'C:/proj', cmds: ['ls', c] } }),
+  'fastsh run_batch jobs[].cmd': (c) => ({ tool_name: 'mcp__fastsh__run_batch', tool_input: { jobs: [{ id: 'a', cmd: c }] } }),
+  'fastsh session input': (c) => ({ tool_name: 'mcp__fastsh__session', tool_input: { action: 'write', id: 's1', input: `${c}\n` } }),
+  'renamed field (recursive)': (c) => ({ tool_name: 'mcp__fastsh__future', tool_input: { script: { lines: ['x', { text: c }] } } }),
+};
+const shellCases = [
+  ['deny', 'force push', 'git push --force origin task/x'],
+  ['deny', 'force push -f', 'git push -f origin task/x'],
+  ['deny', 'push to master', 'git push origin master'],
+  ['deny', 'push to main', 'git push origin main'],
+  ['deny', 'push HEAD:master', 'git push origin HEAD:master'],
+  ['deny', 'gh pr merge', 'gh pr merge 12 --squash'],
+  ['deny', 'gh pr review approve', 'gh pr review 12 --approve'],
+  ['deny', 'migrate:fresh', 'php artisan migrate:fresh --seed'],
+  ['deny', 'db:wipe', 'php artisan db:wipe'],
+  ['deny', 'DROP DATABASE', 'mysql -e "DROP DATABASE amis_v2"'],
+  ['deny', 'rm -rf', 'rm -rf storage/app'],
+  ['deny', '.env read', 'cat .env'],
+  ['deny', '.env.real read', 'type .env.real'],
+  ['deny', 'real DB: --database=amis_v2_real', 'php artisan migrate --database=amis_v2_real'],
+  ['deny', 'real DB: --database amis_legacy', 'php artisan db:show --database amis_legacy'],
+  ['deny', 'real DB: DB_DATABASE=amis_legacy', 'DB_DATABASE=amis_legacy php artisan tinker'],
+  ['deny', 'real DB: mysql client', 'mysql -u root -e "select 1 from amis_v2_real.students"'],
+  ['deny', 'real DB: mysqldump', 'mysqldump amis_legacy > out.sql'],
+  ['deny', 'real DB: --env=real', 'php artisan migrate --env=real'],
+  ['deny', 'real DB: APP_ENV=real', 'APP_ENV=real php artisan about'],
+  ['deny', 'real DB after a commit in a chain', 'git commit -m "x" && php artisan migrate --database=amis_v2_real'],
+  ['allow', 'commit message names amis_v2_real', 'git commit -m "docs: never query amis_v2_real or amis_legacy; mysql is off limits"'],
+  ['allow', 'commit message with a semicolon and flag text', 'git commit -m "note: run mysql; then --database=amis_legacy is forbidden"'],
+  ['allow', 'PR body names the real databases', 'gh pr create --title "Guard" --body "Blocks --database=amis_v2_real and --env=real; mysql amis_legacy is denied"'],
+  ['allow', 'echo into docs', 'echo "the real db is amis_v2_real" >> docs/notes.txt'],
+  ['allow', 'printf into docs', 'printf "%s" "DB_DATABASE=amis_legacy is forbidden" > docs/x.txt'],
+  ['allow', 'push a task branch', 'git push origin task/x'],
+  ['allow', 'db:show on the fake db', 'php artisan db:show'],
+  ['allow', 'plain listing', 'ls -la'],
+];
+let shapeTotal = 0;
+for (const [expected, name, cmd] of shellCases) {
+  for (const [shape, make] of Object.entries(shapes)) {
+    const got = run(make(cmd));
+    const ok = got === expected;
+    shapeTotal++;
+    console.log(`${ok ? 'PASS' : 'FAIL'} [${expected}] ${name} (${shape})`);
+    if (!ok) { console.log(`       got: ${got}`); fail++; } else pass++;
+  }
+}
+const extra = (name, ok, detail = '') => { shapeTotal++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); if (!ok) { console.log(`       ${detail}`); fail++; } else pass++; };
+// self-check 1: a blocked command is denied under every shape (not just by the Bash path)
+for (const [expected, name, cmd] of shellCases.filter((c) => c[0] === 'deny')) extra(`self-check: "${name}" is denied by all ${Object.keys(shapes).length} shapes`, Object.values(shapes).every((m) => run(m(cmd)) === 'deny'));
+// self-check 2: the harmless JSON for a push to master is denied for fastsh (only fed to the hook, never run)
+extra('self-check: fastsh git push origin master is denied', run({ tool_name: 'mcp__fastsh__run', tool_input: { cmd: 'git push origin master' } }) === 'deny');
+// self-check 3: nothing to check, or unreadable input, is allowed exactly as the Bash path allows it
+extra('fastsh call without any string content is allowed', run({ tool_name: 'mcp__fastsh__session', tool_input: { action: 'list' , n: 3 } }) === 'allow');
+extra('fastsh call with no tool_input is allowed', run({ tool_name: 'mcp__fastsh__run' }) === 'allow');
+extra('unparsable input is allowed (same as the Bash path)', run('not json {') === 'allow');
+extra('a deny in a later value wins over an ask in an earlier value', run({ tool_name: 'mcp__fastsh__run_batch', tool_input: { cmds: ['git push origin feature', 'git push --force origin task/x'] } }) === 'deny');
+extra('an ask stays an ask for fastsh: push to an unlisted branch', run({ tool_name: 'mcp__fastsh__run', tool_input: { cmd: 'git push origin feature' } }) === 'ask');
+extra('non-shell tool names with a command field are not inspected (Read)', run({ tool_name: 'Read', tool_input: { command: 'git push origin master', file_path: 'docs/a.md' } }) === 'allow');
+extra('secret file path is still blocked for Read', run({ tool_name: 'Read', tool_input: { file_path: 'C:/proj/.env' } }) === 'deny');
+console.log(`\n${pass}/${cases.length + shapeTotal} passed${fail ? ` — ${fail} FAILED` : ''}`);
 if (fail) process.exit(1);

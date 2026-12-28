@@ -1,5 +1,9 @@
 // PreToolUse guard: blocks secrets access and dangerous commands, asks before risky ones.
 // Reads the hook JSON from stdin. Prints a JSON decision. Never prints file contents.
+// Shell rules apply to EVERY shell tool: `Bash` (input.command) and every `mcp__fastsh__*` tool. For fastsh the rules run on each
+// string value found anywhere in the tool input (recursively), so a renamed or new field cannot bypass them; a deny from any value wins
+// over an ask. A fastsh call with no string content is allowed (nothing to check). Real-database targets (amis_v2_real, amis_legacy,
+// --env=real, .env.real) are blocked when a command USES them; commit messages, PR text and echo/printf that only mention them are allowed.
 import { readFileSync } from 'node:fs';
 
 let input = {};
@@ -28,8 +32,40 @@ if (['Read', 'Edit', 'Write', 'MultiEdit'].includes(tool) && path) {
   }
 }
 
-if (tool === 'Bash') {
-  const cmd = String(ti.command || '');
+const ALLOW = Symbol('allow');
+const stringsOf = (v, depth = 0) => (typeof v === 'string' ? [v] : depth > 12 || v === null || typeof v !== 'object' ? [] : Object.values(v).flatMap((x) => stringsOf(x, depth + 1)));
+
+/** Split on && || ; | and newlines that are outside quotes, so quoted text (commit messages, PR bodies) stays inside one segment. */
+function topLevelSegments(cmd) {
+  const out = [];
+  let cur = '';
+  let q = '';
+  for (let i = 0; i < cmd.length; i++) {
+    const c = cmd[i];
+    if (q) { cur += c; if (c === q) q = ''; continue; }
+    if (c === '"' || c === "'") { q = c; cur += c; continue; }
+    if (c === ';' || c === '|' || c === '\n' || (c === '&' && cmd[i + 1] === '&')) { out.push(cur); cur = ''; if (c === '&' || (c === '|' && cmd[i + 1] === '|')) i++; continue; }
+    cur += c;
+  }
+  out.push(cur);
+  return out.map((x) => x.trim()).filter(Boolean);
+}
+const REAL_DB = 'amis_v2_real|amis_legacy';
+const realTarget = [
+  new RegExp(`--database[= ]\\s*["']?(${REAL_DB})\\b`, 'i'),
+  new RegExp(`\\bDB_DATABASE=["']?(${REAL_DB})\\b`, 'i'),
+  new RegExp(`\\b(mysql|mariadb|mysqldump|mariadb-dump|mysqladmin|mysqlcheck)(\\.exe)?\\b[^|&;\\n]*\\b(${REAL_DB})\\b`, 'i'),
+  /--env[= ]\s*["']?real\b/i,
+  /\bAPP_ENV=["']?real\b/i,
+];
+const isTextOnly = (seg) => /^(git\s+commit|gh\s+(pr|issue)\s+\w+|echo|printf)\b/.test(seg);
+
+function commandRules(cmd) {
+  const decide = (decision, reason) => { throw { decision, reason }; };
+  for (const seg of topLevelSegments(cmd)) {
+    if (isTextOnly(seg)) continue;
+    if (realTarget.some((re) => re.test(seg))) decide('deny', 'Real databases and the real environment (amis_v2_real, amis_legacy, --env=real) are off limits. Only amis_v2 and amis_v2_test.');
+  }
   const deny = [
     [/\.env(?!\.example)\b/, 'Commands touching .env are blocked. Ask the human to change secrets.'],
     [/\b(migrate:fresh|migrate:reset|db:wipe)\b/, 'Destructive database commands are blocked.'],
@@ -47,7 +83,7 @@ if (tool === 'Bash') {
   }
   if (/\bgit\s+push\b/.test(cmd)) {
     if (/(\s|:|refs\/heads\/)(master|main)(\s|$)/.test(cmd)) decide('deny', 'Claude never pushes to master/main. Push a task/ branch and open a PR; the human merges.');
-    if (/^\s*git\s+push\s+(-u\s+)?origin\s+task\/[\w.-]+\s*$/.test(cmd)) process.exit(0);
+    if (/^\s*git\s+push\s+(-u\s+)?origin\s+task\/[\w.-]+\s*$/.test(cmd)) throw ALLOW;
     decide('ask', 'Push that is not "git push origin task/<name>". Confirm where it goes.');
   }
   if (/\bgh\s+pr\s+(merge|review)\b|\bgh\s+api\b.*\/merge\b/.test(cmd)) decide('deny', 'Only the human approves or merges pull requests.');
@@ -122,5 +158,19 @@ if (tool === 'Bash') {
       }
     }
   }
+}
+
+if (tool === 'Bash' || tool.startsWith('mcp__fastsh__')) {
+  const values = tool === 'Bash' ? [String(ti.command || '')] : stringsOf(ti);
+  let ask = null;
+  for (const v of values) {
+    try { commandRules(v); } catch (e) {
+      if (e === ALLOW) continue;
+      if (!e || !e.decision) throw e;
+      if (e.decision === 'deny') decide('deny', e.reason);
+      ask ??= e;
+    }
+  }
+  if (ask) decide(ask.decision, ask.reason);
 }
 process.exit(0);
