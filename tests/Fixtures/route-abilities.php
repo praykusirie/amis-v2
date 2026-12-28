@@ -36,7 +36,7 @@ return [
         'verification.verify' => ['kind' => 'exempt', 'reason' => 'signed URL; covered by Auth/EmailVerificationTest'],
 
         // self-service (any signed-in user)
-        'dashboard' => $self, 'logout' => $self, 'verification.notice' => $self, 'verification.send' => $self,
+        'dashboard' => $self, 'search.index' => $self, 'logout' => $self, 'verification.notice' => $self, 'verification.send' => $self,
         'password.confirm' => $self, 'password.confirm.store' => $self,
         'appearance' => $self, 'password.edit' => $self, 'password.update' => $self,
         'profile.edit' => $self, 'profile.update' => $self, 'profile.photo.update' => $self, 'profile.photo.destroy' => $self,
