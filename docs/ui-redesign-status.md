@@ -9,4 +9,4 @@ Direction (changed 2026-12-28): the owner dropped the Notion look as too plain. 
 | School Setup (sections, year groups, classes, academic years and terms, school profile) | Option 3 for School Setup home, option 1 for list pages (chosen 2026-12-28) | none yet | Chosen, build plan awaiting owner approval. Notion options were dropped; Preskool-style, flat, no shadows, brand red. |
 | Students, Attendance, Marks, Report cards, Parent dashboard | not started | | |
 
-Next: owner picks an option for School Setup, then build it in small PRs and tick this table.
+Design spec from a measured study of the reference demo: /mnt/project-files/findings/preskool-design-spec-2026-12-28.md (fonts, sizes, spacing, header, breadcrumb, cards, tables, six page patterns). Next: owner approves the build plan (PR 1 shared pieces and School Setup home, PR 2 list pages), then build.
