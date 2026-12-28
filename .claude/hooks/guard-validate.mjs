@@ -82,6 +82,7 @@ const run = (input) => {
 };
 const shapes = {
   'Bash command': (c) => ({ tool_name: 'Bash', tool_input: { command: c } }),
+  'PowerShell command': (c) => ({ tool_name: 'PowerShell', tool_input: { command: c, description: 'check', timeout: 1000 } }),
   'fastsh run cmd': (c) => ({ tool_name: 'mcp__fastsh__run', tool_input: { cmd: c, cwd: 'C:/proj' } }),
   'fastsh run_batch cmds[]': (c) => ({ tool_name: 'mcp__fastsh__run_batch', tool_input: { cwd: 'C:/proj', cmds: ['ls', c] } }),
   'fastsh run_batch jobs[].cmd': (c) => ({ tool_name: 'mcp__fastsh__run_batch', tool_input: { jobs: [{ id: 'a', cmd: c }] } }),
@@ -109,6 +110,9 @@ const shellCases = [
   ['deny', 'real DB: mysqldump', 'mysqldump amis_legacy > out.sql'],
   ['deny', 'real DB: --env=real', 'php artisan migrate --env=real'],
   ['deny', 'real DB: APP_ENV=real', 'APP_ENV=real php artisan about'],
+  ['deny', 'PowerShell Remove-Item -Recurse', 'Remove-Item storage/app -Recurse -Force'],
+  ['deny', 'PowerShell $env:DB_DATABASE real', "$env:DB_DATABASE='amis_legacy'; php artisan tinker"],
+  ['deny', 'PowerShell $env:APP_ENV real', "$env:APP_ENV='real'; php artisan about"],
   ['deny', 'real DB after a commit in a chain', 'git commit -m "x" && php artisan migrate --database=amis_v2_real'],
   ['allow', 'commit message names amis_v2_real', 'git commit -m "docs: never query amis_v2_real or amis_legacy; mysql is off limits"'],
   ['allow', 'commit message with a semicolon and flag text', 'git commit -m "note: run mysql; then --database=amis_legacy is forbidden"'],
@@ -118,6 +122,8 @@ const shellCases = [
   ['allow', 'push a task branch', 'git push origin task/x'],
   ['allow', 'db:show on the fake db', 'php artisan db:show'],
   ['allow', 'plain listing', 'ls -la'],
+  ['allow', 'PowerShell listing', 'git status; Get-ChildItem docs'],
+  ['allow', 'PowerShell Write-Output naming a real db', 'Write-Output "amis_v2_real is off limits"'],
 ];
 let shapeTotal = 0;
 for (const [expected, name, cmd] of shellCases) {

@@ -90,7 +90,7 @@ publish; email/SMS dispatch with logs and retries; signed parent download links.
 - [ ] 4d Approval, publish, card lock (replaces `ReleaseGuard`), `ParentResults::visibleTermIds`, `ParentReportCards`.
 - [ ] 4e Email dispatch, failed list, signed expiring links.
 - [ ] 4f Import held remarks (after Term 2).
-- [ ] chore guard-fastsh: `guard.mjs` applies its Bash rules to every `mcp__fastsh__*` tool (all string values of the input, recursively), plus a real-database deny (amis_v2_real, amis_legacy, --env=real); matcher widened; 251 table-driven checks over six input shapes.
+- [ ] chore guard-fastsh: `guard.mjs` applies its Bash rules to `PowerShell` and every `mcp__fastsh__*` tool (all string values of the input, recursively), plus a real-database deny (amis_v2_real, amis_legacy, --env=real); matcher widened; 318 table-driven checks over seven input shapes.
 
 ## Phase 5 – Attendance (1 week)
 Reception dashboard with day/week/month views. All-classes snapshot per date: students, present,

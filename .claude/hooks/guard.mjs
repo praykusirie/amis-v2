@@ -1,6 +1,6 @@
 // PreToolUse guard: blocks secrets access and dangerous commands, asks before risky ones.
 // Reads the hook JSON from stdin. Prints a JSON decision. Never prints file contents.
-// Shell rules apply to EVERY shell tool: `Bash` (input.command) and every `mcp__fastsh__*` tool. For fastsh the rules run on each
+// Shell rules apply to EVERY shell tool: `Bash` (input.command), `PowerShell` and every `mcp__fastsh__*` tool. For those two the rules run on each
 // string value found anywhere in the tool input (recursively), so a renamed or new field cannot bypass them; a deny from any value wins
 // over an ask. A fastsh call with no string content is allowed (nothing to check). Real-database targets (amis_v2_real, amis_legacy,
 // --env=real, .env.real) are blocked when a command USES them; commit messages, PR text and echo/printf that only mention them are allowed.
@@ -160,8 +160,8 @@ function commandRules(cmd) {
   }
 }
 
-if (tool === 'Bash' || tool.startsWith('mcp__fastsh__')) {
-  const values = tool === 'Bash' ? [String(ti.command || '')] : stringsOf(ti);
+if (tool === 'Bash' || tool === 'PowerShell' || tool.startsWith('mcp__fastsh__')) {
+  const values = tool === 'Bash' ? [String(ti.command || '')] : stringsOf(ti); // PowerShell and fastsh: every string value
   let ask = null;
   for (const v of values) {
     try { commandRules(v); } catch (e) {
