@@ -1,4 +1,6 @@
 import { indicators } from '@/components/assessment/cell-indicators';
+import { GridViewChips } from '@/components/assessment/grid-view-chips';
+import { RowProgress } from '@/components/assessment/row-progress';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { SelectField } from '@/components/form/select-field';
@@ -9,15 +11,18 @@ import { StatCard } from '@/components/stat-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useGridView } from '@/hooks/use-grid-view';
 import { useOwnVisit } from '@/hooks/use-own-visit';
 import AppLayout from '@/layouts/app-layout';
+import { downloadCsv } from '@/lib/csv';
 import { formatDateTime } from '@/lib/dates';
+import { completion } from '@/lib/grid-progress';
 import { postRatings } from '@/lib/marks-api';
 import { cellKey, cellsToSend, hasUnsaved, initRatings, pendingKeys, ratingsReducer, type RatingsState, type ServerRating } from '@/lib/ratings-grid';
 import { type BreadcrumbItem } from '@/types';
 import { type CpaPageProps } from '@/types/assessment';
 import { Head } from '@inertiajs/react';
-import { CircleAlert, ClipboardList, Lock, Save, Users } from 'lucide-react';
+import { CircleAlert, ClipboardList, Download, Lock, Save, Users } from 'lucide-react';
 import { useEffect, useReducer, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'CPA ratings', href: '/assessment/cpa' }];
@@ -103,6 +108,12 @@ function Sheet({ props }: { props: CpaPageProps }) {
     const [selected, setSelected] = useState<string | null>(null);
     const [confirm, setConfirm] = useState<'cell' | 'grid' | null>(null);
     const { dialog } = useUnsavedChanges(hasUnsaved(state));
+    const columnIds = grid.columns.map((c) => c.id);
+    const gv = useGridView(
+        state.cells,
+        grid.students.map((s) => s.id),
+        columnIds,
+    );
 
     const target = { level_term_id: term?.id, class_id: selection.class_id, subject_id: selection.subject_id };
 
@@ -167,6 +178,22 @@ function Sheet({ props }: { props: CpaPageProps }) {
     const selectedName = selected ? `${names[Number(selected.split(':')[0])]}, ${labels[Number(selected.split(':')[1])]}` : '';
 
     const totalCells = grid.students.length * grid.columns.length;
+
+    function exportClass() {
+        downloadCsv(
+            'cpa-ratings.csv',
+            ['Admission number', 'Student', ...grid.columns.map((c) => c.name)],
+            grid.students.map((s) => [
+                s.admission_number,
+                s.name,
+                ...grid.columns.map((c) => {
+                    const stored = state.cells[cellKey(s.id, c.id)]?.stored;
+
+                    return stored == null ? '' : (levels[stored] ?? '');
+                }),
+            ]),
+        );
+    }
     const saveLabel = state.inFlight ? 'Saving…' : unsaved ? 'Not saved yet' : 'All saved';
 
     return (
@@ -227,6 +254,13 @@ function Sheet({ props }: { props: CpaPageProps }) {
                 </div>
             )}
 
+            <div className="flex flex-wrap items-center gap-3">
+                <GridViewChips view={gv.view} onChange={gv.select} counts={gv.counts} missingLabel="Missing ratings" />
+                <Button variant="outline" className="max-md:h-11 sm:ml-auto" onClick={exportClass}>
+                    <Download className="me-2 size-4" aria-hidden /> Export class
+                </Button>
+            </div>
+
             <div className="bg-card relative overflow-x-auto rounded-xl border">
                 <table className="w-full min-w-max border-collapse text-sm">
                     <thead>
@@ -243,51 +277,54 @@ function Sheet({ props }: { props: CpaPageProps }) {
                         </tr>
                     </thead>
                     <tbody>
-                        {grid.students.map((s) => (
-                            <tr key={s.id} className="border-t">
-                                <th scope="row" className="bg-background sticky left-0 z-10 px-3 py-1 text-left font-normal">
-                                    <span className="block">{s.name}</span>
-                                    <span className="text-muted-foreground text-xs">{s.admission_number}</span>
-                                </th>
-                                {grid.columns.map((c) => {
-                                    const key = cellKey(s.id, c.id);
-                                    const cell = state.cells[key];
-                                    const ind = indicators[cell.status];
+                        {grid.students
+                            .filter((s) => gv.shows(s.id))
+                            .map((s) => (
+                                <tr key={s.id} className="border-t">
+                                    <th scope="row" className="bg-background sticky left-0 z-10 px-3 py-1 text-left font-normal">
+                                        <span className="block">{s.name}</span>
+                                        <span className="text-muted-foreground text-xs">{s.admission_number}</span>
+                                        <RowProgress {...completion(state.cells, s.id, columnIds)} />
+                                    </th>
+                                    {grid.columns.map((c) => {
+                                        const key = cellKey(s.id, c.id);
+                                        const cell = state.cells[key];
+                                        const ind = indicators[cell.status];
 
-                                    return (
-                                        <td key={c.id} className="px-1 py-1">
-                                            <div className="flex items-center gap-1">
-                                                <Select
-                                                    value={cell.option === null ? '' : String(cell.option)}
-                                                    disabled={readOnly}
-                                                    onValueChange={(v) => dispatch({ type: 'choose', key, option: Number(v) })}
-                                                >
-                                                    <SelectTrigger
-                                                        className="h-11 min-w-36 flex-1"
-                                                        aria-label={`${s.name}, ${c.name}`}
-                                                        aria-invalid={cell.status === 'error' || cell.status === 'conflict'}
-                                                        onFocus={() => setSelected(key)}
+                                        return (
+                                            <td key={c.id} className="px-1 py-1">
+                                                <div className="flex items-center gap-1">
+                                                    <Select
+                                                        value={cell.option === null ? '' : String(cell.option)}
+                                                        disabled={readOnly}
+                                                        onValueChange={(v) => dispatch({ type: 'choose', key, option: Number(v) })}
                                                     >
-                                                        <SelectValue placeholder="Not rated" />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {grid.options.map((o) => (
-                                                            <SelectItem key={o.id} value={String(o.id)}>
-                                                                {o.label}
-                                                            </SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
-                                                <span className={`inline-flex w-5 justify-center ${ind?.tone ?? ''}`} title={ind?.label}>
-                                                    {ind?.icon}
-                                                    <span className="sr-only">{ind?.label}</span>
-                                                </span>
-                                            </div>
-                                        </td>
-                                    );
-                                })}
-                            </tr>
-                        ))}
+                                                        <SelectTrigger
+                                                            className="h-11 min-w-36 flex-1"
+                                                            aria-label={`${s.name}, ${c.name}`}
+                                                            aria-invalid={cell.status === 'error' || cell.status === 'conflict'}
+                                                            onFocus={() => setSelected(key)}
+                                                        >
+                                                            <SelectValue placeholder="Not rated" />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            {grid.options.map((o) => (
+                                                                <SelectItem key={o.id} value={String(o.id)}>
+                                                                    {o.label}
+                                                                </SelectItem>
+                                                            ))}
+                                                        </SelectContent>
+                                                    </Select>
+                                                    <span className={`inline-flex w-5 justify-center ${ind?.tone ?? ''}`} title={ind?.label}>
+                                                        {ind?.icon}
+                                                        <span className="sr-only">{ind?.label}</span>
+                                                    </span>
+                                                </div>
+                                            </td>
+                                        );
+                                    })}
+                                </tr>
+                            ))}
                     </tbody>
                 </table>
             </div>
