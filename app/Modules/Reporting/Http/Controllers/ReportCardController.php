@@ -10,6 +10,7 @@ use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Student;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Services\AuditService;
 use App\Modules\Reporting\Actions\GenerateReportCardAction;
 use App\Modules\Reporting\Http\Requests\GenerateReportCardRequest;
 use App\Modules\Reporting\Models\ReportAsset;
@@ -95,6 +96,9 @@ class ReportCardController extends Controller
     {
         $this->authorize('view', $card);
         abort_unless($card->render_state === 'ready' && $card->pdf_path !== null, 404);
+        AuditService::log(request()->user(), 'report_card.pdf_downloaded', ReportCard::class, $card->id, null, [
+            'student_id' => $card->student_id, 'level_term_id' => $card->level_term_id, 'version' => $card->version,
+        ]);
 
         return Storage::disk(ReportAsset::DISK)->download($card->pdf_path, 'report-card-v'.$card->version.'.pdf', ['Cache-Control' => 'private, no-store']);
     }

@@ -1,0 +1,475 @@
+<?php
+
+namespace Tests\Feature\Reporting;
+
+use App\Models\User;
+use App\Modules\Assessment\Models\NumericScore;
+use App\Modules\Assessment\Models\ReportComment;
+use App\Modules\Assessment\Services\ResolveTermScheme;
+use App\Modules\Core\Models\AuditEvent;
+use App\Modules\Core\Models\SchoolClass;
+use App\Modules\Core\Models\Section;
+use App\Modules\Core\Models\Setting;
+use App\Modules\Core\Models\Student;
+use App\Modules\Reporting\Actions\StartClassBatchAction;
+use App\Modules\Reporting\Jobs\GenerateClassReportCardsJob;
+use App\Modules\Reporting\Models\ReportCard;
+use App\Modules\Reporting\Models\ReportCardBatch;
+use App\Modules\Reporting\Models\ReportCardTerm;
+use Database\Seeders\ReportingSeeder;
+use Illuminate\Contracts\Bus\Dispatcher;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use Tests\Support\ReportsWorld;
+use Tests\TestCase;
+
+/** 4c-R14 to R20 and the access, audit, purge, throttle and lock rules for class generation. The queue is faked: each test runs the job chunks by hand. */
+class ReportCardBatchesTest extends TestCase
+{
+    use RefreshDatabase;
+    use ReportsWorld;
+
+    private User $admin;
+
+    private SchoolClass $class;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->worldSetUp();
+        $this->seed(ReportingSeeder::class);
+        Storage::fake('private');
+        Queue::fake();
+        $this->openCards();
+        app(ResolveTermScheme::class)->createForTerm($this->term, 'test');
+        $this->admin = $this->makeUser('admin');
+        $this->class = $this->classOf('Year 10');
+    }
+
+    /** @return list<Student> pupils of Year 10 who each have marks in one subject */
+    private function pupils(int $n, bool $marks = true): array
+    {
+        $physics = $this->makeSubject('Physics');
+        $out = [];
+        for ($i = 1; $i <= $n; $i++) {
+            $s = $this->enrolStudent($this->class);
+            $s->update(['first_name' => "Pupil{$i}", 'last_name' => "Test{$i}"]);
+            if ($marks) {
+                $this->allMarks($s, $physics, 70 + $i);
+            }
+            $out[] = $s;
+        }
+
+        return $out;
+    }
+
+    private function start(?User $by = null, ?SchoolClass $class = null): ReportCardBatch
+    {
+        return app(StartClassBatchAction::class)->execute($by ?? $this->admin, $class ?? $this->class, $this->term);
+    }
+
+    /** One run of the job, in this process (the faked queue would only record a dispatchSync). */
+    private function chunk(ReportCardBatch $batch, int $budget = 25): void
+    {
+        app(Dispatcher::class)->dispatchNow(new GenerateClassReportCardsJob($batch->id, $budget));
+    }
+
+    /** Runs job chunks until the batch is no longer queued or running. Returns the number of chunks. */
+    private function drain(ReportCardBatch $batch, int $budget = 25): int
+    {
+        $chunks = 0;
+        while ($batch->fresh()->isActive() && $chunks < 200) {
+            $this->chunk($batch, $budget);
+            $chunks++;
+        }
+
+        return $chunks;
+    }
+
+    /** @return list<string> */
+    private function zipNames(ReportCardBatch $batch): array
+    {
+        $zip = new \ZipArchive;
+        $zip->open(Storage::disk('private')->path((string) $batch->fresh()->zip_path));
+        $names = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $names[] = $zip->getNameIndex($i);
+        }
+        $zip->close();
+        sort($names);
+
+        return $names;
+    }
+
+    private function mix(Student $student): void
+    {
+        $this->score($student, $this->makeSubject('Physics'), 'cl1', 70);
+        $this->score($student, $this->makeSubject('Physics'), 'midterm', 60, null, 'A-Level');
+    }
+
+    public function test_4c_r14_the_job_stops_after_its_budget_and_requeues_from_the_cursor(): void
+    {
+        $pupils = $this->pupils(3);
+        $batch = $this->start();
+        Queue::assertPushed(GenerateClassReportCardsJob::class, 1);
+
+        $this->chunk($batch, 0);
+        $this->assertSame($pupils[0]->id, (int) $batch->fresh()->cursor);
+        $this->assertSame(1, $batch->fresh()->items()->where('state', 'done')->count());
+        Queue::assertPushed(GenerateClassReportCardsJob::class, 2);
+
+        $chunks = $this->drain($batch, 0);
+
+        $this->assertSame(3, $chunks, 'two more cards, then the run that finds nothing left and builds the zip');
+        $this->assertSame(['done', 3, 3, 0], [$batch->fresh()->status, $batch->fresh()->total, $batch->fresh()->done, $batch->fresh()->failed]);
+        $this->assertSame(3, ReportCard::count());
+        $this->assertCount(3, $this->zipNames($batch));
+    }
+
+    public function test_4c_r15_a_card_that_fails_is_recorded_with_a_code_and_the_class_continues(): void
+    {
+        $pupils = $this->pupils(3);
+        $this->mix($pupils[1]);
+        $batch = $this->start();
+        $this->drain($batch);
+
+        $item = $batch->items()->where('student_id', $pupils[1]->id)->firstOrFail();
+        $this->assertSame(['failed', 'mixed_versions'], [$item->state, $item->failure_code]);
+        $this->assertSame(['done', 2, 1], [$batch->fresh()->status, $batch->fresh()->done, $batch->fresh()->failed]);
+        $this->assertSame(0, ReportCard::where('student_id', $pupils[1]->id)->count());
+        $this->assertSame(2, $batch->items()->where('state', 'done')->count());
+    }
+
+    public function test_4c_r16_retry_touches_only_the_failed_cards(): void
+    {
+        $pupils = $this->pupils(3);
+        $this->mix($pupils[1]);
+        $batch = $this->start();
+        $this->drain($batch);
+        $before = ReportCard::orderBy('id')->get()->map(fn ($c) => [$c->id, $c->version, $c->updated_at->toIso8601String()])->all();
+        $this->travel(5)->minutes();
+
+        $this->actingAs($this->admin)->post("/reports/cards/batches/{$batch->uuid}/retry")->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(['queued', 0, 1], [$batch->fresh()->status, (int) $batch->fresh()->cursor, $batch->items()->where('state', 'pending')->count()]);
+        // Still broken: the retry fails again for the same pupil only.
+        $this->drain($batch);
+        $this->assertSame(1, $batch->fresh()->failed);
+
+        NumericScore::where('student_id', $pupils[1]->id)->where('scheme_component_id', $this->componentId('midterm', 'A-Level'))->delete();
+        $this->allMarks($pupils[1], $this->makeSubject('Physics'), 75);
+        $this->actingAs($this->admin)->post("/reports/cards/batches/{$batch->uuid}/retry")->assertRedirect();
+        $this->drain($batch);
+
+        $this->assertSame(['done', 3, 0], [$batch->fresh()->status, $batch->fresh()->done, $batch->fresh()->failed]);
+        $after = ReportCard::whereIn('id', array_column($before, 0))->orderBy('id')->get()->map(fn ($c) => [$c->id, $c->version, $c->updated_at->toIso8601String()])->all();
+        $this->assertSame($before, $after, 'cards that were done are not touched');
+        $this->assertSame(3, ReportCard::count());
+        $this->assertSame(2, AuditEvent::where('action', 'report_card.batch_retried')->count());
+    }
+
+    public function test_a_retry_with_nothing_to_retry_or_while_the_run_is_going_is_refused(): void
+    {
+        $this->pupils(1);
+        $batch = $this->start();
+        $this->actingAs($this->admin)->post("/reports/cards/batches/{$batch->uuid}/retry")->assertSessionHasErrors('batch');
+        $this->drain($batch);
+        $this->actingAs($this->admin)->post("/reports/cards/batches/{$batch->uuid}/retry")->assertSessionHasErrors('batch');
+    }
+
+    public function test_4c_r17_a_rerun_with_unchanged_data_writes_no_new_version_and_a_changed_setting_does(): void
+    {
+        $this->pupils(2);
+        $first = $this->start();
+        $this->drain($first);
+        $this->assertSame(2, ReportCard::count());
+
+        $second = $this->start();
+        $this->drain($second);
+        $this->assertSame(2, ReportCard::count());
+        $this->assertSame(2, $second->items()->where('unchanged', true)->count());
+        $this->assertSame(2, $second->fresh()->done);
+
+        Setting::where('key', 'reports.secondary_head_name')->update(['value' => 'Mr. Changed']);
+        $third = $this->start();
+        $this->drain($third);
+        $this->assertSame(4, ReportCard::count());
+        $this->assertSame([2, 2], [ReportCard::where('version', 2)->count(), $third->items()->where('unchanged', false)->count()]);
+    }
+
+    public function test_4c_r18_the_zip_holds_only_this_classes_ready_cards_and_drafts_are_marked(): void
+    {
+        $pupils = $this->pupils(3);
+        $pupils[0]->update(['admission_number' => 'ZZ-0001', 'first_name' => 'Zuberi-Q', 'last_name' => "O'Neil Mwangi"]);
+        $this->mix($pupils[2]);
+        $other = $this->enrolStudent($this->classOf('Year 11'));
+        $this->allMarks($other, $this->makeSubject('Physics'), 90);
+        $otherBatch = $this->start(null, $this->classOf('Year 11'));
+        $this->drain($otherBatch);
+
+        $batch = $this->start();
+        $this->drain($batch);
+
+        $names = $this->zipNames($batch);
+        $this->assertCount(2, $names);
+        $this->assertContains('DRAFT_ZZ0001_ZuberiQONeilMwangi.pdf', $names);
+        $this->assertSame([2, 2], [$batch->fresh()->zip_files, $batch->fresh()->zip_drafts]);
+        foreach ($names as $name) {
+            $this->assertMatchesRegularExpression('/^DRAFT_[A-Za-z0-9]+_[A-Za-z0-9]+\.pdf$/', $name);
+            $this->assertStringNotContainsString((string) $other->admission_number, $name);
+        }
+        $this->assertStringStartsWith('report-cards/zips/', $batch->fresh()->zip_path);
+        $this->assertTrue($batch->fresh()->zip_expires_at->between(now()->addDays(6), now()->addDays(7)->addMinute()));
+    }
+
+    public function test_a_released_term_makes_final_cards_without_the_draft_prefix(): void
+    {
+        $this->pupils(1);
+        $this->release();
+        $batch = $this->start();
+        $this->drain($batch);
+
+        $this->assertSame(0, $batch->fresh()->zip_drafts);
+        $this->assertDoesNotMatchRegularExpression('/DRAFT/', implode(',', $this->zipNames($batch)));
+    }
+
+    public function test_4c_r19_the_zip_is_served_only_through_the_policy_and_only_while_it_lives(): void
+    {
+        $this->pupils(2);
+        $batch = $this->start();
+        $this->drain($batch);
+        $url = "/reports/cards/batches/{$batch->uuid}/zip";
+        $homeroom = $this->makeUser('homeroom_teacher', 'igcse');
+        $this->makeHomeroom($homeroom, $this->class);
+        $other = $this->makeUser('homeroom_teacher', 'igcse');
+        $this->makeHomeroom($other, $this->classOf('Year 11'));
+
+        auth()->logout();
+        $this->get($url)->assertRedirect('/login');
+        $this->actingAs($other)->get($url)->assertForbidden();
+        $this->actingAs($this->makeUser('subject_teacher', 'igcse'))->get($url)->assertForbidden();
+        $this->actingAs($this->makeUser('admission_officer'))->get($url)->assertForbidden();
+        $this->actingAs($homeroom)->get($url)->assertOk()->assertHeader('Content-Type', 'application/zip')->assertHeader('Cache-Control', 'no-store, private');
+
+        $audit = AuditEvent::where('action', 'report_card.zip_downloaded')->firstOrFail();
+        $this->assertSame(['class_id' => $this->class->id, 'level_term_id' => $this->term->id, 'files' => 2], $audit->after_json);
+
+        $this->travel(8)->days();
+        $this->actingAs($homeroom)->get($url)->assertStatus(410);
+        $this->actingAs($this->admin)->get($url)->assertStatus(410);
+    }
+
+    public function test_a_zip_of_another_class_is_forbidden_for_a_teacher_of_this_one(): void
+    {
+        $this->pupils(1);
+        $other = $this->enrolStudent($this->classOf('Year 11'));
+        $this->allMarks($other, $this->makeSubject('Physics'), 90);
+        $theirs = $this->start(null, $this->classOf('Year 11'));
+        $this->drain($theirs);
+        $homeroom = $this->makeUser('homeroom_teacher', 'igcse');
+        $this->makeHomeroom($homeroom, $this->class);
+
+        $this->actingAs($homeroom)->get("/reports/cards/batches/{$theirs->uuid}/zip")->assertForbidden();
+    }
+
+    public function test_the_download_route_is_throttled(): void
+    {
+        $this->pupils(1);
+        $batch = $this->start();
+        $this->drain($batch);
+        $this->travel(8)->days();
+        for ($i = 0; $i < 20; $i++) {
+            $this->actingAs($this->admin)->get("/reports/cards/batches/{$batch->uuid}/zip")->assertStatus(410);
+        }
+        $this->actingAs($this->admin)->get("/reports/cards/batches/{$batch->uuid}/zip")->assertStatus(429);
+    }
+
+    public function test_the_generate_route_is_throttled(): void
+    {
+        $this->pupils(1);
+        $body = ['class_id' => $this->class->id, 'term_id' => $this->term->term_id];
+        for ($i = 0; $i < 6; $i++) {
+            $this->actingAs($this->admin)->post('/reports/cards/batches', $body)->assertRedirect();
+        }
+        $this->actingAs($this->admin)->post('/reports/cards/batches', $body)->assertStatus(429);
+    }
+
+    public function test_access_matrix_for_a_class_run(): void
+    {
+        $this->pupils(1);
+        $body = ['class_id' => $this->class->id, 'term_id' => $this->term->term_id];
+        $homeroom = $this->makeUser('homeroom_teacher', 'igcse');
+        $this->makeHomeroom($homeroom, $this->class);
+        $assistant = $this->makeUser('assistant_teacher', 'igcse');
+        $this->makeHomeroom($assistant, $this->class, 'assistant');
+        $otherHomeroom = $this->makeUser('homeroom_teacher', 'igcse');
+        $this->makeHomeroom($otherHomeroom, $this->classOf('Year 11'));
+        $subject = $this->makeUser('subject_teacher', 'igcse');
+        $this->assignTeacher($subject, $this->class, $this->makeSubject('Physics'));
+        $granted = $this->makeUser('subject_teacher', 'igcse');
+        $granted->givePermissionTo('reports.generate');
+        $this->assignTeacher($granted, $this->class, $this->makeSubject('Physics'));
+
+        $allowed = [$homeroom, $assistant, $this->makeUser('head_of_secondary', 'igcse'), $this->makeUser('deputy_upper_secondary'), $this->admin, $this->makeUser('super_admin')];
+        $refused = [$otherHomeroom, $subject, $granted, $this->makeUser('admission_officer'), $this->makeUser('head_of_primary', 'primary'), $this->makeUser('deputy_lower_secondary')];
+
+        foreach ($refused as $user) {
+            $this->actingAs($user)->post('/reports/cards/batches', $body)->assertForbidden();
+        }
+        $this->assertSame(0, ReportCardBatch::count());
+        foreach ($allowed as $user) {
+            ReportCardBatch::query()->delete();
+            $this->actingAs($user)->post('/reports/cards/batches', $body)->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertSame(1, ReportCardBatch::count(), 'a batch for '.$user->roles->pluck('name')->first());
+        }
+    }
+
+    public function test_a_whole_section_is_for_heads_deputies_in_band_and_admins_only(): void
+    {
+        $this->pupils(1);
+        $body = ['class_id' => $this->class->id, 'term_id' => $this->term->term_id, 'scope' => 'section'];
+        $homeroom = $this->makeUser('homeroom_teacher', 'igcse');
+        $this->makeHomeroom($homeroom, $this->class);
+        foreach ([$homeroom, $this->makeUser('head_of_primary', 'primary'), $this->makeUser('deputy_lower_secondary'), $this->makeUser('subject_teacher', 'igcse'), $this->makeUser('admission_officer')] as $user) {
+            $this->actingAs($user)->post('/reports/cards/batches', $body)->assertForbidden();
+        }
+        $this->assertSame(0, ReportCardBatch::count());
+
+        $classes = SchoolClass::whereIn('year_group_id', Section::where('code', 'igcse')->firstOrFail()->yearGroups()->select('id'))->count();
+        $this->actingAs($this->makeUser('head_of_secondary', 'igcse'))->post('/reports/cards/batches', $body)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame($classes, ReportCardBatch::count());
+        $this->assertSame(['section'], ReportCardBatch::pluck('scope')->unique()->all());
+
+        ReportCardBatch::query()->delete();
+        $this->actingAs($this->makeUser('deputy_upper_secondary'))->post('/reports/cards/batches', $body)->assertRedirect();
+        $this->assertSame($classes, ReportCardBatch::count());
+    }
+
+    public function test_two_clicks_on_generate_make_one_batch(): void
+    {
+        $this->pupils(2);
+        $first = $this->start();
+        $second = $this->start($this->makeUser('head_of_secondary', 'igcse'));
+
+        $this->assertSame($first->id, $second->id);
+        $this->assertSame(1, ReportCardBatch::count());
+        $this->assertSame(2, $first->items()->count());
+        Queue::assertPushed(GenerateClassReportCardsJob::class, 1);
+        $this->assertSame(1, AuditEvent::where('action', 'report_card.batch_queued')->count());
+    }
+
+    public function test_a_withdrawn_pupil_is_left_out_and_a_pupil_with_no_marks_is_a_draft_not_a_failure(): void
+    {
+        $this->pupils(1);
+        $blank = $this->enrolStudent($this->class);
+        $left = $this->enrolStudent($this->class, 'left');
+        $transferred = $this->enrolStudent($this->class, 'transferred');
+        $batch = $this->start();
+        $this->drain($batch);
+
+        $this->assertSame(2, $batch->fresh()->total);
+        $this->assertSame(0, $batch->items()->whereIn('student_id', [$left->id, $transferred->id])->count());
+        $item = $batch->items()->where('student_id', $blank->id)->firstOrFail();
+        $this->assertSame('done', $item->state);
+        $this->assertTrue($item->card->provisional);
+        $this->assertSame(2, $batch->fresh()->zip_files);
+    }
+
+    public function test_a_worker_killed_mid_run_is_picked_up_by_a_retry_after_ten_minutes(): void
+    {
+        $this->pupils(3);
+        $batch = $this->start();
+        $this->chunk($batch, 0);
+        $this->assertSame('running', $batch->fresh()->status);
+        $done = $batch->items()->where('state', 'done')->pluck('id')->all();
+
+        $this->actingAs($this->admin)->post("/reports/cards/batches/{$batch->uuid}/retry")->assertSessionHasErrors('batch');
+        $this->travel(11)->minutes();
+        $this->actingAs($this->admin)->post("/reports/cards/batches/{$batch->uuid}/retry")->assertSessionHasNoErrors();
+        $this->drain($batch);
+
+        $this->assertSame(['done', 3], [$batch->fresh()->status, $batch->fresh()->done]);
+        $this->assertSame(3, ReportCard::count());
+        $this->assertSame($done, $batch->items()->whereIn('id', $done)->pluck('id')->all());
+    }
+
+    public function test_the_term_closing_or_the_requester_losing_access_stops_the_run(): void
+    {
+        $this->pupils(2);
+        $batch = $this->start();
+        ReportCardTerm::query()->update(['mode' => 'closed']);
+        $this->drain($batch);
+        $this->assertSame(['failed', 'term_not_open', 0], [$batch->fresh()->status, $batch->fresh()->failure_code, ReportCard::count()]);
+
+        $this->openCards();
+        $head = $this->makeUser('homeroom_teacher', 'igcse');
+        $this->makeHomeroom($head, $this->class);
+        $second = $this->start($head);
+        $head->removeRole('homeroom_teacher');
+        $this->drain($second);
+        $this->assertSame(['failed', 'access_lost', 0], [$second->fresh()->status, $second->fresh()->failure_code, ReportCard::count()]);
+        $this->assertSame(2, AuditEvent::where('action', 'report_card.batch_failed')->count());
+    }
+
+    public function test_a_job_that_dies_marks_the_batch_failed_without_the_error_text(): void
+    {
+        $this->pupils(1);
+        $batch = $this->start();
+        (new GenerateClassReportCardsJob($batch->id))->failed(new \RuntimeException('Zuberi Mwangi 87%'));
+
+        $this->assertSame(['failed', 'job_failed'], [$batch->fresh()->status, $batch->fresh()->failure_code]);
+        $this->assertStringNotContainsString('Zuberi', json_encode(AuditEvent::all()->toArray()));
+    }
+
+    public function test_the_audit_keeps_ids_and_counts_never_names_marks_or_comments(): void
+    {
+        [$pupil] = $this->pupils(1);
+        $pupil->update(['first_name' => 'Zuberi', 'last_name' => 'Quentin']);
+        ReportComment::create(['student_id' => $pupil->id, 'level_term_id' => $this->term->id, 'class_teacher_notes' => 'Secretcomment about Zuberi']);
+        $batch = $this->start();
+        $this->drain($batch);
+        $this->actingAs($this->admin)->get("/reports/cards/batches/{$batch->uuid}/zip")->assertOk();
+        $this->actingAs($this->admin)->get('/reports/cards/'.ReportCard::firstOrFail()->id.'/pdf')->assertOk();
+
+        $log = json_encode(AuditEvent::all()->toArray());
+        foreach (['Zuberi', 'Quentin', 'Secretcomment', $pupil->admission_number] as $needle) {
+            $this->assertStringNotContainsString((string) $needle, $log);
+        }
+        $this->assertSame(['report_card.batch_queued', 'report_card.generated', 'report_card.batch_finished', 'report_card.zip_downloaded', 'report_card.pdf_downloaded'], AuditEvent::where('action', 'like', 'report_card.%')->orderBy('id')->pluck('action')->unique()->values()->all());
+    }
+
+    public function test_markup_in_a_comment_is_escaped_through_the_batch_path(): void
+    {
+        [$pupil] = $this->pupils(1);
+        ReportComment::create(['student_id' => $pupil->id, 'level_term_id' => $this->term->id, 'class_teacher_notes' => '<script>alert(1)</script> & more']);
+        $batch = $this->start();
+        $this->drain($batch);
+
+        $card = ReportCard::with('template')->firstOrFail();
+        $html = view($card->template->view, ['d' => $card->payload, 'img' => [], 'printedOn' => 'x', 'px' => 10])->render();
+        $this->assertStringNotContainsString('<script>', $html);
+        $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt; &amp; more', $html);
+    }
+
+    public function test_the_purge_deletes_expired_zips_keeps_live_ones_and_is_scheduled(): void
+    {
+        $this->pupils(1);
+        $old = $this->start();
+        $this->drain($old);
+        $oldPath = $old->fresh()->zip_path;
+        $this->travel(8)->days();
+        $this->openCards();
+        $live = $this->start(null, $this->class);
+        $this->drain($live);
+        $livePath = $live->fresh()->zip_path;
+
+        $this->artisan('report-cards:purge-zips')->assertSuccessful();
+
+        Storage::disk('private')->assertMissing($oldPath);
+        Storage::disk('private')->assertExists($livePath);
+        $this->assertNull($old->fresh()->zip_path);
+        $this->assertSame($livePath, $live->fresh()->zip_path);
+        $this->assertSame(1, AuditEvent::where('action', 'report_card.zips_purged')->count());
+        $this->artisan('schedule:list')->expectsOutputToContain('report-cards:purge-zips')->assertSuccessful();
+    }
+}

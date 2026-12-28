@@ -10,6 +10,7 @@ use App\Modules\Core\Models\Student;
 use App\Modules\Core\Services\AuditService;
 use App\Modules\Reporting\Jobs\RenderReportCardJob;
 use App\Modules\Reporting\Models\ReportCard;
+use App\Modules\Reporting\Models\ReportCardTerm;
 use App\Modules\Reporting\Support\CardDataBuilder;
 use App\Modules\Reporting\Support\CardException;
 use App\Modules\Reporting\Support\CardHash;
@@ -29,6 +30,25 @@ class GenerateReportCardAction
     /** @throws CardException */
     public function execute(User $actor, Student $student, LevelTerm $levelTerm): ReportCard
     {
+        $card = $this->prepare($actor, $student, $levelTerm);
+
+        $stuck = $card->render_state === 'rendering' && $card->updated_at->lt(now()->subMinutes(10));
+        if (in_array($card->render_state, ['queued', 'failed'], true) || $stuck) {
+            $card->update(['render_state' => 'queued', 'failure_code' => null]);
+            RenderReportCardJob::dispatch($card->id);
+        }
+
+        return $card;
+    }
+
+    /**
+     * Reads and stores the card version without queueing a render: the class batch draws it in the same run. `wasRecentlyCreated` tells whether
+     * a new version was written (false = the data hash was unchanged and the latest version came back).
+     *
+     * @throws CardException
+     */
+    public function prepare(User $actor, Student $student, LevelTerm $levelTerm): ReportCard
+    {
         Gate::forUser($actor)->authorize('generate', [ReportCard::class, $student, $levelTerm]);
 
         $levelTerm->loadMissing('term');
@@ -38,6 +58,10 @@ class GenerateReportCardAction
             throw new CardException('no_enrollment');
         }
         $yearGroup = $enrollment->schoolClass->yearGroup;
+        // No card for a term the admin has not opened for this section (Term 1 stays closed).
+        if (! ReportCardTerm::isOpen($levelTerm->id, (int) $yearGroup->section_id)) {
+            throw new CardException('term_not_open');
+        }
         $template = ResolveReportTemplate::for($yearGroup->section->code, $yearGroup->name);
 
         // Same rule as the Reports module: a section with a release row (freezing or released, even withdrawn) reads frozen results only.
@@ -67,12 +91,6 @@ class GenerateReportCardAction
 
             return $card;
         });
-
-        $stuck = $card->render_state === 'rendering' && $card->updated_at->lt(now()->subMinutes(10));
-        if (in_array($card->render_state, ['queued', 'failed'], true) || $stuck) {
-            $card->update(['render_state' => 'queued', 'failure_code' => null]);
-            RenderReportCardJob::dispatch($card->id);
-        }
 
         return $card;
     }

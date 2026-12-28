@@ -46,6 +46,7 @@ class ReportCardsTest extends TestCase
     {
         parent::setUp();
         $this->worldSetUp();
+        $this->openCards();
         $this->seed(ReportingSeeder::class);
         Storage::fake('private');
         CardPdf::$gdLoaded = null;

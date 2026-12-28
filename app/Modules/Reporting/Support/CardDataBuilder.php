@@ -135,7 +135,12 @@ class CardDataBuilder
     {
         $all = $provisional ? $this->calc->results($levelTerm->id, [$student->id]) : $this->calc->frozenResults($levelTerm->id, [$student->id]);
 
-        return $all[$student->id] ?? [];
+        $mine = $all[$student->id] ?? [];
+        if (collect($mine)->contains('mixed_versions', true)) {
+            throw new CardException('mixed_versions');
+        }
+
+        return $mine;
     }
 
     private function schemeVersion(LevelTerm $levelTerm, int $yearGroupId, string $entryKind): ?SchemeVersion
