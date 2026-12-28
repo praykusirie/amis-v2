@@ -3,6 +3,7 @@ import { SelectField } from '@/components/form/select-field';
 import { FileDropZone } from '@/components/imports/file-drop-zone';
 import { ImportStepper } from '@/components/imports/import-stepper';
 import { InlineSpinner } from '@/components/inline-spinner';
+import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import AppSidebarLayout from '@/layouts/app/app-sidebar-layout';
@@ -38,12 +39,13 @@ export default function ImportUpload({ classes }: Props) {
         <AppSidebarLayout breadcrumbs={[{ title: 'Import Students', href: route('imports.students.create') }]}>
             <Head title="Import Students" />
             <div className="mx-auto max-w-2xl p-4 sm:p-6">
+                <PageHeader title="Import Students" description="Upload a file, check it, review it, then import." />
                 <ImportStepper current="Upload" />
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
                             <Upload className="h-5 w-5" aria-hidden="true" />
-                            Import Students
+                            Choose a file
                         </CardTitle>
                         <CardDescription>
                             Upload a CSV or XLSX file. Max 5 MB, 2,000 rows.{' '}

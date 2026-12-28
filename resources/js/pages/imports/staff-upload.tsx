@@ -3,6 +3,7 @@ import ReasonField from '@/components/identity/reason-field';
 import { FileDropZone } from '@/components/imports/file-drop-zone';
 import { ImportStepper } from '@/components/imports/import-stepper';
 import { InlineSpinner } from '@/components/inline-spinner';
+import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import AppSidebarLayout from '@/layouts/app/app-sidebar-layout';
@@ -31,12 +32,13 @@ export default function StaffImportUpload() {
         <AppSidebarLayout breadcrumbs={[{ title: 'Import Staff', href: route('imports.staff.create') }]}>
             <Head title="Import Staff" />
             <div className="mx-auto max-w-2xl p-4 sm:p-6">
+                <PageHeader title="Import Staff" description="Upload a file, check it, review it, then import." />
                 <ImportStepper current="Upload" />
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
                             <Upload className="h-5 w-5" aria-hidden="true" />
-                            Import Staff
+                            Choose a file
                         </CardTitle>
                         <CardDescription>
                             Upload a CSV or XLSX file containing staff records. Max 5 MB.

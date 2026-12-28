@@ -38,9 +38,14 @@ class StudentLeaveRequestController extends Controller
         // Oldest pending first (work queue); decided requests newest first (history).
         $query->orderBy('created_at', $status === 'pending' ? 'asc' : 'desc')->orderBy('id');
 
+        // Counts follow the same visibility as the list, so a chip never shows a number the viewer cannot open.
+        $counts = collect(['pending', 'approved', 'rejected'])
+            ->mapWithKeys(fn (string $s) => [$s => StudentLeaveRequest::query()->visibleTo($request->user())->where('status', $s)->count()]);
+
         return Inertia::render('students/leave-requests', [
             'requests' => $query->paginate(30)->withQueryString(),
             'filters' => ['status' => $status],
+            'counts' => [...$counts->all(), 'all' => $counts->sum()],
         ]);
     }
 

@@ -258,3 +258,18 @@ test('submit flashes the withdrawal wording', function () {
         'reason' => 'Family is moving abroad.',
     ])->assertSessionHas('message', 'Withdrawal request submitted.');
 });
+
+test('the list reports how many requests are pending, approved and rejected inside the viewer\'s scope only', function () {
+    lrRequest('primary', ['status' => 'pending']);
+    lrRequest('primary', ['status' => 'pending']);
+    lrRequest('primary', ['status' => 'approved']);
+    lrRequest('igcse', ['status' => 'rejected']);
+    lrRequest('igcse', ['status' => 'pending']);
+    $head = lrUser('head_of_primary', ['primary']);
+    $admin = lrUser('admin');
+
+    $counts = fn (User $user) => AssertableInertia::fromTestResponse(test()->actingAs($user)->get(route('students.leave-requests.index')))->toArray()['props']['counts'];
+
+    expect($counts($head))->toBe(['pending' => 2, 'approved' => 1, 'rejected' => 0, 'all' => 3])
+        ->and($counts($admin))->toBe(['pending' => 3, 'approved' => 1, 'rejected' => 1, 'all' => 5]);
+});

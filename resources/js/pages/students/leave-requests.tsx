@@ -1,14 +1,15 @@
 import { DataTable, type Column } from '@/components/data-table/data-table';
 import { RowActions } from '@/components/data-table/row-actions';
-import { FilterBar } from '@/components/filter-bar';
 import InputError from '@/components/input-error';
+import { ListCard } from '@/components/list-card';
 import { PageHeader } from '@/components/page-header';
 import { PersonCell } from '@/components/person-cell';
+import { QuickChips } from '@/components/quick-chips';
+import { StatCard } from '@/components/stat-card';
 import { StatusPill } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useTableQuery } from '@/hooks/use-table-query';
@@ -16,6 +17,7 @@ import AppLayout from '@/layouts/app-layout';
 import { formatDate } from '@/lib/dates';
 import { type BreadcrumbItem, type LeaveRequestStatus, type Paginated, type StudentLeaveRequest } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
+import { CircleCheck, CircleX, Clock, Inbox } from 'lucide-react';
 import { useState } from 'react';
 
 type StatusFilter = LeaveRequestStatus | 'all';
@@ -23,6 +25,7 @@ type StatusFilter = LeaveRequestStatus | 'all';
 interface Props {
     requests: Paginated<StudentLeaveRequest>;
     filters: { status: StatusFilter };
+    counts: Record<StatusFilter, number>;
 }
 
 type Decision = 'approve' | 'reject';
@@ -142,7 +145,7 @@ function ReviewDialog({ request, onClose }: { request: StudentLeaveRequest | nul
     );
 }
 
-export default function LeaveRequestsIndex({ requests, filters }: Props) {
+export default function LeaveRequestsIndex({ requests, filters, counts }: Props) {
     const { busy, visit } = useTableQuery('/students/leave-requests', { status: filters.status });
     const [reviewing, setReviewing] = useState<StudentLeaveRequest | null>(null);
     const isFiltered = filters.status !== 'pending';
@@ -178,59 +181,69 @@ export default function LeaveRequestsIndex({ requests, filters }: Props) {
             <div className="px-4 py-6 sm:px-6">
                 <PageHeader title="Withdrawal requests" description="Requests to take a student off the roll. Pending ones are shown first." />
 
-                <FilterBar hasActiveFilters={isFiltered} onClear={clear} count={requests.total} noun="request">
-                    <Select value={filters.status} onValueChange={(v) => visit({ status: v === 'pending' ? undefined : v })}>
-                        <SelectTrigger className="w-full sm:w-48" aria-label="Filter by status">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="pending">Pending</SelectItem>
-                            <SelectItem value="approved">Approved</SelectItem>
-                            <SelectItem value="rejected">Rejected</SelectItem>
-                            <SelectItem value="all">All statuses</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </FilterBar>
+                <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <StatCard label="Pending" value={counts.pending} icon={Clock} tone="warning" hint="Waiting for a decision" />
+                    <StatCard label="Approved" value={counts.approved} icon={CircleCheck} tone="success" hint="Student taken off the roll" />
+                    <StatCard label="Rejected" value={counts.rejected} icon={CircleX} tone="brand" hint="Student stays on the roll" />
+                    <StatCard label="All requests" value={counts.all} icon={Inbox} tone="info" hint="Within your sections" />
+                </div>
 
-                <DataTable
-                    caption="Withdrawal requests"
-                    columns={columns}
-                    rows={requests.data}
-                    getRowKey={(r) => r.id}
-                    busy={busy}
-                    pagination={requests}
-                    noun="requests"
-                    actions={(r) =>
-                        r.status === 'pending' ? (
-                            <RowActions label={studentName(r)} actions={[{ label: 'Review', onSelect: () => setReviewing(r) }]} />
-                        ) : null
+                <ListCard
+                    chips={
+                        <QuickChips
+                            label="Status"
+                            value={filters.status}
+                            onChange={(key) => visit({ status: key === 'pending' ? undefined : key })}
+                            chips={[
+                                { key: 'pending', label: 'Pending', count: counts.pending },
+                                { key: 'approved', label: 'Approved', count: counts.approved },
+                                { key: 'rejected', label: 'Rejected', count: counts.rejected },
+                                { key: 'all', label: 'All', count: counts.all },
+                            ]}
+                        />
                     }
-                    mobileCard={(r) => (
-                        <div className="space-y-2">
-                            <Link href={`/students/${r.student_id}`} className="block rounded-sm hover:underline">
-                                <PersonCell name={studentName(r)} secondary={r.school_class?.display_name} />
-                            </Link>
-                            <p className="text-sm">
-                                Last day {formatDate(r.leave_date)}. <span className="text-muted-foreground">{r.reason}</span>
-                            </p>
-                            <p className="text-muted-foreground text-sm">Requested by {r.requester?.name ?? '—'}</p>
-                            {status(r)}
-                            {r.status !== 'pending' && <p className="text-muted-foreground text-sm">{decision(r)}</p>}
-                        </div>
-                    )}
-                    empty={
-                        isFiltered
-                            ? {
-                                  title: 'No requests with this status',
-                                  description: 'Try another status or go back to pending requests.',
-                                  onClearFilters: clear,
-                              }
-                            : {
-                                  title: 'No pending withdrawal requests',
-                                  description: 'Requests appear here when a teacher asks for a student to be withdrawn from the school.',
-                              }
-                    }
-                />
+                >
+                    <DataTable
+                        flush
+                        caption="Withdrawal requests"
+                        columns={columns}
+                        rows={requests.data}
+                        getRowKey={(r) => r.id}
+                        busy={busy}
+                        pagination={requests}
+                        noun="requests"
+                        actions={(r) =>
+                            r.status === 'pending' ? (
+                                <RowActions label={studentName(r)} actions={[{ label: 'Review', onSelect: () => setReviewing(r) }]} />
+                            ) : null
+                        }
+                        mobileCard={(r) => (
+                            <div className="space-y-2">
+                                <Link href={`/students/${r.student_id}`} className="block rounded-sm hover:underline">
+                                    <PersonCell name={studentName(r)} secondary={r.school_class?.display_name} />
+                                </Link>
+                                <p className="text-sm">
+                                    Last day {formatDate(r.leave_date)}. <span className="text-muted-foreground">{r.reason}</span>
+                                </p>
+                                <p className="text-muted-foreground text-sm">Requested by {r.requester?.name ?? '—'}</p>
+                                {status(r)}
+                                {r.status !== 'pending' && <p className="text-muted-foreground text-sm">{decision(r)}</p>}
+                            </div>
+                        )}
+                        empty={
+                            isFiltered
+                                ? {
+                                      title: 'No requests with this status',
+                                      description: 'Try another status or go back to pending requests.',
+                                      onClearFilters: clear,
+                                  }
+                                : {
+                                      title: 'No pending withdrawal requests',
+                                      description: 'Requests appear here when a teacher asks for a student to be withdrawn from the school.',
+                                  }
+                        }
+                    />
+                </ListCard>
             </div>
 
             <ReviewDialog request={reviewing} onClose={() => setReviewing(null)} />
