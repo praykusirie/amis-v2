@@ -13,7 +13,7 @@ const f = existsSync('fail.json') ? JSON.parse(readFileSync('fail.json', 'utf8')
 if (f[name] === '__hang__') setInterval(() => {}, 1000);
 else if (f[name]) { console.log(f[name]); process.exit(1); }
 `;
-const NAMES = ['smoke', 'pint', 'phpstan', 'tests', 'lint', 'types'];
+const NAMES = ['smoke', 'pint', 'phpstan', 'tests', 'lint', 'types', 'related'];
 
 export function makeRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'hookrepo-'));
@@ -24,7 +24,7 @@ export function makeRepo() {
   git('config', 'commit.gpgsign', 'false');
   const write = (p, c = 'x\n') => { mkdirSync(dirname(join(dir, p)), { recursive: true }); writeFileSync(join(dir, p), c); };
   write('fake.mjs', FAKE);
-  write('.gitignore', 'calls.log\n.claude/.stop-state.json\n.claude/.prepush-pass.json\n');
+  write('.gitignore', 'calls.log\nfail.json\n.claude/.stop-state.json\n.claude/.prepush-pass.json\n');
   const override = Object.fromEntries([...NAMES, 'suite'].map((n) => [n, ['node', 'fake.mjs', n]]));
   write('override.json', JSON.stringify(override));
   write('app/Seed.php', '<?php\n');
