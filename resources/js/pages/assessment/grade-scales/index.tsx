@@ -1,14 +1,18 @@
+import { ExpandableList } from '@/components/assessment/expandable-list';
 import { DataTable, type Column } from '@/components/data-table/data-table';
 import { RowActions } from '@/components/data-table/row-actions';
 import { ListCard } from '@/components/list-card';
 import { PageHeader } from '@/components/page-header';
+import { QuickChips } from '@/components/quick-chips';
 import { StatCard } from '@/components/stat-card';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
+import { latestVersions } from '@/lib/scale-versions';
 import { type BreadcrumbItem, type Section } from '@/types';
 import { type GradeScale } from '@/types/assessment';
 import { Head, Link } from '@inertiajs/react';
 import { BookOpen, CirclePlus, Layers } from 'lucide-react';
+import { useState } from 'react';
 
 interface Props {
     scales: GradeScale[];
@@ -17,10 +21,14 @@ interface Props {
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Grade scales', href: '/assessment/grade-scales' }];
 
-export default function GradeScalesIndex({ scales, sections }: Props) {
+export default function GradeScalesIndex({ scales: allScales, sections }: Props) {
+    const [view, setView] = useState('all');
+    const newest = latestVersions(allScales);
+    const scales = view === 'latest' ? newest : allScales;
     const section = (s: GradeScale) => sections.find((x) => x.id === s.section_id)?.name ?? '—';
-    const bands = (s: GradeScale) =>
-        (s.bands ?? []).map((b) => `${b.label} from ${Number(b.min_score)}${b.descriptor ? ` (${b.descriptor})` : ''}`).join(', ');
+    const bandList = (s: GradeScale) =>
+        (s.bands ?? []).map((b) => `${b.label} from ${Number(b.min_score)}${b.descriptor ? ` (${b.descriptor})` : ''}`);
+    const bands = (s: GradeScale) => bandList(s).join(', ');
     const add = (
         <Button asChild className="max-md:h-11">
             <Link href="/assessment/grade-scales/create">
@@ -33,7 +41,7 @@ export default function GradeScalesIndex({ scales, sections }: Props) {
         { id: 'name', header: 'Name', cell: (s) => <span className="font-medium">{s.name}</span> },
         { id: 'version', header: 'Version', cell: (s) => s.version },
         { id: 'section', header: 'Section', cell: section },
-        { id: 'bands', header: 'Grades', cell: bands },
+        { id: 'bands', header: 'Grades', cell: (s) => <ExpandableList items={bandList(s)} label={`for ${s.name}`} /> },
     ];
 
     return (
@@ -53,6 +61,17 @@ export default function GradeScalesIndex({ scales, sections }: Props) {
                 </div>
 
                 <ListCard
+                    chips={
+                        <QuickChips
+                            label="Versions"
+                            value={view}
+                            onChange={setView}
+                            chips={[
+                                { key: 'all', label: 'All versions', count: allScales.length },
+                                { key: 'latest', label: 'Latest only', count: newest.length },
+                            ]}
+                        />
+                    }
                     footer={
                         <span role="status">
                             Showing {scales.length} {scales.length === 1 ? 'scale' : 'scales'}

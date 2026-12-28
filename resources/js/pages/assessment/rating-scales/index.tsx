@@ -1,14 +1,18 @@
+import { ExpandableList } from '@/components/assessment/expandable-list';
 import { DataTable, type Column } from '@/components/data-table/data-table';
 import { RowActions } from '@/components/data-table/row-actions';
 import { ListCard } from '@/components/list-card';
 import { PageHeader } from '@/components/page-header';
+import { QuickChips } from '@/components/quick-chips';
 import { StatCard } from '@/components/stat-card';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
+import { latestVersions } from '@/lib/scale-versions';
 import { type BreadcrumbItem, type Section } from '@/types';
 import { type RatingScale } from '@/types/assessment';
 import { Head, Link } from '@inertiajs/react';
 import { BookOpen, CirclePlus, Layers } from 'lucide-react';
+import { useState } from 'react';
 
 interface Props {
     scales: RatingScale[];
@@ -17,18 +21,22 @@ interface Props {
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Rating scales', href: '/assessment/rating-scales' }];
 
-export default function RatingScalesIndex({ scales, sections }: Props) {
+export default function RatingScalesIndex({ scales: allScales, sections }: Props) {
+    const [view, setView] = useState('all');
+    const newest = latestVersions(allScales);
+    const scales = view === 'latest' ? newest : allScales;
     const section = (s: RatingScale) => sections.find((x) => x.id === s.section_id)?.name ?? '—';
     const options = (s: RatingScale) => (
-        <ul className="space-y-1 text-sm">
-            {(s.options ?? []).map((o) => (
-                <li key={o.id}>
+        <ExpandableList
+            label={`for ${s.name}`}
+            items={(s.options ?? []).map((o) => (
+                <>
                     <span className="font-medium">{o.label}</span>
                     {o.legend && ` (${o.legend})`}
                     {o.description && <span className="text-muted-foreground">: {o.description}</span>}
-                </li>
+                </>
             ))}
-        </ul>
+        />
     );
     const add = (
         <Button asChild className="max-md:h-11">
@@ -62,6 +70,17 @@ export default function RatingScalesIndex({ scales, sections }: Props) {
                 </div>
 
                 <ListCard
+                    chips={
+                        <QuickChips
+                            label="Versions"
+                            value={view}
+                            onChange={setView}
+                            chips={[
+                                { key: 'all', label: 'All versions', count: allScales.length },
+                                { key: 'latest', label: 'Latest only', count: newest.length },
+                            ]}
+                        />
+                    }
                     footer={
                         <span role="status">
                             Showing {scales.length} {scales.length === 1 ? 'scale' : 'scales'}

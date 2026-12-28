@@ -2,6 +2,7 @@ import { DataTable, type Column } from '@/components/data-table/data-table';
 import { RowActions } from '@/components/data-table/row-actions';
 import { ListCard } from '@/components/list-card';
 import { PageHeader } from '@/components/page-header';
+import { QuickChips } from '@/components/quick-chips';
 import { StatCard } from '@/components/stat-card';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
@@ -9,6 +10,7 @@ import { type BreadcrumbItem, type Section } from '@/types';
 import { type AssessmentScheme, type ResultType, type SchemeVersion } from '@/types/assessment';
 import { Head, Link } from '@inertiajs/react';
 import { BookOpen, CirclePlus, Layers } from 'lucide-react';
+import { useState } from 'react';
 
 interface Props {
     schemes: AssessmentScheme[];
@@ -54,7 +56,9 @@ function details(scheme: AssessmentScheme): string {
         .join('. ');
 }
 
-export default function SchemesIndex({ schemes, sections }: Props) {
+export default function SchemesIndex({ schemes: allSchemes, sections }: Props) {
+    const [kind, setKind] = useState('all');
+    const schemes = kind === 'all' ? allSchemes : allSchemes.filter((s) => s.result_type === kind);
     const section = (s: AssessmentScheme) => sections.find((x) => x.id === s.section_id)?.name ?? '—';
     const add = (
         <Button asChild className="max-md:h-11">
@@ -90,6 +94,21 @@ export default function SchemesIndex({ schemes, sections }: Props) {
                 </div>
 
                 <ListCard
+                    chips={
+                        <QuickChips
+                            label="Result type"
+                            value={kind}
+                            onChange={setKind}
+                            chips={[
+                                { key: 'all', label: 'All', count: allSchemes.length },
+                                ...(Object.keys(types) as ResultType[]).map((k) => ({
+                                    key: k,
+                                    label: types[k],
+                                    count: allSchemes.filter((s) => s.result_type === k).length,
+                                })),
+                            ]}
+                        />
+                    }
                     footer={
                         <span role="status">
                             Showing {schemes.length} {schemes.length === 1 ? 'scheme' : 'schemes'}
