@@ -38,8 +38,8 @@ jobs:
           --health-retries=5
 
     env:
-      SERVER: /var/tmp/v2test
-      HTPASSWD_PATH: /var/tmp/v2test-htpasswd
+      SERVER: /srv/ci/v2test
+      HTPASSWD_PATH: /srv/ci/htpasswd
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -80,8 +80,10 @@ jobs:
           bash deploy/assemble.sh "$RUNNER_TEMP/out"
           bash deploy/verify-release.sh "$RUNNER_TEMP/out/release.tar.gz"
 
+      # Not under /tmp: Ubuntu gives Apache its own private copy of it.
       - name: Prepare a fake server
         run: |
+          sudo install -d -o "$(id -un)" /srv/ci
           mkdir -p "$SERVER/deploy" "$SERVER/public" "$SERVER/deploy-incoming"
           cp deploy/post-deploy.sh "$SERVER/deploy/"
           cp "$RUNNER_TEMP"/out/release.tar.gz* "$SERVER/deploy-incoming/"
@@ -128,7 +130,7 @@ jobs:
           [ ! -e storage/framework/down ]
 
       - name: The app answers
-        working-directory: /var/tmp/v2test/public
+        working-directory: /srv/ci/v2test/public
         run: |
           php -S 127.0.0.1:8099 index.php > "$RUNNER_TEMP/php-server.log" 2>&1 &
           sleep 2
