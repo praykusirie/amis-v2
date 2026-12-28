@@ -68,3 +68,7 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 - Report group pages: each report card has an icon tile (`lib/report-icons.ts`, one icon per group) and an arrow.
 - Report pages: KPI strip (rows found, filters applied, columns shown, data source only when the report has one) and the filters, chips and table in one `ListCard`. No backend, routes or permissions changed.
 - D2 (report cards status strip and preview, with backend) and F (scale/scheme list extras, backend) are next; the "latest exports" strip was left out of D1 because it needs data from the server.
+
+## 2026-12-28: #124 merged; F (safe subset) in the next PR
+- D1 merged (#124). D2 (report cards status strip) is SKIPPED for now: the 4d agent (4d-2) rebuilds the Report cards status area; revisit when that thread says 4d-2 is merged.
+- F, safe subset, front end only: grade scale and rating scale lists get quick chips (All versions / Latest only, with counts) and rows that expand in place (`components/assessment/expandable-list.tsx`, `lib/scale-versions.ts`); the scheme list gets result-type chips. "Set as default" and a bulk bar were NOT built: scales are versioned and used by released results, so they have no default and a bulk delete is risky. Awaiting the owner's choice on the decision card; this is the recommended option.
