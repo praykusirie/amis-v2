@@ -6,14 +6,16 @@ export function SectionFilter({
     sections,
     value,
     onChange,
+    className = 'w-full sm:w-56',
 }: {
     sections: Pick<Section, 'id' | 'name'>[];
     value: string | number | null | undefined;
     onChange: (sectionId: string | undefined) => void;
+    className?: string;
 }) {
     return (
         <Select value={value ? String(value) : 'all'} onValueChange={(v) => onChange(v === 'all' ? undefined : v)}>
-            <SelectTrigger className="w-full sm:w-56" aria-label="Filter by section">
+            <SelectTrigger className={className} aria-label="Filter by section">
                 <SelectValue placeholder="All sections" />
             </SelectTrigger>
             <SelectContent>

@@ -1,0 +1,28 @@
+# UI redesign status
+
+Mirror of the project memory file `ui-redesign-program`. Update both whenever a step finishes.
+
+Direction: Preskool-style layout in our brand red, flat (1px borders, no box shadows). Page background is near white (`#fbfaf9`), cards and the sidebar are white, tables and list toolbars sit inside one card, KPI cards use tinted circle icons. Rules: year and term are automatic, status chips are pale, no invented numbers, follow the `amis-ui-standards` skill. Go-live is 4 Jan 2027, so UI work is done in small PRs that must not delay report cards.
+
+| Module | Chosen option | PRs | State |
+|---|---|---|---|
+| School Setup | Option 3 home, option 1 lists, blended concept approved 2026-12-28 | #112 | Home page, tokens, KPI card, breadcrumbs under title, sidebar icon tiles, quick chips, list card and progress ring are built. Classes list is built in the new pattern (KPI strip, one list card, quick chips, Filters panel, Columns, Sort, table or card view, CSV export). Next: Sections, Year groups, Academic years in the same pattern. |
+| Students, Attendance, Marks, Report cards, Parent dashboard | not started | | |
+
+Packages approved by the owner 2026-12-28 and installed: `@radix-ui/react-popover` (Filters panel) and `recharts` (charts, with the shadcn chart wrapper). Not used for charts yet.
+
+## 2026-12-28 update: class details and icon actions
+- Classes list rows now use icon buttons with tooltips: View details (eye), Edit (pencil), and a More menu with Delete last (`IconRowActions`).
+- New class details page `/classes/{id}` (`classes.show`, policy `view`): KPI cards (students, class staff, subjects with a teacher), class details card, class staff list, subjects and teachers list. Real data only, for the current academic year.
+- Next: class edit form restyle, then Sections, Year groups and Academic years lists in the same pattern.
+- Buttons now follow the reference: leading icon on every text button, 40px height, 10px radius (skill section 13). Forms sit inside a white card (FormPage) so they blend with the near-white page.
+- Sections, Year groups and Academic years lists use the same pattern: KPI strip, one list card, icon row actions. School Setup list pages are done; next module needs the owner's pick.
+
+## Students module (started 2026-12-28)
+- Owner chose: list with KPI strip plus card toggle, and a profile with header card, KPI cards and tabs (2026-12-28).
+- Built: students list (KPI strip, one list card, search, Filters, quick chips with server counts, table/card toggle, icon actions) and the profile (header card, KPI cards, tabs). Attendance ring and results tabs wait until those modules expose real data.
+- Next: add/edit student form in the card + settings-row pattern, then the next module.
+
+## 2026-12-28 sweep
+- Done: shared RowActions renders icon buttons on every table; Staff list and profile; Subjects list; Add buttons carry icons everywhere; PR #112 reviewed (class details hides staff and teacher names without permission; one grouped count query).
+- Still on the old layout (inherit the shared look only): class staff, teacher assignments, student subjects pages, assessment scheme/scale lists, leave requests, academic year details, Reports, Attendance, Imports, settings and login pages. Marks, CPA, skills, corrections, releases and the attendance register are data-entry grids and keep their layout until after go-live.

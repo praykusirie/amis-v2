@@ -6,6 +6,7 @@ import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Section } from '@/types';
 import { type RatingScale } from '@/types/assessment';
 import { Head, Link } from '@inertiajs/react';
+import { CirclePlus } from 'lucide-react';
 
 interface Props {
     scales: RatingScale[];
@@ -29,7 +30,9 @@ export default function RatingScalesIndex({ scales, sections }: Props) {
     );
     const add = (
         <Button asChild className="max-md:h-11">
-            <Link href="/assessment/rating-scales/create">Add rating scale</Link>
+            <Link href="/assessment/rating-scales/create">
+                <CirclePlus aria-hidden /> Add rating scale
+            </Link>
         </Button>
     );
 

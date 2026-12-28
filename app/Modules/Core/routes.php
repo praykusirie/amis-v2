@@ -4,6 +4,7 @@ use App\Modules\Core\Http\Controllers\AcademicYearController;
 use App\Modules\Core\Http\Controllers\ClassController;
 use App\Modules\Core\Http\Controllers\ClassStaffController;
 use App\Modules\Core\Http\Controllers\LevelTermController;
+use App\Modules\Core\Http\Controllers\SchoolSetupController;
 use App\Modules\Core\Http\Controllers\SectionController;
 use App\Modules\Core\Http\Controllers\StudentController;
 use App\Modules\Core\Http\Controllers\StudentLeaveRequestController;
@@ -16,6 +17,8 @@ use App\Modules\Core\Http\Controllers\YearGroupController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth'])->group(function () {
+    Route::get('school-setup', [SchoolSetupController::class, 'index'])->name('school-setup.index');
+
     Route::get('sections', [SectionController::class, 'index'])->name('sections.index');
     Route::post('sections', [SectionController::class, 'store'])->name('sections.store');
     Route::get('sections/{section}/edit', [SectionController::class, 'edit'])->name('sections.edit');
@@ -32,6 +35,7 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::get('classes', [ClassController::class, 'index'])->name('classes.index');
     Route::get('classes/create', [ClassController::class, 'create'])->name('classes.create');
     Route::post('classes', [ClassController::class, 'store'])->name('classes.store');
+    Route::get('classes/{schoolClass}', [ClassController::class, 'show'])->whereNumber('schoolClass')->name('classes.show');
     Route::get('classes/{schoolClass}/edit', [ClassController::class, 'edit'])->name('classes.edit');
     Route::patch('classes/{schoolClass}', [ClassController::class, 'update'])->name('classes.update');
     Route::delete('classes/{schoolClass}', [ClassController::class, 'destroy'])->name('classes.destroy');

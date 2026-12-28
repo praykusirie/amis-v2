@@ -127,3 +127,18 @@ Visible focus ring token, full keyboard use, label on every input, contrast AA, 
 7. Table and tab state survive refresh and back/forward.
 8. A manual-check list for the human (click path and expected result), because the agent cannot take screenshots.
 9. `npm run lint:check`, `npm run types` and `npm run build` pass.
+
+## 12. Look and spacing (owner decision 2026-12-28, Preskool-style, flat)
+Measured spec: findings file `preskool-design-spec-2026-12-28.md` (project files). Layout ideas only, never their code, icons or images.
+- Flat: cards use a 1px border and `rounded-xl`, never a box shadow. Brand red stays an accent (buttons, active menu, tinted tiles).
+- Page title 24px on phones, 32px bold from `sm`. Cards 24px apart, content padding 16px on phones and 24px above.
+- `IconTile`: 40px rounded square with a pale brand tint, holding an icon, initials or a count. `StatCard` uses it.
+- List pages: `PageHeader` with actions on the right, then a KPI strip, then one card with search, filters and quick chips with counts ("Clear all" when active), then the table.
+- Home pages: year and term strip (read-only text), one card per item with `IconTile`, counts from the database only, never invented numbers.
+- Status chips stay pale with an icon and text; never the solid primary red.
+
+### 13. Buttons (measured on the reference demo)
+- Every text button has a leading lucide icon (16px, 8px gap): Add = CirclePlus, Save = Save, Cancel = X, Export = Download, Edit = Pencil, View = Eye. Icon-only buttons need an aria-label and a tooltip.
+- Height 40px (44px on touch), 14px medium text, 10px radius. One primary (filled brand) per view; everything else outline or ghost.
+- Row actions are ghost icon buttons (View, Edit) plus a "More" menu with Delete last (`IconRowActions`).
+- Page and card backgrounds follow section 12: near-white page, white cards, 1px soft border, no shadows.

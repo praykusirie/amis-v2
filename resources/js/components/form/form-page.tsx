@@ -3,6 +3,7 @@ import { GoBackContext } from '@/components/form/form-actions';
 import { useFocusFirstError } from '@/components/form/use-focus-first-error';
 import { useUnsavedChanges } from '@/components/form/use-unsaved-changes';
 import { PageHeader } from '@/components/page-header';
+import { Card, CardContent } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head } from '@inertiajs/react';
@@ -36,9 +37,13 @@ export function FormPage({ title, description, breadcrumbs, errors, summaryLabel
             <div className="px-4 py-6 sm:px-6">
                 <PageHeader title={title} description={description} />
                 {/* noValidate: the server checks every field, so an empty submit shows the inline errors and the summary instead of a browser tooltip. */}
-                <form onSubmit={onSubmit} noValidate className="max-w-2xl space-y-6">
-                    {summaryLabels && <ErrorSummary errors={errors} labels={summaryLabels} />}
-                    <GoBackContext.Provider value={goBack}>{children}</GoBackContext.Provider>
+                <form onSubmit={onSubmit} noValidate className="max-w-2xl">
+                    <Card>
+                        <CardContent className="space-y-6 p-4 sm:p-6">
+                            {summaryLabels && <ErrorSummary errors={errors} labels={summaryLabels} />}
+                            <GoBackContext.Provider value={goBack}>{children}</GoBackContext.Provider>
+                        </CardContent>
+                    </Card>
                 </form>
                 {after}
             </div>

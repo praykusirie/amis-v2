@@ -60,6 +60,11 @@ class StudentController extends Controller
             $query->whereHas('activeEnrollment', fn ($q) => $q->whereIn('class_id', $classIds));
         }
 
+        // Quick-chip counts cover the search, section and class scope but ignore the status filter itself.
+        $activeCount = (clone $query)->where('students.status', 'active')->count();
+        $leftCount = (clone $query)->where('students.status', 'left')->count();
+        $counts = ['all' => $activeCount + $leftCount, 'active' => $activeCount, 'left' => $leftCount];
+
         if (isset($filters['status'])) {
             $query->where('students.status', $filters['status']);
         }
@@ -112,6 +117,7 @@ class StudentController extends Controller
             'sections' => $sections,
             'classes' => $classes,
             'filters' => $filters,
+            'counts' => $counts,
             'canAdd' => $user->can('students.add'),
             'canEdit' => $user->can('students.edit'),
         ]);

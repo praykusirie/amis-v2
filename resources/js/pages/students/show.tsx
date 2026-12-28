@@ -1,6 +1,8 @@
 import { DataTable, type Column } from '@/components/data-table/data-table';
 import { EmptyState } from '@/components/empty-state';
+import { PageHeader } from '@/components/page-header';
 import { PersonCell } from '@/components/person-cell';
+import { StatCard } from '@/components/stat-card';
 import { StatusPill } from '@/components/status-pill';
 import { StudentSubjectsCard, type SubjectsCard } from '@/components/student-subjects-card';
 import { GuardiansTab } from '@/components/students/guardians-tab';
@@ -16,7 +18,7 @@ import { formatDate } from '@/lib/dates';
 import { ENROLLMENT_LABEL, ENROLLMENT_VARIANT } from '@/lib/labels';
 import { type BreadcrumbItem, type Enrollment, type GuardianMatch, type Student } from '@/types';
 import { Head, Link } from '@inertiajs/react';
-import { Users } from 'lucide-react';
+import { BookOpen, CalendarDays, GraduationCap, Hash, Home, Layers, Pencil, Users } from 'lucide-react';
 import { type ReactNode } from 'react';
 
 interface Props {
@@ -53,7 +55,16 @@ export default function StudentShow({ student, canEdit, canSubmitLeave, canManag
     const initials = useInitials();
     const fullName = `${student.first_name} ${student.last_name}`;
     const listName = `${student.last_name}, ${student.first_name}`;
-    const className = student.active_enrollment?.school_class?.display_name;
+    const className =
+        student.active_enrollment?.school_class?.display_name ?? student.enrollments?.find((e) => e.status === 'active')?.school_class?.display_name;
+    /** Whole years since the date of birth, read from the ISO date parts (never parsed as free text). */
+    const age = (() => {
+        const [y, m, d] = student.date_of_birth.slice(0, 10).split('-').map(Number);
+        if (!y || !m || !d) return null;
+        const now = new Date();
+        const years = now.getFullYear() - y - (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d) ? 1 : 0);
+        return years >= 0 ? years : null;
+    })();
     const primaryGuardian = student.guardians?.find((g) => g.pivot?.is_primary) ?? student.guardians?.[0];
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Students', href: '/students' },
@@ -64,16 +75,29 @@ export default function StudentShow({ student, canEdit, canSubmitLeave, canManag
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={listName} />
 
-            <div className="space-y-6 px-4 py-6 sm:px-6">
-                <Card>
-                    <CardContent className="flex flex-col gap-4 pt-6 sm:flex-row sm:items-center">
-                        <Avatar className="size-20 shrink-0">
+            <div className="px-4 py-6 sm:px-6">
+                <PageHeader
+                    title="Student profile"
+                    action={
+                        canEdit && (
+                            <Button asChild className="max-md:h-11">
+                                <Link href={`/students/${student.id}/edit`}>
+                                    <Pencil aria-hidden /> Edit student
+                                </Link>
+                            </Button>
+                        )
+                    }
+                />
+
+                <Card className="mb-6">
+                    <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+                        <Avatar className="size-24 shrink-0">
                             {student.photo_path && <AvatarImage src={`/students/${student.id}/photo`} alt="" />}
-                            <AvatarFallback className="text-xl">{initials(fullName)}</AvatarFallback>
+                            <AvatarFallback className="text-2xl">{initials(fullName)}</AvatarFallback>
                         </Avatar>
-                        <div className="min-w-0 flex-1 space-y-1">
+                        <div className="min-w-0 flex-1 space-y-2">
                             <div className="flex flex-wrap items-center gap-2">
-                                <h1 className="text-2xl font-semibold tracking-tight">{fullName}</h1>
+                                <h2 className="text-2xl font-bold tracking-tight">{fullName}</h2>
                                 {student.status === 'active' ? (
                                     <StatusPill variant="active">Active</StatusPill>
                                 ) : (
@@ -81,10 +105,26 @@ export default function StudentShow({ student, canEdit, canSubmitLeave, canManag
                                 )}
                             </div>
                             {student.preferred_name && <p className="text-muted-foreground text-sm">Known as {student.preferred_name}</p>}
-                            <p className="text-muted-foreground text-sm">
-                                Admission no. <span className="text-foreground font-mono">{student.admission_number}</span>
-                                {className && <> · {className}</>}
-                            </p>
+                            <ul className="text-muted-foreground flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                                <li className="flex items-center gap-1.5">
+                                    <Hash className="size-4" aria-hidden /> Admission{' '}
+                                    <span className="text-foreground font-mono">{student.admission_number}</span>
+                                </li>
+                                {className && (
+                                    <li className="flex items-center gap-1.5">
+                                        <GraduationCap className="size-4" aria-hidden /> Class <span className="text-foreground">{className}</span>
+                                    </li>
+                                )}
+                                {student.house && (
+                                    <li className="flex items-center gap-1.5">
+                                        <Home className="size-4" aria-hidden /> House <span className="text-foreground">{student.house}</span>
+                                    </li>
+                                )}
+                                <li className="flex items-center gap-1.5">
+                                    <CalendarDays className="size-4" aria-hidden /> Born{' '}
+                                    <span className="text-foreground">{formatDate(student.date_of_birth)}</span>
+                                </li>
+                            </ul>
                             {primaryGuardian && (
                                 <p className="text-muted-foreground text-sm">
                                     {primaryGuardian.pivot?.relation ?? 'Guardian'}: {primaryGuardian.full_name}
@@ -92,13 +132,27 @@ export default function StudentShow({ student, canEdit, canSubmitLeave, canManag
                                 </p>
                             )}
                         </div>
-                        {canEdit && (
-                            <Button asChild className="max-md:h-11 sm:self-start">
-                                <Link href={`/students/${student.id}/edit`}>Edit</Link>
-                            </Button>
-                        )}
                     </CardContent>
                 </Card>
+
+                <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <StatCard label="Age" value={age ?? '—'} icon={CalendarDays} tone="brand" hint="From date of birth" />
+                    <StatCard label="Guardians" value={student.guardians?.length ?? 0} icon={Users} tone="success" hint="Linked to this student" />
+                    <StatCard
+                        label="Subjects"
+                        value={subjectsCard ? (subjectsCard.mode === 'elected' ? subjectsCard.subjects.length : 'All') : '—'}
+                        icon={BookOpen}
+                        tone="info"
+                        hint={
+                            subjectsCard
+                                ? subjectsCard.mode === 'elected'
+                                    ? 'Elected this year'
+                                    : `All of ${subjectsCard.class}`
+                                : 'No current class'
+                        }
+                    />
+                    <StatCard label="Enrolments" value={student.enrollments?.length ?? 0} icon={Layers} tone="warning" hint="Years at the school" />
+                </div>
 
                 <Tabs activationMode="manual" value={tab} onValueChange={(v) => setTab(v as (typeof TABS)[number])}>
                     <div className="overflow-x-auto">

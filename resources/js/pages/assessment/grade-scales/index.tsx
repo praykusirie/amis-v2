@@ -6,6 +6,7 @@ import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Section } from '@/types';
 import { type GradeScale } from '@/types/assessment';
 import { Head, Link } from '@inertiajs/react';
+import { CirclePlus } from 'lucide-react';
 
 interface Props {
     scales: GradeScale[];
@@ -20,7 +21,9 @@ export default function GradeScalesIndex({ scales, sections }: Props) {
         (s.bands ?? []).map((b) => `${b.label} from ${Number(b.min_score)}${b.descriptor ? ` (${b.descriptor})` : ''}`).join(', ');
     const add = (
         <Button asChild className="max-md:h-11">
-            <Link href="/assessment/grade-scales/create">Add grade scale</Link>
+            <Link href="/assessment/grade-scales/create">
+                <CirclePlus aria-hidden /> Add grade scale
+            </Link>
         </Button>
     );
 

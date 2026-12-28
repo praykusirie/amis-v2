@@ -315,6 +315,13 @@ export const navigation: AppNavGroup[] = [
         title: 'School Setup',
         items: [
             {
+                title: 'Overview',
+                routeName: 'school-setup.index',
+                icon: LayoutGrid,
+                permission: 'sections.view',
+                keywords: ['school setup', 'overview', 'terms', 'year', 'sections'],
+            },
+            {
                 title: 'Sections',
                 routeName: 'sections.index',
                 icon: Building2,
