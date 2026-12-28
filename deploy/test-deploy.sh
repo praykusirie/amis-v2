@@ -20,6 +20,19 @@ check() { # check "description" command...
 absent() { [ ! -e "$1" ]; }
 has() { grep -qF -- "$2" "$1"; }
 lacks() { ! grep -qF -- "$2" "$1"; }
+times() { test "$(grep -cF -- "$2" "$1")" = "$3"; }
+
+# Git Bash on Windows copies instead of linking, so link tests run on Linux only (CI).
+needs_links() {
+    ln -s "$ROOT" "$ROOT/link-probe" 2>/dev/null
+    if [ -L "$ROOT/link-probe" ]; then
+        rm "$ROOT/link-probe"
+        return 0
+    fi
+    rm -rf "$ROOT/link-probe"
+    echo "  skipped: this system cannot make symlinks"
+    return 1
+}
 
 cat >"$ROOT/php" <<'EOF'
 #!/bin/bash
@@ -49,10 +62,17 @@ make_release() {
     (cd "$s/deploy-incoming" && sha256sum release.tar.gz >release.tar.gz.sha256)
 }
 
+# The second block cPanel writes: PHP limits.
+CPANEL_INI='# BEGIN cPanel-generated php ini directives, do not edit
+<IfModule php8_module>
+   php_value upload_max_filesize 20M
+</IfModule>
+# END cPanel-generated php ini directives, do not edit'
+
 # new_server <name>: what the owner sets up by hand, plus the cron script.
 new_server() {
-    local s="$ROOT/$1"
-    mkdir -p "$s/deploy" "$s/public/.well-known" "$s/storage/app/private"
+    local s="$ROOT/$1/v2test"
+    mkdir -p "$ROOT/$1/public_html" "$s/deploy" "$s/public/.well-known" "$s/storage/app/private"
     cp "$HERE/post-deploy.sh" "$s/deploy/"
     printf 'APP_ENV=staging\nDB_DATABASE=fake_db\n' >"$s/.env"
     : >"$s/.deploy-target"
@@ -86,12 +106,14 @@ test_first_deploy() {
 test_cpanel_handler_block_survives() {
     local s
     s=$(new_server block)
+    printf '%s\n' "$CPANEL_INI" >>"$s/public/.htaccess"
     deploy "$s" v1
     deploy "$s" v2
     check "new htaccess is in place" has "$s/public/.htaccess" "# release v2"
     check "handler kept" has "$s/public/.htaccess" "AddHandler application/x-httpd-ea-php83 .php"
-    check "BEGIN marker once" test "$(grep -c 'BEGIN cPanel-generated' "$s/public/.htaccess")" = 1
-    check "END marker once" test "$(grep -c 'END cPanel-generated' "$s/public/.htaccess")" = 1
+    check "PHP limits kept" has "$s/public/.htaccess" "php_value upload_max_filesize 20M"
+    check "two BEGIN markers" times "$s/public/.htaccess" "BEGIN cPanel-generated" 2
+    check "two END markers" times "$s/public/.htaccess" "END cPanel-generated" 2
 }
 
 test_unknown_htaccess_lines_are_not_overwritten() {
@@ -267,6 +289,87 @@ test_interrupted_htaccess_swap_does_not_block_later_deploys() {
     cp "$s/public/.htaccess" "$s/releases/htaccess.next"
     deploy "$s" v2
     check "installs" has "$s/app/v" v2
+}
+
+# The subdomain's document root: <home>/public_html/v2test-web, a link to <app>/public.
+web_link() { echo "${1%/*}/public_html/v2test-web"; }
+log_of() { echo "$1/storage/logs/deploy.log"; }
+
+test_link_is_created_when_missing() {
+    needs_links || return 0
+    local s link
+    s=$(new_server linkmissing)
+    link=$(web_link "$s")
+    cron "$s"
+    check "it is a link" test -L "$link"
+    check "it points at public" test "$link" -ef "$s/public"
+    cron "$s"
+    check "logged once" times "$(log_of "$s")" "v2test-web" 1
+}
+
+test_correct_link_is_left_alone() {
+    needs_links || return 0
+    local s link
+    s=$(new_server linkok)
+    link=$(web_link "$s")
+    ln -s "$s/public" "$link"
+    deploy "$s" v1
+    check "same target" test "$(readlink "$link")" = "$s/public"
+    check "nothing said about it" lacks "$(log_of "$s")" "v2test-web"
+    check "the deploy ran" has "$s/app/v" v1
+    check "served through the link" has "$link/index.php" v1
+}
+
+test_wrong_link_inside_app_folder_is_repaired() {
+    needs_links || return 0
+    local s link
+    s=$(new_server linkwrong)
+    link=$(web_link "$s")
+    ln -s "$s/storage" "$link"
+    cron "$s"
+    check "repaired" test "$link" -ef "$s/public"
+    check "no link made inside the old target" absent "$s/storage/public"
+    check "logged" has "$(log_of "$s")" "v2test-web"
+}
+
+test_link_outside_app_folder_is_not_replaced() {
+    needs_links || return 0
+    local s link
+    s=$(new_server linkoutside)
+    link=$(web_link "$s")
+    mkdir -p "${s%/*}/other-site"
+    ln -s "${s%/*}/other-site" "$link"
+    deploy "$s" v1
+    cron "$s"
+    check "left as it was" test "$link" -ef "${s%/*}/other-site"
+    check "no job ran" absent "$s/app"
+    check "job still waiting" test -e "$s/.deploy-pending"
+    check "said once" times "$(log_of "$s")" "STOPPED" 1
+}
+
+test_real_folder_is_not_replaced() {
+    local s link
+    s=$(new_server linkfolder)
+    link=$(web_link "$s")
+    mkdir "$link"
+    echo keep >"$link/index.html"
+    deploy "$s" v1
+    cron "$s"
+    check "folder untouched" has "$link/index.html" keep
+    check "nothing made inside it" absent "$link/public"
+    check "no job ran" absent "$s/app"
+    check "said once" times "$(log_of "$s")" "STOPPED" 1
+}
+
+test_app_folder_inside_public_html_is_refused() {
+    local s="$ROOT/inside/public_html/v2test"
+    mkdir -p "$s/deploy"
+    cp "$HERE/post-deploy.sh" "$s/deploy/"
+    printf 'APP_ENV=staging\n' >"$s/.env"
+    : >"$s/.deploy-target"
+    deploy "$s" v1
+    check "no job ran" absent "$s/app"
+    check "says why" has "$(log_of "$s")" "inside public_html"
 }
 
 # upload.sh with a stub curl that records its arguments and config, and can fail on the sentinel check.
