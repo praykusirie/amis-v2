@@ -99,6 +99,7 @@ class ReportCardTermTest extends TestCase
         $this->assertSame('closed', $row->fresh()->mode);
         $this->assertSame(1, ReportCardTerm::count());
         $this->assertSame(1, AuditEvent::where('action', 'report_card.term_closed')->count());
+        $this->assertSame(['mode' => 'open'], AuditEvent::where('action', 'report_card.term_closed')->firstOrFail()->before_json);
     }
 
     public function test_a_reason_under_ten_characters_is_refused_next_to_the_field(): void

@@ -7,23 +7,29 @@ use App\Modules\Assessment\Models\NumericScore;
 use App\Modules\Assessment\Models\ReportComment;
 use App\Modules\Assessment\Services\ResolveTermScheme;
 use App\Modules\Core\Models\AuditEvent;
+use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Student;
 use App\Modules\Reporting\Actions\BuildBatchZipAction;
+use App\Modules\Reporting\Actions\GenerateReportCardAction;
 use App\Modules\Reporting\Actions\StartClassBatchAction;
 use App\Modules\Reporting\Actions\StoreReportAssetAction;
 use App\Modules\Reporting\Jobs\GenerateClassReportCardsJob;
+use App\Modules\Reporting\Jobs\RenderReportCardJob;
 use App\Modules\Reporting\Models\ReportCard;
 use App\Modules\Reporting\Models\ReportCardBatch;
 use App\Modules\Reporting\Models\ReportCardTerm;
 use App\Modules\Reporting\Models\ReportTemplate;
+use App\Modules\Reporting\Support\CardDataBuilder;
 use App\Modules\Reporting\Support\CardPdf;
 use Database\Seeders\ReportingSeeder;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\ReportsWorld;
@@ -429,6 +435,147 @@ class ReportCardBatchesTest extends TestCase
 
         ReportCardTerm::query()->update(['mode' => 'closed']);
         $this->actingAs($homeroom)->get($url)->assertInertia(fn ($p) => $p->where('run.term_open', false));
+    }
+
+    public function test_a_zip_step_that_fails_stops_the_run_with_a_code_and_a_retry_builds_it_again(): void
+    {
+        $this->pupils(2);
+        $this->app->bind(BuildBatchZipAction::class, fn () => new class extends BuildBatchZipAction
+        {
+            public function execute(ReportCardBatch $batch): void
+            {
+                throw new \RuntimeException('disk full for Zuberi');
+            }
+        });
+        $batch = $this->start();
+        $this->drain($batch);
+
+        $this->assertSame(['failed', 'zip_failed', 2], [$batch->fresh()->status, $batch->fresh()->failure_code, $batch->items()->where('state', 'done')->count()]);
+        $this->assertStringNotContainsString('Zuberi', json_encode(AuditEvent::all()->toArray()));
+
+        $this->app->forgetInstance(BuildBatchZipAction::class);
+        $this->app->offsetUnset(BuildBatchZipAction::class);
+        $this->actingAs($this->admin)->post("/reports/cards/batches/{$batch->uuid}/retry")->assertSessionHasNoErrors();
+        $this->drain($batch);
+        $this->assertSame(['done', 2], [$batch->fresh()->status, $batch->fresh()->zip_files]);
+    }
+
+    public function test_a_retry_makes_the_person_who_retried_the_owner_of_the_run_and_refuses_when_another_run_is_going(): void
+    {
+        $this->pupils(1);
+        $this->mix($this->enrolStudent($this->class));
+        $batch = $this->start();
+        $this->drain($batch);
+        $head = $this->makeUser('head_of_secondary', 'igcse');
+
+        $other = ReportCardBatch::factory()->create(['class_id' => $this->class->id, 'section_id' => $batch->section_id, 'level_term_id' => $this->term->id, 'status' => 'queued']);
+        $this->actingAs($head)->post("/reports/cards/batches/{$batch->uuid}/retry")->assertSessionHasErrors('batch');
+        $other->delete();
+
+        $this->actingAs($head)->post("/reports/cards/batches/{$batch->uuid}/retry")->assertSessionHasNoErrors();
+        $this->assertSame($head->id, $batch->fresh()->requested_by);
+        $this->admin->update(['is_active' => false]);
+        $this->drain($batch);
+        $this->assertNotSame('access_lost', $batch->fresh()->failure_code);
+    }
+
+    public function test_a_stale_run_is_started_again_by_the_next_generate_click(): void
+    {
+        $this->pupils(1);
+        $first = $this->start();
+        $this->travel(11)->minutes();
+        $second = $this->start();
+
+        $this->assertSame($first->id, $second->id);
+        Queue::assertPushed(GenerateClassReportCardsJob::class, 2);
+    }
+
+    public function test_a_second_worker_on_the_same_batch_does_nothing_while_the_first_holds_the_lock(): void
+    {
+        $this->pupils(2);
+        $batch = $this->start();
+        $lock = Cache::lock('report-card-batch:'.$batch->id, 60);
+        $this->assertTrue($lock->get());
+
+        $this->chunk($batch);
+        (new GenerateClassReportCardsJob($batch->id))->failed(new \RuntimeException('second delivery'));
+        $this->assertSame(['queued', 0], [$batch->fresh()->status, ReportCard::count()]);
+
+        $lock->release();
+        $this->drain($batch);
+        $this->assertSame(['done', 2], [$batch->fresh()->status, ReportCard::count()]);
+    }
+
+    public function test_a_card_being_drawn_elsewhere_is_marked_so_not_as_a_render_failure(): void
+    {
+        [$pupil] = $this->pupils(1);
+        app(GenerateReportCardAction::class)->execute($this->admin, $pupil, $this->term);
+        ReportCard::query()->update(['render_state' => 'rendering', 'updated_at' => now()]);
+        $batch = $this->start();
+        $this->drain($batch);
+
+        $this->assertSame(['failed', 'being_made'], [$batch->items()->first()->state, $batch->items()->first()->failure_code]);
+    }
+
+    public function test_an_unexpected_error_on_one_card_logs_ids_and_the_class_only(): void
+    {
+        $this->pupils(2);
+        Log::spy();
+        $this->app->bind(GenerateReportCardAction::class, fn () => new class(app(CardDataBuilder::class)) extends GenerateReportCardAction
+        {
+            public function prepare(User $actor, Student $student, LevelTerm $levelTerm): ReportCard
+            {
+                throw new \RuntimeException('SQL with Zuberi Mwangi comment text');
+            }
+        });
+        $batch = $this->start();
+        $this->drain($batch);
+
+        $this->assertSame(['done', 0, 2], [$batch->fresh()->status, $batch->fresh()->done, $batch->fresh()->failed]);
+        $this->assertSame(['render_failed'], $batch->items()->pluck('failure_code')->unique()->all());
+        Log::shouldHaveReceived('warning')->withArgs(fn ($m, $c) => $m === 'report_card.item_failed' && ! str_contains(json_encode($c), 'Zuberi') && $c['exception'] === \RuntimeException::class)->twice();
+    }
+
+    public function test_a_failed_card_reads_ready_again_once_the_pupil_has_a_newer_ready_card(): void
+    {
+        $pupils = $this->pupils(2);
+        $this->mix($pupils[1]);
+        $batch = $this->start();
+        $this->drain($batch);
+        $url = "/reports/cards?class_id={$this->class->id}&term_id={$this->term->term_id}";
+        $this->actingAs($this->admin)->get($url)->assertInertia(fn ($p) => $p->where('run.counts.failed', 1));
+
+        // The head corrects the marks and makes the card on the single-card page.
+        NumericScore::where('student_id', $pupils[1]->id)->where('scheme_component_id', $this->componentId('midterm', 'A-Level'))->delete();
+        $this->allMarks($pupils[1], $this->makeSubject('Physics'), 75);
+        $this->travel(1)->minutes();
+        $card = app(GenerateReportCardAction::class)->prepare($this->admin, $pupils[1], $this->term);
+        (new RenderReportCardJob($card->id))->handle(app(CardPdf::class));
+
+        $this->actingAs($this->admin)->get($url)->assertInertia(fn ($p) => $p->where('run.counts.failed', 0)->where('run.counts.draft', 2));
+    }
+
+    public function test_the_single_card_page_refuses_a_closed_term_with_the_plain_message(): void
+    {
+        [$pupil] = $this->pupils(1);
+        ReportCardTerm::query()->update(['mode' => 'closed']);
+
+        $this->actingAs($this->admin)->post('/reports/cards', ['student_id' => $pupil->id, 'term_id' => $this->term->term_id])
+            ->assertSessionHasErrors(['card' => 'Cards are not open for this term. An administrator opens a term for cards.']);
+        $this->assertSame(0, ReportCard::count());
+    }
+
+    public function test_a_whole_section_run_skips_retired_classes_and_counts_only_new_runs(): void
+    {
+        $this->pupils(1);
+        $classes = SchoolClass::whereIn('year_group_id', Section::where('code', 'igcse')->firstOrFail()->yearGroups()->select('id'))->get();
+        $classes->last()->update(['is_active' => false]);
+        $head = $this->makeUser('head_of_secondary', 'igcse');
+        $body = ['class_id' => $this->class->id, 'term_id' => $this->term->term_id, 'scope' => 'section'];
+
+        $this->actingAs($head)->post('/reports/cards/batches', $body)->assertSessionHas('message', 'Card runs queued for '.($classes->count() - 1).' classes.');
+        $this->assertFalse(ReportCardBatch::where('class_id', $classes->last()->id)->exists());
+        $this->actingAs($head)->post('/reports/cards/batches', $body)->assertSessionHas('message', 'Every class of the section already has a run going.');
     }
 
     public function test_two_clicks_on_generate_make_one_batch(): void
