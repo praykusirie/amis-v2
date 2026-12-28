@@ -53,3 +53,8 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 ## 2026-12-28: #117 merged; gap C in PR 6
 - C: `FormPage layout="sections"` gives each `FormSection` its own card and a sticky "Form sections" jump menu (anchors, keyboard friendly). Used by student and staff add/edit forms. Other forms keep the single card.
 - Next: E (top bar year/term text, global search), then D and F (backend).
+
+## 2026-12-28: #120 merged; gap E in PR 7
+- E: top bar shows the current year and term as read-only text (shared Inertia prop `schoolTerms`, one query, `ListCurrentTermLabelsAction`). One label when both levels share a term, else per level. No year switcher.
+- Global search across students and staff is NOT built: needs an authorized, section-scoped search endpoint (backend). The sidebar menu search stays.
+- Next: D (reports hub) and F (scale/scheme list extras), both with backend.

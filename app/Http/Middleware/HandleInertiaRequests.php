@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Modules\Core\Actions\ListCurrentTermLabelsAction;
 use App\Modules\Identity\Services\EffectivePermissionService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -44,6 +45,8 @@ class HandleInertiaRequests extends Middleware
                     ? app(EffectivePermissionService::class)->effectiveAbilities($request->user())
                     : [],
             ],
+            // Read-only text for the top bar; the year and term are never chosen by the user.
+            'schoolTerms' => fn () => $request->user() ? app(ListCurrentTermLabelsAction::class)->execute() : [],
             'flash' => [
                 'message' => fn () => $request->session()->get('message'),
                 'status' => fn () => $request->session()->get('status'),
