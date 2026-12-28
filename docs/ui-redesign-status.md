@@ -17,3 +17,6 @@ Packages approved by the owner 2026-12-28 and installed: `@radix-ui/react-popove
 - Next: class edit form restyle, then Sections, Year groups and Academic years lists in the same pattern.
 - Buttons now follow the reference: leading icon on every text button, 40px height, 10px radius (skill section 13). Forms sit inside a white card (FormPage) so they blend with the near-white page.
 - Sections, Year groups and Academic years lists use the same pattern: KPI strip, one list card, icon row actions. School Setup list pages are done; next module needs the owner's pick.
+
+## Students module (started 2026-12-28)
+- Preskool student pages studied (list, grid, profile 360, add/edit, promotion). Mockup options (list with KPI strip, card grid, profile 360) shown to the owner; waiting for a choice. No code yet.
