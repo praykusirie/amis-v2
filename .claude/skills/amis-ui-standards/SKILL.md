@@ -33,7 +33,7 @@ Users are teachers, heads, receptionists, accountants and parents at all levels 
 - Semantic tokens only: `background`, `foreground`, `card`, `popover`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `success`, `warning`, `info`, `border`, `input`, `ring`, `chart-1..5`, each with its `-foreground` where it applies. Defined as OKLCH CSS variables in `:root` and exposed through `@theme inline` (as the shadcn Tailwind v4 scaffold does). Add new tokens there, never in a component.
 - Contrast: 4.5:1 body text, 3:1 large text and UI components (WCAG 2.2 AA). Check every token pair, and dark mode if it is supported.
 - Brand red is an accent: primary actions, active navigation, emphasis. Not a large surface, not body text. `destructive` is its own token, visibly distinct from `primary`, so "brand" and "error" never look alike.
-- One scale each: spacing 4/8/12/16/24/32, radius (theme `--radius`), type 12/14/16/20/24, elevation = subtle border plus small shadow.
+- One scale each: spacing 4/8/12/16/24/32, radius (theme `--radius`), type 12/14/16/20/24, elevation = none: flat cards with a 1px border, never a box shadow (see section 17).
 
 ## 3. Page anatomy
 `PageHeader` (title, one-line description, primary action on the right), then toolbar (search, filters, bulk actions), then content, then pagination. Breadcrumbs stay. Spacing comes from the shared layout. Tabs and table state live in the URL so refresh and back/forward work.
@@ -127,8 +127,9 @@ Visible focus ring token, full keyboard use, label on every input, contrast AA, 
 7. Table and tab state survive refresh and back/forward.
 8. A manual-check list for the human (click path and expected result), because the agent cannot take screenshots.
 9. `npm run lint:check`, `npm run types` and `npm run build` pass.
+10. UI conformance: the page uses the shared components in section 19 instead of hand-built cards, headers, filters or row buttons, and follows sections 17 and 18 (flat cards, near-white page, icon buttons). Any new look rule goes into this skill first.
 
-## 12. Look and spacing (owner decision 2026-12-28, Preskool-style, flat)
+## 17. Look and spacing (owner decision 2026-12-28, Preskool-style, flat)
 Measured spec: findings file `preskool-design-spec-2026-12-28.md` (project files). Layout ideas only, never their code, icons or images.
 - Flat: cards use a 1px border and `rounded-xl`, never a box shadow. Brand red stays an accent (buttons, active menu, tinted tiles).
 - Page title 24px on phones, 32px bold from `sm`. Cards 24px apart, content padding 16px on phones and 24px above.
@@ -137,8 +138,23 @@ Measured spec: findings file `preskool-design-spec-2026-12-28.md` (project files
 - Home pages: year and term strip (read-only text), one card per item with `IconTile`, counts from the database only, never invented numbers.
 - Status chips stay pale with an icon and text; never the solid primary red.
 
-### 13. Buttons (measured on the reference demo)
+## 18. Buttons (measured on the reference demo)
 - Every text button has a leading lucide icon (16px, 8px gap): Add = CirclePlus, Save = Save, Cancel = X, Export = Download, Edit = Pencil, View = Eye. Icon-only buttons need an aria-label and a tooltip.
 - Height 40px (44px on touch), 14px medium text, 10px radius. One primary (filled brand) per view; everything else outline or ghost.
 - Row actions are ghost icon buttons (View, Edit) plus a "More" menu with Delete last (`IconRowActions`).
-- Page and card backgrounds follow section 12: near-white page, white cards, 1px soft border, no shadows.
+- Page and card backgrounds follow section 17: near-white page, white cards, 1px soft border, no shadows.
+
+## 19. Shared components (reuse; do not rebuild; names and paths are stable)
+All in `resources/js/components/` unless noted.
+- `page-header.tsx` (`PageHeader`): title, one-line description, actions on the right; breadcrumbs render under the title. Every page.
+- `stat-card.tsx` (`StatCard`): KPI card with tinted icon circle, big value, label and a note. Real numbers only; use a dash when unknown.
+- `icon-tile.tsx` (`IconTile`): 40px tinted square for an icon, initials or a count (class tile, section card).
+- `list-card.tsx` (`ListCard`): one white card holding the toolbar, quick chips, table and footer of a list page.
+- `quick-chips.tsx` (`QuickChips`): the "Quick" status chips with live counts; selected chip is a pale brand tint.
+- `filter-bar.tsx` (`FilterBar`): filter selects with "Clear filters" and a result count, for lists without search; `toolbar.tsx` when there is a search box.
+- `filter-popover.tsx` (`FilterPopover`), `column-menu.tsx`, `sort-menu.tsx`, `view-toggle.tsx`: Filters panel with Apply and Reset, Columns show/hide, Sort, table or card view.
+- `data-table/data-table.tsx` (`DataTable`, pass `flush` inside a `ListCard`): every table. `data-table/icon-row-actions.tsx` (`IconRowActions`): view and edit icon buttons with tooltips plus a "More" menu, Delete last. `data-table/row-actions.tsx` (`RowActions`): the same from a list of labelled actions.
+- `status-pill.tsx` (`StatusPill`): pale status chip with icon and text.
+- `progress-ring.tsx` (`ProgressRing`): a real percentage, e.g. attendance or results.
+- `empty-state.tsx`, `skeletons.tsx`, `confirm-dialog.tsx`, `action-error.tsx`: empty, loading, confirm and error states.
+- `form/` (`FormPage`, `FormActions`, fields): every form page, inside a white card. Update `docs/ui-redesign-status.md` when a module's pages move to this pattern.

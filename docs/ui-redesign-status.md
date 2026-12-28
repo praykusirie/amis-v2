@@ -15,7 +15,7 @@ Packages approved by the owner 2026-12-28 and installed: `@radix-ui/react-popove
 - Classes list rows now use icon buttons with tooltips: View details (eye), Edit (pencil), and a More menu with Delete last (`IconRowActions`).
 - New class details page `/classes/{id}` (`classes.show`, policy `view`): KPI cards (students, class staff, subjects with a teacher), class details card, class staff list, subjects and teachers list. Real data only, for the current academic year.
 - Next: class edit form restyle, then Sections, Year groups and Academic years lists in the same pattern.
-- Buttons now follow the reference: leading icon on every text button, 40px height, 10px radius (skill section 13). Forms sit inside a white card (FormPage) so they blend with the near-white page.
+- Buttons now follow the reference: leading icon on every text button, 40px height, 10px radius (skill section 18). Forms sit inside a white card (FormPage) so they blend with the near-white page.
 - Sections, Year groups and Academic years lists use the same pattern: KPI strip, one list card, icon row actions. School Setup list pages are done; next module needs the owner's pick.
 
 ## Students module (started 2026-12-28)
@@ -36,3 +36,9 @@ Packages approved by the owner 2026-12-28 and installed: `@radix-ui/react-popove
 - Attendance register: four count cards (present, absent, late, not recorded) replace the text tally; list sits in a white card.
 - Corrections and Releases already used cards; unchanged.
 - Still pending: student and staff add/edit forms in settings-row layout, Reports, Imports and Attendance dashboard KPI strips, student profile rings (needs real attendance/results numbers), saved views (needs storage), school profile screen, top bar year/term text and global search.
+
+## 2026-12-28: PR #115 merged; Preskool gap list A to F chosen (all, small PRs)
+Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
+- A attendance register chips + search + day export: PR 4 (this branch)
+- B marks/CPA/skills progress + missing-marks chips + export: next
+- C student/staff form jump menu and section cards, E top bar year/term text + global search, D reports hub (backend), F scale/scheme list extras (backend): after B

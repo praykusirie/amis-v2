@@ -1,6 +1,6 @@
 import { type RegisterRow } from '@/types/attendance';
 import { describe, expect, it } from 'vitest';
-import { applyServer, counts, dirtyRows, dropEdits, markAllPresent, payload } from './attendance-register';
+import { applyServer, counts, dirtyRows, dropEdits, filterRows, markAllPresent, payload } from './attendance-register';
 
 const row = (id: number, status: RegisterRow['status'] = null, version = 0, note: string | null = null): RegisterRow => ({
     student_id: id,
@@ -58,5 +58,25 @@ describe('attendance register', () => {
             excused: 0,
             none: 0,
         });
+    });
+});
+
+describe('register quick filter', () => {
+    const rows = [row(1, 'present'), row(2, 'absent'), row(3, 'late'), row(4), row(5, 'excused')];
+
+    it('keeps every row for "all"', () => {
+        expect(filterRows(rows, {}, 'all', '').map((r) => r.student_id)).toEqual([1, 2, 3, 4, 5]);
+    });
+
+    it('filters by the status shown, counting an unsaved choice', () => {
+        expect(filterRows(rows, {}, 'absent', '').map((r) => r.student_id)).toEqual([2]);
+        expect(filterRows(rows, { 4: { status: 'absent', note: '' } }, 'absent', '').map((r) => r.student_id)).toEqual([2, 4]);
+        expect(filterRows(rows, {}, 'none', '').map((r) => r.student_id)).toEqual([4]);
+    });
+
+    it('searches name and admission number, ignoring case', () => {
+        expect(filterRows(rows, {}, 'all', 's3').map((r) => r.student_id)).toEqual([3]);
+        expect(filterRows(rows, {}, 'all', 'a5').map((r) => r.student_id)).toEqual([5]);
+        expect(filterRows(rows, {}, 'late', 's1')).toEqual([]);
     });
 });

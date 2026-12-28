@@ -68,3 +68,17 @@ export function counts(rows: RegisterRow[], edits: Edits): Record<AttendanceStat
 
     return out;
 }
+
+export type RegisterFilter = 'all' | AttendanceStatus | 'none';
+
+/** Rows to show for a quick chip and a search box. A status the person just chose counts, saved or not. */
+export function filterRows(rows: RegisterRow[], edits: Edits, filter: RegisterFilter, query: string): RegisterRow[] {
+    const q = query.trim().toLowerCase();
+
+    return rows.filter((r) => {
+        const shown = edits[r.student_id]?.status ?? r.status ?? 'none';
+        const matches = q === '' || r.name.toLowerCase().includes(q) || r.admission_number.toLowerCase().includes(q);
+
+        return (filter === 'all' || shown === filter) && matches;
+    });
+}
