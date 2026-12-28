@@ -1,4 +1,5 @@
 import { indicators } from '@/components/assessment/cell-indicators';
+import { GridViewChips } from '@/components/assessment/grid-view-chips';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { SelectField } from '@/components/form/select-field';
@@ -9,15 +10,17 @@ import { StatCard } from '@/components/stat-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useGridView } from '@/hooks/use-grid-view';
 import { useOwnVisit } from '@/hooks/use-own-visit';
 import AppLayout from '@/layouts/app-layout';
+import { downloadCsv } from '@/lib/csv';
 import { formatDateTime } from '@/lib/dates';
 import { postRatings } from '@/lib/marks-api';
 import { cellKey, cellsToSend, hasUnsaved, initRatings, pendingKeys, ratingsReducer, type RatingsState, type ServerRating } from '@/lib/ratings-grid';
 import { type BreadcrumbItem } from '@/types';
 import { type SkillPageProps } from '@/types/assessment';
 import { Head } from '@inertiajs/react';
-import { CircleAlert, ClipboardList, Lock, Save, Users } from 'lucide-react';
+import { CircleAlert, ClipboardList, Download, Lock, Save, Users } from 'lucide-react';
 import { useEffect, useReducer, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Skill ratings', href: '/assessment/skills' }];
@@ -91,6 +94,11 @@ function Sheet({ props }: { props: SkillPageProps }) {
     const [selected, setSelected] = useState<string | null>(null);
     const [confirm, setConfirm] = useState<'cell' | 'grid' | null>(null);
     const { dialog } = useUnsavedChanges(hasUnsaved(state));
+    const gv = useGridView(
+        state.cells,
+        grid.students.map((s) => s.id),
+        competencies.map((c) => c.id),
+    );
 
     const target = { level_term_id: term?.id, class_id: selection.class_id };
 
@@ -155,6 +163,22 @@ function Sheet({ props }: { props: SkillPageProps }) {
     const selectedName = selected ? `${names[Number(selected.split(':')[0])]}, ${labels[Number(selected.split(':')[1])]}` : '';
 
     const totalCells = grid.students.length * competencies.length;
+
+    function exportClass() {
+        downloadCsv(
+            'skill-ratings.csv',
+            ['Admission number', 'Student', ...competencies.map((c) => c.label)],
+            grid.students.map((s) => [
+                s.admission_number,
+                s.name,
+                ...competencies.map((c) => {
+                    const stored = state.cells[cellKey(s.id, c.id)]?.stored;
+
+                    return stored == null ? '' : (levels[stored] ?? '');
+                }),
+            ]),
+        );
+    }
     const saveLabel = state.inFlight ? 'Saving…' : unsaved ? 'Not saved yet' : 'All saved';
 
     return (
@@ -227,77 +251,87 @@ function Sheet({ props }: { props: SkillPageProps }) {
                 </div>
             )}
 
+            <div className="flex flex-wrap items-center gap-3">
+                <GridViewChips view={gv.view} onChange={gv.select} counts={gv.counts} missingLabel="Missing ratings" />
+                <Button variant="outline" className="max-md:h-11 sm:ml-auto" onClick={exportClass}>
+                    <Download className="me-2 size-4" aria-hidden /> Export class
+                </Button>
+            </div>
+
             <div className="space-y-3">
-                {grid.students.map((s, i) => {
-                    const rated = competencies.filter((c) => state.cells[cellKey(s.id, c.id)]?.stored !== null).length;
+                {grid.students
+                    .filter((s) => gv.shows(s.id))
+                    .map((s, i) => {
+                        const rated = competencies.filter((c) => state.cells[cellKey(s.id, c.id)]?.stored !== null).length;
 
-                    return (
-                        <details key={s.id} open={i === 0} className="bg-card rounded-xl border">
-                            <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 px-3 py-2">
-                                <span className="font-medium">{s.name}</span>
-                                <span className="text-muted-foreground text-xs">{s.admission_number}</span>
-                                <span className="text-muted-foreground ml-auto text-xs">
-                                    {rated} of {competencies.length} rated
-                                </span>
-                            </summary>
-                            {s.hidden_count > 0 && (
-                                <p className="text-muted-foreground border-t px-3 py-2 text-xs">
-                                    {s.hidden_count} {s.hidden_count === 1 ? 'rating' : 'ratings'} from another scheme this term are kept, not shown.
-                                </p>
-                            )}
-                            {grid.categories.map((cat) => (
-                                <section key={cat.id} className="border-t" aria-label={cat.name}>
-                                    <h3 className="bg-muted/50 px-3 py-1.5 text-xs font-semibold tracking-wide uppercase">{cat.name}</h3>
-                                    <ul>
-                                        {cat.competencies.map((c) => {
-                                            const key = cellKey(s.id, c.id);
-                                            const cell = state.cells[key];
-                                            const ind = indicators[cell.status];
+                        return (
+                            <details key={s.id} open={i === 0} className="bg-card rounded-xl border">
+                                <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 px-3 py-2">
+                                    <span className="font-medium">{s.name}</span>
+                                    <span className="text-muted-foreground text-xs">{s.admission_number}</span>
+                                    <span className="text-muted-foreground ml-auto text-xs">
+                                        {rated} of {competencies.length} rated
+                                    </span>
+                                </summary>
+                                {s.hidden_count > 0 && (
+                                    <p className="text-muted-foreground border-t px-3 py-2 text-xs">
+                                        {s.hidden_count} {s.hidden_count === 1 ? 'rating' : 'ratings'} from another scheme this term are kept, not
+                                        shown.
+                                    </p>
+                                )}
+                                {grid.categories.map((cat) => (
+                                    <section key={cat.id} className="border-t" aria-label={cat.name}>
+                                        <h3 className="bg-muted/50 px-3 py-1.5 text-xs font-semibold tracking-wide uppercase">{cat.name}</h3>
+                                        <ul>
+                                            {cat.competencies.map((c) => {
+                                                const key = cellKey(s.id, c.id);
+                                                const cell = state.cells[key];
+                                                const ind = indicators[cell.status];
 
-                                            return (
-                                                <li
-                                                    key={c.id}
-                                                    className="flex flex-col gap-1 border-t px-3 py-1.5 sm:flex-row sm:items-center sm:gap-3"
-                                                >
-                                                    <span className="flex-1 text-sm" title={c.name}>
-                                                        {c.label}
-                                                    </span>
-                                                    <div className="flex items-center gap-1">
-                                                        <Select
-                                                            value={cell.option === null ? '' : String(cell.option)}
-                                                            disabled={readOnly}
-                                                            onValueChange={(v) => dispatch({ type: 'choose', key, option: Number(v) })}
-                                                        >
-                                                            <SelectTrigger
-                                                                className="h-11 min-w-48"
-                                                                aria-label={`${s.name}, ${c.label}`}
-                                                                aria-invalid={cell.status === 'error' || cell.status === 'conflict'}
-                                                                onFocus={() => setSelected(key)}
-                                                            >
-                                                                <SelectValue placeholder="Not rated" />
-                                                            </SelectTrigger>
-                                                            <SelectContent>
-                                                                {grid.options.map((o) => (
-                                                                    <SelectItem key={o.id} value={String(o.id)}>
-                                                                        {o.label}
-                                                                    </SelectItem>
-                                                                ))}
-                                                            </SelectContent>
-                                                        </Select>
-                                                        <span className={`inline-flex w-5 justify-center ${ind?.tone ?? ''}`} title={ind?.label}>
-                                                            {ind?.icon}
-                                                            <span className="sr-only">{ind?.label}</span>
+                                                return (
+                                                    <li
+                                                        key={c.id}
+                                                        className="flex flex-col gap-1 border-t px-3 py-1.5 sm:flex-row sm:items-center sm:gap-3"
+                                                    >
+                                                        <span className="flex-1 text-sm" title={c.name}>
+                                                            {c.label}
                                                         </span>
-                                                    </div>
-                                                </li>
-                                            );
-                                        })}
-                                    </ul>
-                                </section>
-                            ))}
-                        </details>
-                    );
-                })}
+                                                        <div className="flex items-center gap-1">
+                                                            <Select
+                                                                value={cell.option === null ? '' : String(cell.option)}
+                                                                disabled={readOnly}
+                                                                onValueChange={(v) => dispatch({ type: 'choose', key, option: Number(v) })}
+                                                            >
+                                                                <SelectTrigger
+                                                                    className="h-11 min-w-48"
+                                                                    aria-label={`${s.name}, ${c.label}`}
+                                                                    aria-invalid={cell.status === 'error' || cell.status === 'conflict'}
+                                                                    onFocus={() => setSelected(key)}
+                                                                >
+                                                                    <SelectValue placeholder="Not rated" />
+                                                                </SelectTrigger>
+                                                                <SelectContent>
+                                                                    {grid.options.map((o) => (
+                                                                        <SelectItem key={o.id} value={String(o.id)}>
+                                                                            {o.label}
+                                                                        </SelectItem>
+                                                                    ))}
+                                                                </SelectContent>
+                                                            </Select>
+                                                            <span className={`inline-flex w-5 justify-center ${ind?.tone ?? ''}`} title={ind?.label}>
+                                                                {ind?.icon}
+                                                                <span className="sr-only">{ind?.label}</span>
+                                                            </span>
+                                                        </div>
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                    </section>
+                                ))}
+                            </details>
+                        );
+                    })}
             </div>
 
             {attention.length > 0 && (
