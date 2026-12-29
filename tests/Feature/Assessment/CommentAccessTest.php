@@ -131,7 +131,7 @@ class CommentAccessTest extends TestCase
     public function test_subject_comment_follows_who_may_enter_that_subjects_marks(): void
     {
         $u = $this->staff();
-        $allowed = ['super_admin', 'admin', 'head_of_secondary', 'deputy_upper', 'homeroom_secondary', 'teacher_physics'];
+        $allowed = ['super_admin', 'admin', 'head_of_secondary', 'deputy_upper', 'teacher_physics'];
 
         foreach ($u as $name => $user) {
             $this->assertSame(in_array($name, $allowed, true), $this->subject($user), "$name, Physics in Year 10");
