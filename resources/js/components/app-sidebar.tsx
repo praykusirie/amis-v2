@@ -11,9 +11,9 @@ import { Link, usePage } from '@inertiajs/react';
 import AppLogo from './app-logo';
 
 export function AppSidebar() {
-    const { auth } = usePage<SharedData>().props;
+    const { auth, navigation: serverNavigation } = usePage<SharedData>().props;
     const { state } = useSidebar();
-    const groups = filterNav(navigation, auth.abilities, auth.is_guardian === true);
+    const groups = filterNav(navigation, auth.abilities, auth.is_guardian === true, serverNavigation?.denied ?? []);
     const collapsed = state === 'collapsed';
     const scrollRef = useSidebarScroll();
 

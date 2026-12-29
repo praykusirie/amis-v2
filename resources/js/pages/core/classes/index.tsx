@@ -40,10 +40,7 @@ interface Props {
     canManage: boolean;
 }
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'School Setup', href: '/school-setup' },
-    { title: 'Classes', href: '/classes' },
-];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Classes', href: '/classes' }];
 
 const COLUMN_OPTIONS = [
     { id: 'year_group', label: 'Year group' },

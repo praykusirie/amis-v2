@@ -100,3 +100,48 @@ describe('filterNav with a list of permissions', () => {
         expect(filterNav(groups, ['c'])).toHaveLength(0);
     });
 });
+
+describe('filterNav with the server list of entries to leave out', () => {
+    const groups: AppNavGroup[] = [
+        {
+            title: 'Assessment',
+            items: [
+                { title: 'Marks', routeName: 'assessment.marks.index', icon, permission: 'results.save' },
+                { title: 'CPA', routeName: 'assessment.cpa.index', icon, permission: 'results.save' },
+            ],
+        },
+        { title: 'School Setup', items: [{ title: 'Overview', routeName: 'school-setup.index', icon, permission: 'sections.view' }] },
+    ];
+    const abilities = ['results.save', 'sections.view'];
+    const routes = (denied?: string[]) => filterNav(groups, abilities, false, denied).flatMap((g) => g.items.map((i) => i.routeName));
+
+    it('leaves everything to the permissions when the list is empty or missing', () => {
+        expect(routes()).toEqual(['assessment.marks.index', 'assessment.cpa.index', 'school-setup.index']);
+        expect(routes([])).toEqual(['assessment.marks.index', 'assessment.cpa.index', 'school-setup.index']);
+    });
+
+    it('drops an entry the server lists even though the permission allows it', () => {
+        expect(routes(['assessment.cpa.index'])).toEqual(['assessment.marks.index', 'school-setup.index']);
+    });
+
+    it('drops a whole group when all its entries are listed', () => {
+        const result = filterNav(groups, abilities, false, ['school-setup.index']);
+        expect(result.map((g) => g.title)).toEqual(['Assessment']);
+    });
+
+    it('keeps a parent as a plain heading when only its own page is listed but a child survives', () => {
+        const nested: AppNavGroup[] = [
+            {
+                title: 'G',
+                items: [{ title: 'Parent', routeName: 'parent.index', icon, children: [{ title: 'Child', routeName: 'child.index', icon }] }],
+            },
+        ];
+        const [group] = filterNav(nested, [], false, ['parent.index']);
+        expect(group.items[0].routeName).toBe('');
+        expect(group.items[0].children?.map((c) => c.routeName)).toEqual(['child.index']);
+    });
+
+    it('never adds an entry the permission rules refuse', () => {
+        expect(filterNav(groups, [], false, [])).toHaveLength(0);
+    });
+});
