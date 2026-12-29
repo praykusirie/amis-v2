@@ -1,14 +1,10 @@
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { useInitials } from '@/hooks/use-initials';
+import { PersonAvatar, type PersonPhoto } from '@/components/person-avatar';
 
-/** Initials avatar, name, and a muted second line (email or role). */
-export function PersonCell({ name, secondary }: { name: string; secondary?: string | null }) {
-    const initials = useInitials();
+/** Avatar (photo or initials), name, and a muted second line (email or role). */
+export function PersonCell({ name, secondary, photo }: { name: string; secondary?: string | null; photo?: PersonPhoto }) {
     return (
         <div className="flex items-center gap-3">
-            <Avatar className="size-9">
-                <AvatarFallback className="text-xs">{initials(name)}</AvatarFallback>
-            </Avatar>
+            <PersonAvatar name={name} photo={photo} size="md" />
             <div className="min-w-0">
                 <p className="truncate font-medium">{name}</p>
                 {secondary && <p className="text-muted-foreground truncate text-xs">{secondary}</p>}

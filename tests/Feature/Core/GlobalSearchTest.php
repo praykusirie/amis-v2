@@ -99,7 +99,7 @@ class GlobalSearchTest extends TestCase
         $row = $this->search($viewer, 'Neema')->json('students.0');
 
         $this->assertSame(route('students.show', $student, false), $row['href']);
-        $this->assertSame(['detail', 'href', 'id', 'name'], collect($row)->keys()->sort()->values()->all());
+        $this->assertSame(['detail', 'has_photo', 'href', 'id', 'name'], collect($row)->keys()->sort()->values()->all());
         $this->assertStringNotContainsString((string) $student->date_of_birth, json_encode($row));
     }
 

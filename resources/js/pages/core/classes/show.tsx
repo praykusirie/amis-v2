@@ -14,7 +14,7 @@ import { BookOpen, GraduationCap, Pencil, UserCheck, Users } from 'lucide-react'
 interface Props {
     schoolClass: SchoolClass;
     academicYear: AcademicYear | null;
-    staff: { id: number; user_id: number; name: string; role: 'homeroom' | 'assistant' }[];
+    staff: { id: number; user_id: number; name: string; role: 'homeroom' | 'assistant'; has_photo: boolean }[];
     subjects: { id: number; subject: string; teacher: string }[];
     stats: { students: number; staff: number | null; subjects: number | null };
     can: { manage: boolean; viewStudents: boolean; viewStaff: boolean; viewAssignments: boolean };
@@ -133,7 +133,11 @@ export default function ClassShow({ schoolClass, academicYear, staff, subjects, 
                                         <ul className="divide-y">
                                             {staff.map((s) => (
                                                 <li key={s.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                                                    <PersonCell name={s.name} secondary={ROLE_LABEL[s.role]} />
+                                                    <PersonCell
+                                                        name={s.name}
+                                                        secondary={ROLE_LABEL[s.role]}
+                                                        photo={{ kind: 'staff', id: s.user_id, has: s.has_photo }}
+                                                    />
                                                 </li>
                                             ))}
                                         </ul>

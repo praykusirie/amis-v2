@@ -56,7 +56,17 @@ export default function ClassStaffIndex({ schoolClass, staff, teachers, canAssig
     }
 
     const columns: Column<StaffRow>[] = [
-        { id: 'name', header: 'Name', cell: (cs) => <PersonCell name={cs.user?.name ?? '—'} secondary={cs.user?.email} /> },
+        {
+            id: 'name',
+            header: 'Name',
+            cell: (cs) => (
+                <PersonCell
+                    name={cs.user?.name ?? '—'}
+                    secondary={cs.user?.email}
+                    photo={cs.user ? { kind: 'staff', id: cs.user.id, has: !!cs.user.has_photo } : undefined}
+                />
+            ),
+        },
         { id: 'role', header: 'Role', cell: (cs) => <Badge variant="outline">{roleLabel(cs.role)}</Badge> },
     ];
 
@@ -97,7 +107,11 @@ export default function ClassStaffIndex({ schoolClass, staff, teachers, canAssig
                         }
                         mobileCard={(cs) => (
                             <div className="space-y-2">
-                                <PersonCell name={cs.user?.name ?? '—'} secondary={cs.user?.email} />
+                                <PersonCell
+                                    name={cs.user?.name ?? '—'}
+                                    secondary={cs.user?.email}
+                                    photo={cs.user ? { kind: 'staff', id: cs.user.id, has: !!cs.user.has_photo } : undefined}
+                                />
                                 <Badge variant="outline">{roleLabel(cs.role)}</Badge>
                             </div>
                         )}

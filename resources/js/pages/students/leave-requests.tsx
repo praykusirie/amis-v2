@@ -163,7 +163,11 @@ export default function LeaveRequestsIndex({ requests, filters, counts }: Props)
             header: 'Student',
             cell: (r) => (
                 <Link href={`/students/${r.student_id}`} className="block rounded-sm hover:underline">
-                    <PersonCell name={studentName(r)} secondary={r.school_class?.display_name} />
+                    <PersonCell
+                        name={studentName(r)}
+                        secondary={r.school_class?.display_name}
+                        photo={r.student ? { kind: 'student', id: r.student.id, has: !!r.student.photo_path } : undefined}
+                    />
                 </Link>
             ),
         },
@@ -220,7 +224,11 @@ export default function LeaveRequestsIndex({ requests, filters, counts }: Props)
                         mobileCard={(r) => (
                             <div className="space-y-2">
                                 <Link href={`/students/${r.student_id}`} className="block rounded-sm hover:underline">
-                                    <PersonCell name={studentName(r)} secondary={r.school_class?.display_name} />
+                                    <PersonCell
+                                        name={studentName(r)}
+                                        secondary={r.school_class?.display_name}
+                                        photo={r.student ? { kind: 'student', id: r.student.id, has: !!r.student.photo_path } : undefined}
+                                    />
                                 </Link>
                                 <p className="text-sm">
                                     Last day {formatDate(r.leave_date)}. <span className="text-muted-foreground">{r.reason}</span>

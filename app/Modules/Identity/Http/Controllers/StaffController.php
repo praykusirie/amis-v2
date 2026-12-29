@@ -39,7 +39,7 @@ class StaffController extends Controller
             $this->authorize('viewLimitedAny', User::class);
         }
 
-        $query = User::with(['roles', 'staffProfile', 'sections']);
+        $query = User::with(['roles', 'staffProfile', 'sections'])->withHasPhoto();
 
         if ($limited) {
             $sectionIds = $request->user()->sections()->pluck('sections.id');
@@ -154,6 +154,7 @@ class StaffController extends Controller
         $props = [
             'limited' => $limited,
             'staff' => $limited ? $this->limitedMember($staff) : $staff,
+            'hasPhoto' => filled($staff->staffProfile?->photo_path),
             'accessHistory' => $this->accessHistory($staff),
             'assignableRoles' => Role::orderBy('id')->pluck('name')
                 ->filter(fn (string $role) => $actor->can('changeRole', [$staff, $role])
@@ -191,6 +192,7 @@ class StaffController extends Controller
             'roles' => $member->getRoleNames()->map(fn (string $name) => ['name' => $name])->values(),
             'sections' => $member->sections->map->only(['id', 'name'])->values(),
             'staff_profile' => ['job_title' => $member->staffProfile?->job_title],
+            'has_photo' => filled($member->staffProfile?->photo_path),
         ];
     }
 

@@ -3,6 +3,8 @@ export interface SearchHit {
     name: string;
     detail: string;
     href: string;
+    /** Students and staff only: a plain flag, the file path is never sent. */
+    has_photo?: boolean;
 }
 
 export interface SearchResults {

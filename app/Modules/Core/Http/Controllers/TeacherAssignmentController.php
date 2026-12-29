@@ -52,7 +52,7 @@ class TeacherAssignmentController extends Controller
         $this->authorize('viewClass', [TeacherAssignment::class, $schoolClass]);
 
         $yearId = $request->get('academic_year_id');
-        $query = TeacherAssignment::with(['user', 'subject', 'academicYear'])
+        $query = TeacherAssignment::with(['user' => fn ($q) => $q->withHasPhoto(), 'subject', 'academicYear'])
             ->where('class_id', $schoolClass->id);
 
         if ($yearId) {

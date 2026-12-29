@@ -59,7 +59,7 @@ export default function StaffIndex({ staff, roles, filters, counts, canManage, c
             id: 'name',
             header: 'Name',
             sortKey: 'name',
-            cell: (m) => <PersonCell name={m.name} secondary={limited ? null : m.email} />,
+            cell: (m) => <PersonCell name={m.name} secondary={limited ? null : m.email} photo={{ kind: 'staff', id: m.id, has: !!m.has_photo }} />,
         },
         {
             id: 'role',
@@ -195,7 +195,11 @@ export default function StaffIndex({ staff, roles, filters, counts, canManage, c
                         actions={(m) => <RowActions label={`${m.name}`} actions={[{ label: 'View', href: `/staff/${m.id}` }]} />}
                         mobileCard={(m) => (
                             <div className="space-y-2">
-                                <PersonCell name={m.name} secondary={limited ? null : m.email} />
+                                <PersonCell
+                                    name={m.name}
+                                    secondary={limited ? null : m.email}
+                                    photo={{ kind: 'staff', id: m.id, has: !!m.has_photo }}
+                                />
                                 <p className="text-sm">
                                     {m.roles[0] ? roleLabel(m.roles[0].name) : 'No role'}
                                     {m.staff_profile?.job_title ? ` · ${m.staff_profile.job_title}` : ''}

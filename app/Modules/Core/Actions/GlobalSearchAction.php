@@ -76,6 +76,7 @@ class GlobalSearchAction
             ->map(fn (Student $s) => [
                 'id' => $s->id,
                 'name' => trim($s->first_name.' '.$s->last_name),
+                'has_photo' => filled($s->photo_path),
                 'detail' => trim($s->admission_number.' · '.($s->activeEnrollment === null ? 'Not enrolled' : $s->activeEnrollment->schoolClass->display_name), ' ·'),
                 'href' => route('students.show', $s, false),
             ])->all();
@@ -87,7 +88,7 @@ class GlobalSearchAction
      */
     private function staff(User $user, array $words, bool $full): array
     {
-        $query = User::with('roles');
+        $query = User::with('roles')->withHasPhoto();
 
         if (! $full) {
             $sectionIds = $user->sections()->pluck('sections.id');
@@ -112,6 +113,7 @@ class GlobalSearchAction
             ->map(fn (User $u) => [
                 'id' => $u->id,
                 'name' => $u->name,
+                'has_photo' => (bool) $u->has_photo,
                 'detail' => ($role = $u->roles->pluck('name')->first()) === null ? 'Staff' : Str::headline((string) $role),
                 'href' => route('staff.show', $u, false),
             ])->all();

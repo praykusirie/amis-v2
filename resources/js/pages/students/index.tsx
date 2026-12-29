@@ -92,7 +92,7 @@ export default function StudentsIndex({ students, sections, classes, filters, co
             sortKey: 'name',
             cell: (s) => (
                 <Link href={`/students/${s.id}`} className="block rounded-sm hover:underline">
-                    <PersonCell name={displayName(s)} secondary={secondary(s)} />
+                    <PersonCell name={displayName(s)} secondary={secondary(s)} photo={{ kind: 'student', id: s.id, has: !!s.photo_path }} />
                 </Link>
             ),
         },
@@ -292,7 +292,11 @@ export default function StudentsIndex({ students, sections, classes, filters, co
                             mobileCard={(s) => (
                                 <div className="space-y-2">
                                     <Link href={`/students/${s.id}`} className="block rounded-sm hover:underline">
-                                        <PersonCell name={displayName(s)} secondary={secondary(s)} />
+                                        <PersonCell
+                                            name={displayName(s)}
+                                            secondary={secondary(s)}
+                                            photo={{ kind: 'student', id: s.id, has: !!s.photo_path }}
+                                        />
                                     </Link>
                                     <p className="text-muted-foreground text-sm">{className(s)}</p>
                                     {status(s)}
@@ -314,6 +318,7 @@ export default function StudentsIndex({ students, sections, classes, filters, co
                                                 <PersonCell
                                                     name={displayName(s)}
                                                     secondary={`${className(s)} · ${s.gender === 'M' ? 'Male' : 'Female'}`}
+                                                    photo={{ kind: 'student', id: s.id, has: !!s.photo_path }}
                                                 />
                                             </Link>
                                             <div className="border-t border-dashed pt-3">{rowActions(s)}</div>
