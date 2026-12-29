@@ -106,15 +106,22 @@ class MarkAccessTest extends TestCase
         $this->assertFalse(Gate::forUser($deputy)->allows('enterMarks', [NumericScore::class, $this->y10, $this->chemistry, $this->year->id]));
     }
 
-    public function test_a_homeroom_teacher_enters_every_subject_of_their_own_class_only(): void
+    public function test_a_homeroom_teacher_views_every_subject_of_their_own_class_but_enters_only_the_assigned_ones(): void
     {
         $teacher = $this->makeUser('homeroom_teacher', 'igcse');
         $this->makeHomeroom($teacher, $this->y10);
 
-        $this->assertAccess($teacher, ['y8' => false, 'y10' => true, 'y12' => false]);
+        // Owner decision 2026-12-29: no subject of their own means a read-only overview of the class.
+        $this->assertAccess($teacher, self::NONE, ['y8' => false, 'y10' => true, 'y12' => false]);
         foreach ([$this->physics, $this->chemistry] as $subject) {
-            $this->assertTrue(Gate::forUser($teacher)->allows('enterMarks', [NumericScore::class, $this->y10, $subject, $this->year->id]));
+            $this->assertFalse(Gate::forUser($teacher)->allows('enterMarks', [NumericScore::class, $this->y10, $subject, $this->year->id]));
+            $this->assertTrue(Gate::forUser($teacher)->allows('viewMarks', [NumericScore::class, $this->y10, $subject, $this->year->id]));
         }
+
+        $this->assignTeacher($teacher, $this->y10, $this->physics);
+        $this->assertTrue(Gate::forUser($teacher)->allows('enterMarks', [NumericScore::class, $this->y10, $this->physics, $this->year->id]));
+        $this->assertFalse(Gate::forUser($teacher)->allows('enterMarks', [NumericScore::class, $this->y10, $this->chemistry, $this->year->id]));
+        $this->assertTrue(Gate::forUser($teacher)->allows('viewMarks', [NumericScore::class, $this->y10, $this->chemistry, $this->year->id]));
         $this->assertFalse(Gate::forUser($teacher)->allows('viewMarks', [NumericScore::class, $this->y10b, $this->physics, $this->year->id]));
     }
 

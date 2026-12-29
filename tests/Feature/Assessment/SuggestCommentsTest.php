@@ -136,6 +136,8 @@ class SuggestCommentsTest extends TestCase
         $this->marks($this->physics, 80);
 
         $this->ask($this->subjectTeacher)->assertForbidden();
+        $this->ask($this->homeroom, $this->physics)->assertForbidden();
+        $this->assignTeacher($this->homeroom, $this->year10, $this->physics);
         $this->ask($this->homeroom, $this->physics)->assertOk();
         $other = $this->makeUser('subject_teacher', 'igcse');
         $this->assignTeacher($other, $this->year10, $this->chemistry);

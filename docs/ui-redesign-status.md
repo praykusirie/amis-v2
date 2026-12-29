@@ -103,3 +103,8 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 
 ## 2026-12-29: sticky top bar and sidebar folds after a pick
 - The top bar is now sticky (fixed 4rem height) so title area scrolls but search, term and the menu button stay on screen. Things that stick under it moved down: list table headers (`top-16`, and `ListCard` now clips with `overflow-clip` so its table header can stick), permission group headers, the form jump menu. Picking a page in the sidebar folds it to the icon rail (the phone drawer closes); the top-bar button or Ctrl/Cmd+B reopens it, and the state is remembered. In the rail, a click on a parent item reopens the menu and closed groups stay reachable.
+
+## 2026-12-29: role-scoped experience
+- Plan: `/mnt/project-files/plans/role-scoped-experience-plan-2026-12-29.md`. Order: PR 1 (#139, merged) server rules; PR 1b homeroom marks; PR 2 sidebar from the server list; primary pill buttons for CPA and skills (plan and a row mock first); PR 3 role dashboards.
+- PR 1 (#139): School Setup pages admin only (Academic Years also for people who open and close terms); teachers list and open only their own classes; comment pages and the parent report cards page refuse people who do not belong; the server sends `navigation.denied` (menu only, fails open, nothing reads it until PR 2).
+- PR 1b: a secondary homeroom teacher enters marks only for the subjects assigned to them and sees every subject of their own class read-only (rule lives only in `MarkAccess`: `canEnter`, `canView`, `viewsAnythingIn`). `php artisan readiness:homeroom-without-assignments` prints counts only for the pre-go-live check. Subject comments follow entering, so a homeroom teacher writes subject comments only for assigned subjects.
