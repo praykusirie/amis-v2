@@ -270,7 +270,7 @@ class ParentReportCardsTest extends TestCase
         $card = $this->card($this->child());
 
         $this->get(route('parent.report-cards.pdf', $card->uuid))->assertRedirect();
-        $this->download($this->makeUser('admin'), $card->uuid)->assertNotFound();
+        $this->download($this->makeUser('admin'), $card->uuid)->assertForbidden();
         $this->download($this->makeUser('parent'), $card->uuid)->assertNotFound();
         $this->download($this->makeUser('parent'), 'not-a-uuid')->assertNotFound();
     }

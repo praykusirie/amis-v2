@@ -39,6 +39,13 @@ class SchoolSetupHomeTest extends TestCase
         return $user;
     }
 
+    public function test_a_non_admin_with_the_view_permission_is_refused_the_home(): void
+    {
+        $user = $this->userWith('sections.view');
+
+        $this->actingAs($user)->get(route('school-setup.index'))->assertForbidden();
+    }
+
     public function test_guest_is_redirected_to_login(): void
     {
         $this->get(route('school-setup.index'))->assertRedirect(route('login'));
@@ -83,21 +90,25 @@ class SchoolSetupHomeTest extends TestCase
         $this->assertSame($other->id, Section::orderBy('sort_order')->get()[1]->id);
     }
 
-    public function test_scoped_user_only_sees_their_own_sections(): void
+    public function test_an_admin_sees_every_section_on_the_home(): void
     {
         Section::factory()->create(['code' => 'primary', 'name' => 'Primary']);
         Section::factory()->create(['code' => 'igcse', 'name' => 'IGCSE']);
 
         $user = $this->userWith('sections.view');
+        $user->assignRole(Role::firstOrCreate(['name' => 'admin']));
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         $this->actingAs($user)->get(route('school-setup.index'))
             ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page->has('sections', 0));
+            ->assertInertia(fn (AssertableInertia $page) => $page->has('sections', 2));
     }
 
     public function test_home_works_when_no_academic_year_is_current(): void
     {
         $user = $this->userWith('sections.view');
+        $user->assignRole(Role::firstOrCreate(['name' => 'admin']));
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         $this->actingAs($user)->get(route('school-setup.index'))
             ->assertOk()

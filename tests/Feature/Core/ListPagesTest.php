@@ -100,13 +100,13 @@ test('leave requests index still needs students.leave.approve', function () {
 
 // ── Academic years ───────────────────────────────────────────────────────────
 
-test('academic years index tells the page whether the viewer can add or set current', function () {
+test('academic years index is for admins, who can add and set current, and refused to a plain viewer', function () {
     $viewer = User::factory()->create();
     Permission::firstOrCreate(['name' => 'academic_years.view']);
     $viewer->givePermissionTo('academic_years.view');
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-    expect(pageProps($this->actingAs($viewer)->get(route('academic-years.index')))['canManage'])->toBeFalse();
+    $this->actingAs($viewer)->get(route('academic-years.index'))->assertForbidden();
     expect(pageProps($this->actingAs(pageAdmin())->get(route('academic-years.index')))['canManage'])->toBeTrue();
 });
 

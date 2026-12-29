@@ -13,6 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
@@ -62,10 +63,22 @@ class AcademicYearTest extends TestCase
         $this->get(route('academic-years.index'))->assertForbidden();
     }
 
+    public function test_a_non_admin_with_only_the_view_permission_is_refused_the_index(): void
+    {
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'academic_years.view');
+        $this->actingAs($user);
+
+        $this->get(route('academic-years.index'))->assertForbidden();
+    }
+
     public function test_user_with_view_permission_sees_index(): void
     {
         $user = User::factory()->create();
         $this->grantPermissions($user, 'academic_years.view');
+        $user->forceFill(['two_factor_secret' => 'x', 'two_factor_confirmed_at' => now()])->save();
+        $user->assignRole(Role::firstOrCreate(['name' => 'admin']));
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
         $this->actingAs($user);
 
         $this->get(route('academic-years.index'))
@@ -294,11 +307,13 @@ class AcademicYearTest extends TestCase
 
         $viewer = User::factory()->create();
         $this->grantPermissions($viewer, 'academic_years.view');
-        $this->actingAs($viewer)->get(route('academic-years.show', $year))->assertOk()
-            ->assertInertia(fn ($p) => $p->where('canManage', false));
+        $this->actingAs($viewer)->get(route('academic-years.show', $year))->assertForbidden();
 
         $admin = User::factory()->create();
         $this->grantPermissions($admin, 'academic_years.view', 'academic_years.manage');
+        $admin->forceFill(['two_factor_secret' => 'x', 'two_factor_confirmed_at' => now()])->save();
+        $admin->assignRole(Role::firstOrCreate(['name' => 'admin']));
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
         $this->actingAs($admin)->get(route('academic-years.show', $year))
             ->assertInertia(fn ($p) => $p->where('canManage', true));
     }

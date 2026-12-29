@@ -25,7 +25,14 @@ class SubjectCommentController extends Controller
         $class = $request->filled('class_id') ? $request->integer('class_id') : null;
         $subject = $request->filled('subject_id') ? $request->integer('subject_id') : null;
 
-        return Inertia::render('assessment/comments/subject', $grid->build($request->user(), true, $class, $subject) + ['selection' => ['class_id' => $class, 'subject_id' => $subject]]);
+        $props = $grid->build($request->user(), true, $class, $subject);
+        // A class or subject the user may not write for is refused, not shown as an empty grid.
+        $row = $class === null ? null : collect($props['classes'])->firstWhere('id', $class);
+        abort_if($class !== null && $row === null, 403);
+        $offered = $row === null ? [] : $row['subjects'];
+        abort_if($subject !== null && $row !== null && ! in_array($subject, array_column($offered, 'id'), true), 403);
+
+        return Inertia::render('assessment/comments/subject', $props + ['selection' => ['class_id' => $class, 'subject_id' => $subject]]);
     }
 
     public function store(SaveSubjectCommentsRequest $request, SaveSubjectCommentsAction $action): JsonResponse

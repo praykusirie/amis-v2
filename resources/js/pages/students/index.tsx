@@ -105,8 +105,11 @@ export default function StudentsIndex({ students, sections, classes, filters, co
     const empty = activeFilters
         ? { title: 'No students match', description: 'Try a different search or clear the filters.', onClearFilters: clear }
         : {
-              title: 'No students yet',
-              description: 'Add the first student, or import a class list.',
+              title: canAdd || canImport ? 'No students yet' : 'No students to show',
+              description:
+                  canAdd || canImport
+                      ? 'Add the first student, or import a class list.'
+                      : 'You see the pupils of the classes you teach or lead. Ask the head of your section if a class is missing here.',
               action: canAdd ? (
                   <Button asChild>
                       <Link href="/students/create">

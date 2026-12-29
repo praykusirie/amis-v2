@@ -42,6 +42,9 @@ class MarkAccess
     /** @var array<string, true> */
     private array $assigned = [];
 
+    /** @var array<int, true> classes with at least one subject assignment */
+    private array $assignedClasses = [];
+
     public function __construct(User $user, int $academicYearId)
     {
         $this->permitted = $user->is_active && $user->can('results.save');
@@ -69,6 +72,7 @@ class MarkAccess
         }
         foreach (TeacherAssignment::where('user_id', $user->id)->where('academic_year_id', $academicYearId)->get(['class_id', 'subject_id']) as $a) {
             $this->assigned["{$a->class_id}:{$a->subject_id}"] = true;
+            $this->assignedClasses[(int) $a->class_id] = true;
         }
     }
 
@@ -85,6 +89,27 @@ class MarkAccess
             || isset($this->homeroom[$class->id])
             || isset($this->assigned["{$class->id}:{$subject->id}"])
         );
+    }
+
+    /**
+     * Whether the user may enter marks for at least one subject of the class. The sidebar asks this to decide whether Marks Entry
+     * is worth showing; every page and save still asks canEnter / canView. The homeroom rule lives only in canEnter and here.
+     *
+     * @param  SchoolClass  $class  with yearGroup.section loaded
+     */
+    public function entersAnythingIn(SchoolClass $class): bool
+    {
+        if (! $this->permitted) {
+            return false;
+        }
+        if ($this->isPrimary($class)) {
+            return $this->primaryLeader || isset($this->assignedClasses[$class->id]);
+        }
+
+        return $this->everywhere
+            || in_array($class->yearGroup->section->code, $this->bandSections, true)
+            || isset($this->homeroom[$class->id])
+            || isset($this->assignedClasses[$class->id]);
     }
 
     /** Primary numeric marks and CPA ratings: the primary leaders, or the assigned class and subject pair. @param  SchoolClass  $class  with yearGroup.section loaded */

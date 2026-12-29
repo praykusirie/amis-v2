@@ -98,14 +98,12 @@ class CommentScreensTest extends TestCase
         $this->assertNotNull($props['note']);
     }
 
-    public function test_a_class_the_user_may_not_write_for_opens_as_an_empty_choice_not_as_data(): void
+    public function test_a_class_the_user_may_not_write_for_is_refused_and_sends_no_data(): void
     {
         $student = $this->enrolStudent($this->year10);
         $this->postClass($this->homeroom, $this->year10, [$this->note($student)])->assertOk();
 
-        $props = $this->props($this->actingAs($this->subjectTeacher)->get("/assessment/comments/class?class_id={$this->year10->id}"));
-
-        $this->assertSame(['no_selection', []], [$props['grid']['state'], $props['grid']['students']]);
+        $this->actingAs($this->subjectTeacher)->get("/assessment/comments/class?class_id={$this->year10->id}")->assertForbidden();
     }
 
     public function test_a_released_section_shows_the_comments_read_only(): void
@@ -202,9 +200,7 @@ class CommentScreensTest extends TestCase
         $this->assertSame('ready', $props['grid']['state']);
 
         $head = $this->makeUser('head_of_primary', 'primary');
-        $primary = $this->props($this->actingAs($head)->get("/assessment/comments/subject?class_id={$this->year3->id}"));
-        $this->assertSame([], $primary['classes']);
-        $this->assertSame('no_selection', $primary['grid']['state']);
+        $this->actingAs($head)->get("/assessment/comments/subject?class_id={$this->year3->id}")->assertForbidden();
     }
 
     public function test_r4_a_subject_comment_for_a_primary_class_is_refused(): void

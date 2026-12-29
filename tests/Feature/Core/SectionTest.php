@@ -10,6 +10,7 @@ use App\Modules\Core\Models\YearGroup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
@@ -74,12 +75,32 @@ class SectionTest extends TestCase
         $this->get(route('sections.index'))->assertForbidden();
     }
 
+    private function adminWith(string ...$permissions): User
+    {
+        $user = User::factory()->create();
+        $this->grantPermissions($user, ...$permissions);
+        $user->forceFill(['two_factor_secret' => 'x', 'two_factor_confirmed_at' => now()])->save();
+        $user->assignRole(Role::firstOrCreate(['name' => 'admin']));
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        return $user;
+    }
+
+    public function test_a_non_admin_with_the_view_permission_is_refused_the_index(): void
+    {
+        $user = User::factory()->create();
+        $this->grantPermissions($user, 'sections.view');
+        $this->actingAs($user);
+
+        $this->get(route('sections.index'))->assertForbidden();
+        $this->assertFalse($user->can('viewAny', Section::class));
+    }
+
     // ── sections.view: happy path ─────────────────────────────────────────────
 
     public function test_authenticated_user_with_view_permission_gets_index_page(): void
     {
-        $user = User::factory()->create();
-        $this->grantPermissions($user, 'sections.view');
+        $user = $this->adminWith('sections.view');
         $this->actingAs($user);
 
         $this->get(route('sections.index'))
@@ -252,8 +273,7 @@ class SectionTest extends TestCase
 
     public function test_policy_view_any_granted_with_sections_view_ability(): void
     {
-        $user = User::factory()->create();
-        $this->grantPermissions($user, 'sections.view');
+        $user = $this->adminWith('sections.view');
 
         $this->assertTrue($user->can('viewAny', Section::class));
     }

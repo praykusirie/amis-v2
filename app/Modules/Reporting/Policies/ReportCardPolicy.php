@@ -8,6 +8,7 @@ use App\Modules\Core\Models\LevelTerm;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Student;
+use App\Modules\Identity\Models\Guardian;
 use App\Modules\Reporting\Models\ReportCard;
 use App\Modules\Reporting\Support\ReportScope;
 
@@ -91,7 +92,7 @@ class ReportCardPolicy
     /** A guardian account may list and download the PUBLISHED cards of its own children (ParentReportCards narrows it; every miss is a 404). */
     public function viewOwnChildren(User $user): bool
     {
-        return $user->is_active;
+        return $user->is_active && ($user->hasRole('parent') || Guardian::where('user_id', $user->id)->exists());
     }
 
     public function view(User $user, ReportCard $card): bool

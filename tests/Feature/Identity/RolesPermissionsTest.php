@@ -1042,17 +1042,17 @@ class RolesPermissionsTest extends TestCase
         $admin->assignRole('admin');
 
         $teacher = User::factory()->create();
-        $teacher->assignRole('homeroom_teacher'); // sections.view is in homeroom_teacher defaults
+        $teacher->assignRole('homeroom_teacher'); // students.view is in homeroom_teacher defaults
 
         // Before revoke: access is allowed.
-        $this->actingAs($teacher)->get(route('sections.index'))->assertOk();
+        $this->actingAs($teacher)->get(route('students.index'))->assertOk();
 
-        // Revoke sections.view.
-        (new RevokePermissionAction)->execute($admin, $teacher, 'sections.view');
+        // Revoke students.view.
+        (new RevokePermissionAction)->execute($admin, $teacher, 'students.view');
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         // After revoke: 403.
-        $this->actingAs($teacher)->get(route('sections.index'))->assertForbidden();
+        $this->actingAs($teacher)->get(route('students.index'))->assertForbidden();
     }
 
     // ── Grant/change-defaults check respects actor revokes ────────────────────
