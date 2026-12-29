@@ -132,7 +132,7 @@ export default function Profile({ isStaff, staffProfile, status }: Props) {
                             {staffProfile?.photo_path && (
                                 <div className="flex items-center gap-4">
                                     <img
-                                        src={route('staff.photo.show', auth.user.id)}
+                                        src={route('staff.photo', auth.user.id)}
                                         alt="Profile photo"
                                         className="h-20 w-20 rounded-full object-cover"
                                     />
