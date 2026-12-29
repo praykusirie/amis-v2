@@ -64,6 +64,10 @@ it('builds the fake school, and a second run changes nothing', function () {
         ->and(Student::where('status', 'left')->count())->toBe(1)
         ->and(DB::table('student_enrollments')->where('status', 'transferred')->count())->toBe(1);
 
+    // Exactly the planned families: an extra link would show a parent someone else's child.
+    $links = array_sum(array_map(fn (array $f) => count($f['children']) * ($f['second'] ? 2 : 1), DemoSchool::small()->families()));
+    expect(DB::table('guardian_student')->count())->toBe($links);
+
     // Term 2: marks in some classes only, the card gate shut.
     $term2 = DB::table('level_terms')->join('terms', 'terms.id', '=', 'level_terms.term_id')->where('terms.sort_order', 2)
         ->join('academic_years', 'academic_years.id', '=', 'terms.academic_year_id')->where('academic_years.is_current', true)

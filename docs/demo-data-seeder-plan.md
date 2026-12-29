@@ -105,7 +105,7 @@ Year 8C has no homeroom teacher. Year 2B has no assistant.
 | teacher_assignments | 368 |
 | student_subjects | 330 |
 | school_closures | 4 (mid-term 12-16 Oct, 9 Dec, 24-25 Dec, one upcoming in Jan) |
-| daily_attendance | 31,850 (91 Term 1 school days × 350), less one cleared register |
+| daily_attendance | 31,840 (91 Term 1 school days × 350), less one cleared register |
 | daily_attendance_trash | 1 |
 | report_attendance (Term 1) | 350 |
 | numeric_scores Term 1 | 10,976 (about 15 of them absences) |
@@ -114,7 +114,7 @@ Year 8C has no homeroom teacher. Year 2B has no assistant.
 | skill_ratings | Term 1 936; Term 2 about 100 |
 | report_comments | Term 1 350; Term 2 76 |
 | subject_comments | Term 1 1,498; Term 2 168 |
-| result_releases / result_snapshots | 5 / 2,650 including 1 correction version (measured) |
+| result_releases / result_snapshots | 5 / 2,650: 2,649 pupil and subject pairs (11 of 2,660 hold an "absent" mark and have no result) plus 1 correction version |
 | result_corrections | 1 |
 | report_card_terms | 5 (Term 2, closed) |
 | student_leave_requests | 4 (2 pending, 1 approved = the left pupil, 1 rejected) |
@@ -188,7 +188,7 @@ Today only the **student profile header** shows a student photo, and the own-pro
 | Parent users and `guardians.user_id` | no action creates parent logins |
 | `photo_path` and files | the logic lives in controllers that need an upload |
 | `saved_views` | logic lives in the controller |
-| **Term 1 marks (10,976) and registers (31,850), in chunks, one audit event per chunk** | per-row actions risk the 5-minute limit on shared hosting; same pattern as the legacy importer. Snapshots are still made by the real release job. (question 2) The direct path also creates the Term 1 numeric scheme links and locks them with the same `lockLink` the save action uses, so a later scheme version cannot move them. |
+| **Term 1 marks (10,976) and registers (31,840), in chunks, one audit event per chunk** | per-row actions risk the 5-minute limit on shared hosting; same pattern as the legacy importer. Snapshots are still made by the real release job. (question 2) The direct path also creates the Term 1 numeric scheme links and locks them with the same `lockLink` the save action uses, so a later scheme version cannot move them. |
 
 ### Guards, in this order
 
@@ -213,7 +213,7 @@ The whole run is one database transaction: it finishes completely or leaves noth
 
 ### Speed
 
-Estimate, not measured: 2 to 4 minutes locally. cPanel is unmeasured; the slow parts are the release freeze, about 4,000 rating and comment saves, and about 2,860 Term 2 marks through the real actions.
+Measured: 136 s for the full profile on the development PC with SQLite. MariaDB and cPanel are unmeasured; the slow parts are the release freeze, about 4,000 rating and comment saves, and about 2,900 Term 2 marks through the real actions.
 
 ## 6. Tests
 
