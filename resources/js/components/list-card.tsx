@@ -14,7 +14,7 @@ interface Props {
 /** One white card holding the toolbar, quick chips, table and footer, so the list blends with the page. */
 export function ListCard({ toolbar, chips, children, footer }: Props) {
     return (
-        <div className="bg-card overflow-hidden rounded-xl border">
+        <div className="bg-card overflow-clip rounded-xl border">
             {(toolbar || chips) && (
                 <div className="space-y-3 p-4 sm:px-5">
                     {toolbar}

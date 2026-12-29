@@ -66,7 +66,7 @@ export function FormPage({
                 {/* noValidate: the server checks every field, so an empty submit shows the inline errors and the summary instead of a browser tooltip. */}
                 {withSections ? (
                     <div className="grid items-start gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
-                        <nav aria-label="Form sections" className="bg-card sticky top-4 hidden rounded-xl border lg:block">
+                        <nav aria-label="Form sections" className="bg-card sticky top-20 hidden rounded-xl border lg:block">
                             <p className="border-b px-4 py-3 text-sm font-semibold">Form sections</p>
                             <ul className="p-2">
                                 {titles.map((t, i) => (
