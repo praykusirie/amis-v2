@@ -2,10 +2,13 @@
 
 namespace App\Providers;
 
+use App\Models\User;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -36,6 +39,14 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(3)->by(Str::lower($r->input('email', '')).'|'.$r->ip()),
             Limit::perMinute(20)->by($r->ip()),
         ]);
+
+        RateLimiter::for('portal-activation', fn (Request $r) => [
+            Limit::perMinute(10)->by($r->ip()),
+            Limit::perHour(30)->by(Str::lower((string) $r->input('identifier', '')).'|'.$r->ip()),
+        ]);
+
+        // When a person last signed in (password or 2FA path), for the activation list.
+        Event::listen(Login::class, fn (Login $e) => $e->user instanceof User ? $e->user->forceFill(['last_login_at' => now()])->saveQuietly() : null);
 
         RateLimiter::for('two-factor', function (Request $r) {
             $id = $r->session()->get('login.id');

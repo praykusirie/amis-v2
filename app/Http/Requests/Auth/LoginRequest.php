@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Auth;
 
 use App\Models\User;
+use App\Modules\Identity\Support\PortalIdentifier;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -30,7 +31,8 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            // Staff sign in with an email, parents with an email or a phone number (the field keeps its old name).
+            'email' => ['required', 'string', 'max:150'],
             'password' => ['required', 'string'],
         ];
     }
@@ -44,7 +46,7 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        $user = User::where('email', $this->string('email'))->first();
+        $user = PortalIdentifier::userFor($this->string('email')->toString());
 
         $hash = $user ? $user->password : self::DUMMY_HASH;
         $valid = Hash::check($this->string('password'), $hash);
@@ -98,11 +100,19 @@ class LoginRequest extends FormRequest
 
     public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+        return Str::transliterate($this->identifierKey().'|'.$this->ip());
     }
 
     protected function emailThrottleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('email')));
+        return Str::transliterate($this->identifierKey());
+    }
+
+    /** One key however a phone number is typed (0712..., +255712...), so changing the format does not reset the limit. */
+    private function identifierKey(): string
+    {
+        $raw = $this->string('email')->toString();
+
+        return Str::lower(PortalIdentifier::parse($raw)['value'] ?? $raw);
     }
 }

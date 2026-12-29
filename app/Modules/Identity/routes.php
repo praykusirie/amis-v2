@@ -2,12 +2,21 @@
 
 use App\Modules\Identity\Http\Controllers\GuardianController;
 use App\Modules\Identity\Http\Controllers\GuardianStudentController;
+use App\Modules\Identity\Http\Controllers\PortalActivationController;
+use App\Modules\Identity\Http\Controllers\PortalInviteController;
 use App\Modules\Identity\Http\Controllers\RolePermissionController;
 use App\Modules\Identity\Http\Controllers\StaffController;
 use App\Modules\Identity\Http\Controllers\StaffPhotoController;
 use App\Modules\Identity\Http\Controllers\UserPermissionController;
 use App\Modules\Identity\Http\Controllers\UserRoleController;
 use Illuminate\Support\Facades\Route;
+
+// The page where a parent opens their account (guests only). Throttled; every refusal reads the same.
+Route::middleware(['web', 'guest'])->group(function () {
+    Route::get('portal/activate', [PortalActivationController::class, 'create'])->name('portal.activate');
+    Route::get('portal/activate/{token}', [PortalActivationController::class, 'link'])->name('portal.activate.link');
+    Route::post('portal/activate', [PortalActivationController::class, 'store'])->middleware('throttle:portal-activation')->name('portal.activate.store');
+});
 
 Route::middleware(['web', 'auth'])->group(function () {
     // Staff management
@@ -44,6 +53,12 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::post('guardians', [GuardianController::class, 'store'])->name('guardians.store');
     Route::get('guardians/{guardian}/edit', [GuardianController::class, 'edit'])->name('guardians.edit');
     Route::patch('guardians/{guardian}', [GuardianController::class, 'update'])->name('guardians.update');
+
+    // Parent portal access: who may sign in (7a-1). The invitation secret is shown once and never stored.
+    Route::get('portal-access', [PortalInviteController::class, 'index'])->name('portal-access.index');
+    Route::post('guardians/{guardian}/portal-invites', [PortalInviteController::class, 'store'])->name('guardians.portal-invites.store');
+    Route::delete('guardians/{guardian}/portal-invites', [PortalInviteController::class, 'destroy'])->name('guardians.portal-invites.destroy');
+    Route::post('guardians/{guardian}/portal-link-staff', [PortalInviteController::class, 'linkStaff'])->name('guardians.portal-link-staff');
 
     // Per-student guardian management
     Route::get('students/{student}/guardians/search', [GuardianStudentController::class, 'search'])->name('students.guardians.search');

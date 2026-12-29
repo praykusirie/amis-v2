@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Guardian extends Model
 {
@@ -50,6 +51,12 @@ class Guardian extends Model
     public function portalUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /** @return HasMany<PortalInvite, $this> */
+    public function invites(): HasMany
+    {
+        return $this->hasMany(PortalInvite::class);
     }
 
     /** @return BelongsTo<User, $this> */

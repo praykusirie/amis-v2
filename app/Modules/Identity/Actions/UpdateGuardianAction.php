@@ -5,6 +5,7 @@ namespace App\Modules\Identity\Actions;
 use App\Models\User;
 use App\Modules\Core\Services\AuditService;
 use App\Modules\Identity\Models\Guardian;
+use App\Modules\Identity\Models\PortalInvite;
 use App\Modules\Identity\Services\GuardianMatcher;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -37,6 +38,14 @@ class UpdateGuardianAction
                 'occupation' => $data['occupation'] ?? null,
                 'notes' => $data['notes'] ?? null,
             ]);
+
+            // A contact edit never changes a sign-in; it only cancels invitations made for the old contact.
+            if ($guardian->wasChanged(['email', 'phone_e164'])) {
+                $revoked = PortalInvite::where('guardian_id', $guardian->id)->open()->update(['revoked_at' => now(), 'revoked_reason' => 'contact_changed']);
+                if ($revoked > 0) {
+                    AuditService::log($actor, 'portal.invite_revoked', 'guardian', $guardian->id, null, ['count' => $revoked, 'reason' => 'contact_changed']);
+                }
+            }
 
             AuditService::log($actor, 'update', 'guardian', $guardian->id, $before, $guardian->fresh()->toArray());
         });

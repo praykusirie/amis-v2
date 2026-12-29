@@ -55,6 +55,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'last_login_at' => 'datetime',
         ];
     }
 
@@ -82,6 +83,14 @@ class User extends Authenticatable
         }
 
         return $this->sections();
+    }
+
+    /** A parent-only account: its one role is `parent`. It sees the portal and nothing else (EnsurePortalOnlyUser). */
+    public function isPortalOnly(): bool
+    {
+        $roles = $this->getRoleNames();
+
+        return $roles->count() === 1 && $roles->first() === 'parent';
     }
 
     /** @return HasMany<UserPermissionRevoke, $this> */

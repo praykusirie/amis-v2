@@ -147,6 +147,7 @@ class AppShellTest extends TestCase
             'staff.index',
             'students.index',
             'students.leave-requests.index',
+            'portal-access.index',
             'sections.index',
             'year-groups.index',
             'classes.index',

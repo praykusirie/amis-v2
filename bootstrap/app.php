@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsurePortalOnlyUser;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RequireTwoFactorForAdmins;
@@ -24,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
             EnsureUserIsActive::class,
+            EnsurePortalOnlyUser::class,
             RequireTwoFactorForAdmins::class,
         ]);
     })

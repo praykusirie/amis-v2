@@ -4,12 +4,14 @@ import { FormField } from '@/components/form/form-field';
 import { FormPage, FormSection } from '@/components/form/form-page';
 import { SelectField } from '@/components/form/select-field';
 import { TextField } from '@/components/form/text-field';
+import { PortalAccessCard, type PortalAccess } from '@/components/portal/portal-access-card';
 import { Textarea } from '@/components/ui/textarea';
 import { type BreadcrumbItem, type Guardian } from '@/types';
 import { useForm } from '@inertiajs/react';
 
 interface Props {
     guardian: Guardian;
+    portal: PortalAccess;
 }
 
 const CHANNELS = [
@@ -32,7 +34,7 @@ const LABELS: Record<string, string> = {
 
 const PHONE_HELP = 'Include the country code, e.g. +255 712 345 678.';
 
-export default function GuardianEdit({ guardian }: Props) {
+export default function GuardianEdit({ guardian, portal }: Props) {
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Guardian', href: `/guardians/${guardian.id}/edit` },
         { title: 'Edit', href: `/guardians/${guardian.id}/edit` },
@@ -120,6 +122,10 @@ export default function GuardianEdit({ guardian }: Props) {
                     onChange={(c) => setData('receive_reports', c)}
                     error={errors.receive_reports}
                 />
+            </FormSection>
+
+            <FormSection title="Parent portal access">
+                <PortalAccessCard guardianId={guardian.id} portal={portal} error={(errors as Record<string, string | undefined>).portal} />
             </FormSection>
 
             <FormSection title="Notes">
