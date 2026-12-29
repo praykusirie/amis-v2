@@ -85,7 +85,7 @@ class SkillGridPageTest extends TestCase
         $props = $this->props($this->open($this->teacher)->assertOk());
 
         $this->assertSame(['id' => $this->primaryTerm()->id, 'current' => true], $props['term']);
-        $this->assertSame(['id', 'name', 'admission_number', 'cells', 'hidden_count'], array_keys($props['grid']['students'][0]));
+        $this->assertSame(['id', 'name', 'admission_number', 'cells', 'hidden_count', 'locked'], array_keys($props['grid']['students'][0]));
         $this->assertArrayNotHasKey('score', $props['grid']);
     }
 
