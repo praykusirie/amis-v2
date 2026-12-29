@@ -49,6 +49,9 @@ class ClassShowTest extends TestCase
         }
         $user->givePermissionTo($permissions);
         $user->sections()->attach($section->id);
+        // A teacher linked to the class, with only the permissions the test gives: the class page is for linked staff and leaders.
+        SchoolClass::query()->whereHas('yearGroup', fn ($q) => $q->where('section_id', $section->id))->get()
+            ->each(fn (SchoolClass $c) => ClassStaff::create(['class_id' => $c->id, 'user_id' => $user->id, 'role' => 'assistant']));
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         return $user;
@@ -186,7 +189,7 @@ class ClassShowTest extends TestCase
 
         $this->actingAs($this->scoped($section, 'classes.view', 'class_staff.view'))->get(route('classes.show', $class))
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('stats.staff', 1)
+                ->where('stats.staff', 2)
                 ->where('stats.subjects', null)
                 ->where('subjects', []));
 

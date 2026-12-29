@@ -10,6 +10,7 @@ use App\Modules\Core\Models\YearGroup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
@@ -30,6 +31,16 @@ class ClassTest extends TestCase
         }
         $user->givePermissionTo($names);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+
+    private function leaderWith(string $role, string ...$permissions): User
+    {
+        $user = $this->userWithPermissions(...$permissions);
+        $user->forceFill(['two_factor_secret' => 'x', 'two_factor_confirmed_at' => now()])->save();
+        $user->assignRole(Role::firstOrCreate(['name' => $role]));
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        return $user;
     }
 
     private function userWithPermissions(string ...$permissions): User
@@ -261,7 +272,7 @@ class ClassTest extends TestCase
         $classP = SchoolClass::factory()->create(['year_group_id' => $ygP->id, 'stream' => 'A']);
         SchoolClass::factory()->create(['year_group_id' => $ygS->id, 'stream' => 'A']);
 
-        $user = $this->userWithPermissions('classes.view');
+        $user = $this->leaderWith('head_of_primary', 'classes.view');
         $user->sections()->attach($primary->id);
         $this->actingAs($user);
 
@@ -284,7 +295,7 @@ class ClassTest extends TestCase
         SchoolClass::factory()->create(['year_group_id' => $ygP->id, 'stream' => 'B']);
         SchoolClass::factory()->create(['year_group_id' => $ygS->id, 'stream' => 'C']);
 
-        $user = $this->userWithPermissions('classes.view');
+        $user = $this->leaderWith('head_of_primary', 'classes.view');
         $user->sections()->attach($primary->id);
         $this->actingAs($user);
 
@@ -304,7 +315,7 @@ class ClassTest extends TestCase
         SchoolClass::factory()->create(['year_group_id' => $ygP->id, 'stream' => 'B']);
         SchoolClass::factory()->create(['year_group_id' => $ygS->id, 'stream' => 'C']);
 
-        $user = $this->userWithPermissions('classes.view');
+        $user = $this->leaderWith('deputy_lower_secondary', 'classes.view');
         $user->sections()->attach($secondary->id);
         $this->actingAs($user);
 
@@ -327,7 +338,7 @@ class ClassTest extends TestCase
         SchoolClass::factory()->create(['year_group_id' => $yg2->id, 'stream' => 'A']);
         SchoolClass::factory()->noStream()->create(['year_group_id' => $yg3->id]);
 
-        $user = $this->userWithPermissions('classes.view');
+        $user = $this->leaderWith('head_of_primary', 'classes.view');
         $user->sections()->attach([$s1->id, $s2->id]);
         $this->actingAs($user);
 

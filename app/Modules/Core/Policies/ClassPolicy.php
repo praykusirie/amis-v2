@@ -4,6 +4,7 @@ namespace App\Modules\Core\Policies;
 
 use App\Models\User;
 use App\Modules\Core\Models\SchoolClass;
+use App\Modules\Core\Support\LinkedClasses;
 
 class ClassPolicy
 {
@@ -14,8 +15,10 @@ class ClassPolicy
 
     public function view(User $user, SchoolClass $class): bool
     {
+        // Leaders see every class of their sections; a teacher sees the classes they belong to (class staff or a subject assignment).
         return $user->can('classes.view')
-            && $this->canAccessSection($user, $class->yearGroup->section_id);
+            && $this->canAccessSection($user, $class->yearGroup->section_id)
+            && (LinkedClasses::isLeader($user) || LinkedClasses::includes($user, $class->id));
     }
 
     public function create(User $user): bool

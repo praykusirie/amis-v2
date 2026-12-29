@@ -9,12 +9,14 @@ class AcademicYearPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->can('academic_years.view');
+        // Admins, and the leaders who open and close their level's terms on this page (level_terms.manage).
+        return $user->can('academic_years.view') && ($user->hasRole(['super_admin', 'admin']) || $user->can('level_terms.manage'));
     }
 
     public function view(User $user, AcademicYear $academicYear): bool
     {
-        return $user->can('academic_years.view');
+        // Admins, and the leaders who open and close their level's terms on this page (level_terms.manage).
+        return $user->can('academic_years.view') && ($user->hasRole(['super_admin', 'admin']) || $user->can('level_terms.manage'));
     }
 
     public function create(User $user): bool

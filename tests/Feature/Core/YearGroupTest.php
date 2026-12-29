@@ -13,6 +13,7 @@ use Database\Seeders\YearGroupSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
@@ -39,6 +40,16 @@ class YearGroupTest extends TestCase
     {
         $user = User::factory()->create();
         $this->grantPermissions($user, ...$permissions);
+
+        return $user;
+    }
+
+    private function adminViewer(string ...$permissions): User
+    {
+        $user = $this->userWithPermissions(...$permissions);
+        $user->forceFill(['two_factor_secret' => 'x', 'two_factor_confirmed_at' => now()])->save();
+        $user->assignRole(Role::firstOrCreate(['name' => 'admin']));
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         return $user;
     }
@@ -76,9 +87,18 @@ class YearGroupTest extends TestCase
         $this->get(route('year-groups.index'))->assertForbidden();
     }
 
-    public function test_user_with_view_permission_gets_index_page(): void
+    public function test_a_non_admin_with_the_view_permission_is_refused_the_index(): void
     {
         $user = $this->userWithPermissions('year_groups.view');
+        $this->actingAs($user);
+
+        $this->get(route('year-groups.index'))->assertForbidden();
+        $this->assertFalse($user->can('viewAny', YearGroup::class));
+    }
+
+    public function test_user_with_view_permission_gets_index_page(): void
+    {
+        $user = $this->adminViewer('year_groups.view');
         $this->actingAs($user);
 
         $this->get(route('year-groups.index'))
@@ -88,7 +108,7 @@ class YearGroupTest extends TestCase
 
     // ── Section scoping ───────────────────────────────────────────────────────
 
-    public function test_user_scoped_to_primary_cannot_see_secondary_year_groups(): void
+    public function test_a_section_scoped_non_admin_is_refused_the_year_groups_page(): void
     {
         $primary = Section::factory()->create(['code' => 'primary', 'name' => 'Primary']);
         $secondary = Section::factory()->create(['code' => 'lower_secondary', 'name' => 'Lower Secondary']);
@@ -101,15 +121,10 @@ class YearGroupTest extends TestCase
 
         $this->actingAs($user);
 
-        $this->get(route('year-groups.index'))
-            ->assertOk()
-            ->assertInertia(fn ($page) => $page
-                ->has('yearGroups', 1)
-                ->where('yearGroups.0.id', $ygPrimary->id)
-            );
+        $this->get(route('year-groups.index'))->assertForbidden();
     }
 
-    public function test_deputy_lower_secondary_cannot_see_primary_year_groups(): void
+    public function test_a_deputy_is_refused_the_year_groups_page(): void
     {
         $primary = Section::factory()->create(['code' => 'primary', 'name' => 'Primary']);
         $secondary = Section::factory()->create(['code' => 'lower_secondary', 'name' => 'Lower Secondary']);
@@ -122,12 +137,7 @@ class YearGroupTest extends TestCase
 
         $this->actingAs($user);
 
-        $response = $this->get(route('year-groups.index'))->assertOk();
-
-        $response->assertInertia(fn ($page) => $page
-            ->has('yearGroups', 1)
-            ->where('yearGroups.0.id', $ygSecondary->id)
-        );
+        $response = $this->get(route('year-groups.index'))->assertForbidden();
     }
 
     public function test_admin_sees_all_year_groups_without_section_assignments(): void
@@ -167,9 +177,7 @@ class YearGroupTest extends TestCase
 
         $this->actingAs($user);
 
-        $this->get(route('year-groups.index'))
-            ->assertOk()
-            ->assertInertia(fn ($page) => $page->has('yearGroups', 2));
+        $this->get(route('year-groups.index'))->assertForbidden();
     }
 
     // ── Store ─────────────────────────────────────────────────────────────────
@@ -357,7 +365,7 @@ class YearGroupTest extends TestCase
 
     public function test_policy_view_any_granted_with_year_groups_view(): void
     {
-        $user = $this->userWithPermissions('year_groups.view');
+        $user = $this->adminViewer('year_groups.view');
 
         $this->assertTrue($user->can('viewAny', YearGroup::class));
     }

@@ -12,6 +12,7 @@ use App\Modules\Core\Http\Requests\UpdateClassRequest;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\YearGroup;
+use App\Modules\Core\Support\LinkedClasses;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -36,6 +37,10 @@ class ClassController extends Controller
             $sectionIds = $user->scopedSections()->pluck('sections.id');
             $yearGroupIds = YearGroup::whereIn('section_id', $sectionIds)->pluck('id');
             $query->whereIn('year_group_id', $yearGroupIds);
+        }
+        // A teacher's list holds only their own classes (class staff or a subject assignment); leaders see their whole section.
+        if (! LinkedClasses::isLeader($user)) {
+            $query->whereIn('id', LinkedClasses::ids($user));
         }
 
         $query->inSection(request()->integer('section_id'));

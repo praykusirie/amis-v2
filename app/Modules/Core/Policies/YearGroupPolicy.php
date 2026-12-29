@@ -9,12 +9,12 @@ class YearGroupPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->can('year_groups.view');
+        return $user->hasRole(['super_admin', 'admin']) && $user->can('year_groups.view');
     }
 
     public function view(User $user, YearGroup $yearGroup): bool
     {
-        return $user->can('year_groups.view')
+        return $user->hasRole(['super_admin', 'admin']) && $user->can('year_groups.view')
             && $this->canAccessSection($user, $yearGroup->section_id);
     }
 

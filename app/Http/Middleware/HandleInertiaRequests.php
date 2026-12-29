@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Modules\Core\Actions\ListCurrentTermLabelsAction;
+use App\Modules\Core\Support\AllowedNavigation;
 use App\Modules\Identity\Models\Guardian;
 use App\Modules\Identity\Services\EffectivePermissionService;
 use Illuminate\Http\Request;
@@ -48,6 +49,8 @@ class HandleInertiaRequests extends Middleware
                 // Only for the "My children's report cards" menu entry; every route is still checked on the server.
                 'is_guardian' => fn () => $request->user() !== null && Guardian::where('user_id', $request->user()->id)->exists(),
             ],
+            // Menu entries to leave out although the permission allows the page; see AllowedNavigation. Never a security check.
+            'navigation' => fn () => ['denied' => $this->deniedNavigation($request)],
             // Read-only text for the top bar; the year and term are never chosen by the user.
             'schoolTerms' => fn () => $request->user() ? app(ListCurrentTermLabelsAction::class)->execute() : [],
             'flash' => [
@@ -59,5 +62,25 @@ class HandleInertiaRequests extends Middleware
                 'error' => fn () => $request->session()->get('error'),
             ],
         ]);
+    }
+
+    /**
+     * The menu is a convenience, so a failure here shows the full menu instead of breaking the page; routes still enforce access.
+     *
+     * @return list<string>
+     */
+    private function deniedNavigation(Request $request): array
+    {
+        if ($request->user() === null) {
+            return [];
+        }
+
+        try {
+            return app(AllowedNavigation::class)->deniedFor($request->user());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return [];
+        }
     }
 }

@@ -24,7 +24,11 @@ class ClassCommentController extends Controller
         $this->authorize('results.save');
         $class = $request->filled('class_id') ? $request->integer('class_id') : null;
 
-        return Inertia::render('assessment/comments/class', $grid->build($request->user(), false, $class, null) + ['selection' => ['class_id' => $class]]);
+        $props = $grid->build($request->user(), false, $class, null);
+        // A class the user may not write for is refused, not shown as an empty grid.
+        abort_if($class !== null && ! collect($props['classes'])->contains('id', $class), 403);
+
+        return Inertia::render('assessment/comments/class', $props + ['selection' => ['class_id' => $class]]);
     }
 
     public function store(SaveReportCommentsRequest $request, SaveReportCommentsAction $action): JsonResponse

@@ -9,6 +9,7 @@ use App\Modules\Reporting\Support\ReportSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
@@ -47,14 +48,18 @@ class SchoolProfileTest extends TestCase
         ];
     }
 
-    public function test_a_viewer_sees_the_profile_read_only(): void
+    public function test_a_non_admin_viewer_is_refused_the_profile_and_an_admin_sees_it(): void
     {
         $viewer = $this->userWith('sections.view');
         Setting::create(['key' => 'school.phone', 'value' => '+255 111']);
 
-        $this->actingAs($viewer)->get(route('school-setup.profile'))->assertOk()
+        $this->actingAs($viewer)->get(route('school-setup.profile'))->assertForbidden();
+
+        $admin = $this->userWith('sections.view');
+        $admin->assignRole(Role::firstOrCreate(['name' => 'admin']));
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $this->actingAs($admin)->get(route('school-setup.profile'))->assertOk()
             ->assertInertia(fn (AssertableInertia $p) => $p->component('core/school-setup/profile')
-                ->where('canManage', false)
                 ->where('profile.phone', '+255 111'));
     }
 
