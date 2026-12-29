@@ -1,6 +1,7 @@
 import { indicators } from '@/components/assessment/cell-indicators';
 import { GridViewChips } from '@/components/assessment/grid-view-chips';
 import { LockedChip } from '@/components/assessment/locked-chip';
+import { RatingPills } from '@/components/assessment/rating-pills';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { SelectField } from '@/components/form/select-field';
@@ -10,13 +11,13 @@ import { TableSkeleton } from '@/components/skeletons';
 import { StatCard } from '@/components/stat-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useGridView } from '@/hooks/use-grid-view';
 import { useOwnVisit } from '@/hooks/use-own-visit';
 import AppLayout from '@/layouts/app-layout';
 import { downloadCsv } from '@/lib/csv';
 import { formatDateTime } from '@/lib/dates';
 import { postRatings } from '@/lib/marks-api';
+import { pillsFor } from '@/lib/rating-pills';
 import { cellKey, cellsToSend, hasUnsaved, initRatings, pendingKeys, ratingsReducer, type RatingsState, type ServerRating } from '@/lib/ratings-grid';
 import { type BreadcrumbItem } from '@/types';
 import { type SkillPageProps } from '@/types/assessment';
@@ -222,9 +223,10 @@ function Sheet({ props }: { props: SkillPageProps }) {
             )}
 
             <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4" aria-label="Levels">
-                {grid.options.map((o) => (
+                {pillsFor(grid.options).map(({ option: o, short }) => (
                     <div key={o.id} className="rounded-md border p-2">
                         <dt className="font-medium">
+                            <span className="bg-muted me-1.5 inline-flex rounded-full border px-2 text-xs font-semibold">{short}</span>
                             {o.label}
                             {o.legend && <span className="text-muted-foreground font-normal"> ({o.legend})</span>}
                         </dt>
@@ -299,27 +301,15 @@ function Sheet({ props }: { props: SkillPageProps }) {
                                                             {c.label}
                                                         </span>
                                                         <div className="flex items-center gap-1">
-                                                            <Select
-                                                                value={cell.option === null ? '' : String(cell.option)}
+                                                            <RatingPills
+                                                                options={grid.options}
+                                                                value={cell.option}
                                                                 disabled={readOnly || s.locked === true}
-                                                                onValueChange={(v) => dispatch({ type: 'choose', key, option: Number(v) })}
-                                                            >
-                                                                <SelectTrigger
-                                                                    className="h-11 min-w-48"
-                                                                    aria-label={`${s.name}, ${c.label}`}
-                                                                    aria-invalid={cell.status === 'error' || cell.status === 'conflict'}
-                                                                    onFocus={() => setSelected(key)}
-                                                                >
-                                                                    <SelectValue placeholder="Not rated" />
-                                                                </SelectTrigger>
-                                                                <SelectContent>
-                                                                    {grid.options.map((o) => (
-                                                                        <SelectItem key={o.id} value={String(o.id)}>
-                                                                            {o.label}
-                                                                        </SelectItem>
-                                                                    ))}
-                                                                </SelectContent>
-                                                            </Select>
+                                                                invalid={cell.status === 'error' || cell.status === 'conflict'}
+                                                                label={`${s.name}, ${c.label}`}
+                                                                onChoose={(option) => dispatch({ type: 'choose', key, option })}
+                                                                onFocus={() => setSelected(key)}
+                                                            />
                                                             <span className={`inline-flex w-5 justify-center ${ind?.tone ?? ''}`} title={ind?.label}>
                                                                 {ind?.icon}
                                                                 <span className="sr-only">{ind?.label}</span>

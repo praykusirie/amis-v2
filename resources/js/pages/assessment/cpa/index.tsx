@@ -1,6 +1,7 @@
 import { indicators } from '@/components/assessment/cell-indicators';
 import { GridViewChips } from '@/components/assessment/grid-view-chips';
 import { LockedChip } from '@/components/assessment/locked-chip';
+import { RatingPills, RatingPillsLegend } from '@/components/assessment/rating-pills';
 import { RowProgress } from '@/components/assessment/row-progress';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
@@ -11,7 +12,6 @@ import { TableSkeleton } from '@/components/skeletons';
 import { StatCard } from '@/components/stat-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useGridView } from '@/hooks/use-grid-view';
 import { useOwnVisit } from '@/hooks/use-own-visit';
 import AppLayout from '@/layouts/app-layout';
@@ -255,6 +255,8 @@ function Sheet({ props }: { props: CpaPageProps }) {
                 </div>
             )}
 
+            <RatingPillsLegend options={grid.options} />
+
             <div className="flex flex-wrap items-center gap-3">
                 <GridViewChips view={gv.view} onChange={gv.select} counts={gv.counts} missingLabel="Missing ratings" />
                 <Button variant="outline" className="max-md:h-11 sm:ml-auto" onClick={exportClass}>
@@ -296,27 +298,15 @@ function Sheet({ props }: { props: CpaPageProps }) {
                                         return (
                                             <td key={c.id} className="px-1 py-1">
                                                 <div className="flex items-center gap-1">
-                                                    <Select
-                                                        value={cell.option === null ? '' : String(cell.option)}
+                                                    <RatingPills
+                                                        options={grid.options}
+                                                        value={cell.option}
                                                         disabled={readOnly || s.locked === true}
-                                                        onValueChange={(v) => dispatch({ type: 'choose', key, option: Number(v) })}
-                                                    >
-                                                        <SelectTrigger
-                                                            className="h-11 min-w-36 flex-1"
-                                                            aria-label={`${s.name}, ${c.name}`}
-                                                            aria-invalid={cell.status === 'error' || cell.status === 'conflict'}
-                                                            onFocus={() => setSelected(key)}
-                                                        >
-                                                            <SelectValue placeholder="Not rated" />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            {grid.options.map((o) => (
-                                                                <SelectItem key={o.id} value={String(o.id)}>
-                                                                    {o.label}
-                                                                </SelectItem>
-                                                            ))}
-                                                        </SelectContent>
-                                                    </Select>
+                                                        invalid={cell.status === 'error' || cell.status === 'conflict'}
+                                                        label={`${s.name}, ${c.name}`}
+                                                        onChoose={(option) => dispatch({ type: 'choose', key, option })}
+                                                        onFocus={() => setSelected(key)}
+                                                    />
                                                     <span className={`inline-flex w-5 justify-center ${ind?.tone ?? ''}`} title={ind?.label}>
                                                         {ind?.icon}
                                                         <span className="sr-only">{ind?.label}</span>
