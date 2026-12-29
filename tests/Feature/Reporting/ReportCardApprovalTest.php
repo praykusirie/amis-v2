@@ -405,12 +405,56 @@ class ReportCardApprovalTest extends TestCase
         ReportCard::flagStale($pupils[3]->id, $this->term->id);
         ReportCard::where('student_id', $pupils[2]->id)->update(['status' => 'approved']);
 
-        $page = $this->actingAs($this->admin)->get(route('reports.cards.index', ['class_id' => $this->class->id, 'term_id' => $this->term->term_id]))->assertOk()->viewData('page')['props']['run'];
+        $page = $this->runProp($this->admin);
         $states = collect($page['pupils'])->pluck('state')->sort()->values()->all();
 
         $this->assertSame(['approved', 'published', 'ready', 'reapproval'], $states);
         $this->assertSame(['approved' => 1, 'published' => 1, 'reapproval' => 1], $page['approval']);
         $this->assertSame(4, $page['counts']['ready'], 'counts keep their 4c shape');
+    }
+
+    /** The deferred `run` prop of the class page, as the screen receives it after the first paint. @return array<string, mixed> */
+    private function runProp(User $user): array
+    {
+        $run = [];
+        $this->actingAs($user)->get(route('reports.cards.index', ['class_id' => $this->class->id, 'term_id' => $this->term->term_id]))->assertOk()
+            ->assertInertia(function ($p) use (&$run) {
+                $p->loadDeferredProps(function ($p) use (&$run) {
+                    $run = $p->toArray()['props']['run'];
+                });
+            });
+
+        return $run;
+    }
+
+    public function test_ui_the_class_page_tells_the_screen_who_may_approve(): void
+    {
+        $head = $this->makeUser('head_of_secondary', 'igcse');
+        $teacher = $this->makeUser('homeroom_teacher', 'igcse');
+        $this->makeHomeroom($teacher, $this->class);
+
+        $this->assertTrue($this->runProp($this->admin)['can_approve']);
+        $this->assertTrue($this->runProp($this->admin)['can_approve_section']);
+        $this->assertTrue($this->runProp($head)['can_approve']);
+        $this->assertSame([false, false], [$this->runProp($teacher)['can_approve'], $this->runProp($teacher)['can_approve_section']]);
+        $this->assertTrue($this->runProp($teacher)['can_generate'], 'a homeroom teacher still makes cards');
+    }
+
+    public function test_ui_the_approve_result_reaches_the_screen_as_counts_only(): void
+    {
+        $this->ready($this->pupil());
+
+        $this->actingAs($this->admin)->followingRedirects()
+            ->post(route('reports.cards.approve'), ['class_id' => $this->class->id, 'term_id' => $this->term->term_id])
+            ->assertInertia(fn ($p) => $p->where('flash.approval.approved', 1)->where('flash.approval.remaining', 0)->has('flash.approval.skipped'));
+    }
+
+    public function test_ui_the_class_page_run_prop_is_deferred(): void
+    {
+        $page = $this->actingAs($this->admin)->get(route('reports.cards.index', ['class_id' => $this->class->id, 'term_id' => $this->term->term_id]))->assertOk()->viewData('page');
+
+        $this->assertArrayNotHasKey('run', $page['props']);
+        $this->assertSame(['run'], $page['deferredProps']['run']);
     }
 
     // ---- closing a term while cards are live -----------------------------------------------------------------------------------------------

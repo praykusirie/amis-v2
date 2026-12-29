@@ -424,17 +424,22 @@ class ReportCardBatchesTest extends TestCase
         $homeroom = $this->makeUser('homeroom_teacher', 'igcse');
         $this->makeHomeroom($homeroom, $this->class);
 
-        $this->actingAs($this->admin)->get($url)->assertOk()->assertInertia(fn ($p) => $p
+        $this->actingAs($this->admin)->get($url)->assertOk()->assertInertia(fn ($p) => $p->loadDeferredProps(fn ($p) => $p
             ->where('run.counts', ['none' => 0, 'generating' => 0, 'ready' => 0, 'draft' => 1, 'failed' => 1, 'total' => 2])
             ->where('run.batch.status', 'done')->where('run.batch.zip_drafts', 1)->where('run.batch.zip_ready', true)
             ->where('run.term_open', true)->where('run.can_manage_term', true)->where('run.can_section', true)->where('run.term_reason', 'Results checked by the head')
-            ->where('run.pupils.1.problem', fn ($m) => str_contains($m, 'different versions of the grading scheme') && ! str_contains($m, 'mixed_versions')));
-        $this->actingAs($homeroom)->get($url)->assertOk()->assertInertia(fn ($p) => $p
-            ->where('run.can_generate', true)->where('run.can_manage_term', false)->where('run.can_section', false)->where('run.term_reason', null));
-        $this->assertStringNotContainsString('Results checked', json_encode($this->actingAs($homeroom)->get($url)->viewData('page')));
+            ->where('run.pupils.1.problem', fn ($m) => str_contains($m, 'different versions of the grading scheme') && ! str_contains($m, 'mixed_versions'))));
+        $json = '';
+        $this->actingAs($homeroom)->get($url)->assertOk()->assertInertia(function ($p) use (&$json) {
+            $p->loadDeferredProps(function ($p) use (&$json) {
+                $p->where('run.can_generate', true)->where('run.can_manage_term', false)->where('run.can_section', false)->where('run.term_reason', null);
+                $json = json_encode($p->toArray());
+            });
+        });
+        $this->assertStringNotContainsString('Results checked', $json);
 
         ReportCardTerm::query()->update(['mode' => 'closed']);
-        $this->actingAs($homeroom)->get($url)->assertInertia(fn ($p) => $p->where('run.term_open', false));
+        $this->actingAs($homeroom)->get($url)->assertInertia(fn ($p) => $p->loadDeferredProps(fn ($p) => $p->where('run.term_open', false)));
     }
 
     public function test_a_zip_step_that_fails_stops_the_run_with_a_code_and_a_retry_builds_it_again(): void
@@ -543,7 +548,7 @@ class ReportCardBatchesTest extends TestCase
         $batch = $this->start();
         $this->drain($batch);
         $url = "/reports/cards?class_id={$this->class->id}&term_id={$this->term->term_id}";
-        $this->actingAs($this->admin)->get($url)->assertInertia(fn ($p) => $p->where('run.counts.failed', 1));
+        $this->actingAs($this->admin)->get($url)->assertInertia(fn ($p) => $p->loadDeferredProps(fn ($p) => $p->where('run.counts.failed', 1)));
 
         // The head corrects the marks and makes the card on the single-card page.
         NumericScore::where('student_id', $pupils[1]->id)->where('scheme_component_id', $this->componentId('midterm', 'A-Level'))->delete();
@@ -552,7 +557,7 @@ class ReportCardBatchesTest extends TestCase
         $card = app(GenerateReportCardAction::class)->prepare($this->admin, $pupils[1], $this->term);
         (new RenderReportCardJob($card->id))->handle(app(CardPdf::class));
 
-        $this->actingAs($this->admin)->get($url)->assertInertia(fn ($p) => $p->where('run.counts.failed', 0)->where('run.counts.draft', 2));
+        $this->actingAs($this->admin)->get($url)->assertInertia(fn ($p) => $p->loadDeferredProps(fn ($p) => $p->where('run.counts.failed', 0)->where('run.counts.draft', 2)));
     }
 
     public function test_the_single_card_page_refuses_a_closed_term_with_the_plain_message(): void

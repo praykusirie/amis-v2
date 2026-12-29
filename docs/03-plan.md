@@ -88,7 +88,7 @@ publish; email/SMS dispatch with logs and retries; signed parent download links.
   - [x] 4b1 Layout rows (`report_templates`), `settings` (head names, motto), `report_assets` (logos, stamp, signatures), upload screen, `reports.templates.manage`, `ext-gd` requirement.
   - [x] 4b2 Render action and job, `report_cards` (versions, `data_hash`), staff preview page for the five layouts.
 - [x] 4c Class generation job, zips, progress screen. (PR #119)
-- [ ] 4d Approval, publish, card lock (replaces `ReleaseGuard`), `ParentResults::visibleTermIds`, `ParentReportCards`.
+- [x] 4d Approval, publish, card lock (replaces `ReleaseGuard`), `ParentResults::visibleTermIds`, `ParentReportCards`.
 - [ ] 4e Email dispatch, failed list, signed expiring links.
 - [ ] 4f Import held remarks (after Term 2).
 - [ ] chore guard-fastsh: `guard.mjs` applies its Bash rules to `PowerShell` and every `mcp__fastsh__*` tool (all string values of the input, recursively), plus a real-database deny (amis_v2_real, amis_legacy, --env=real); matcher widened; 318 table-driven checks over seven input shapes.

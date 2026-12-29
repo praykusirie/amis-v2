@@ -121,17 +121,18 @@ class SkillGrid
             return $base;
         }
 
+        $locked = app(CardLock::class)->lockedForGrid($term->id, (int) $class->yearGroup->section_id, $ids);
         $shown = $competencies->flatten()->pluck('id');
         $stored = SkillRating::where('level_term_id', $term->id)->whereIn('student_id', $ids)->get();
         $ratings = $stored->whereIn('competency_id', $shown)->groupBy('student_id');
         $hidden = $stored->whereNotIn('competency_id', $shown)->whereNotNull('rating_option_id')->countBy('student_id');
-        $base['students'] = Student::whereIn('id', $ids)->orderBy('last_name')->orderBy('first_name')->get()->map(function (Student $s) use ($ratings, $hidden) {
+        $base['students'] = Student::whereIn('id', $ids)->orderBy('last_name')->orderBy('first_name')->get()->map(function (Student $s) use ($ratings, $hidden, $locked) {
             $cells = [];
             foreach ($ratings->get($s->id, collect()) as $rating) {
                 $cells[$rating->competency_id] = ['option_id' => $rating->rating_option_id, 'version' => (int) $rating->version];
             }
 
-            return ['id' => $s->id, 'name' => $s->full_name, 'admission_number' => $s->admission_number, 'cells' => $cells, 'hidden_count' => (int) $hidden->get($s->id, 0)];
+            return ['id' => $s->id, 'name' => $s->full_name, 'admission_number' => $s->admission_number, 'cells' => $cells, 'hidden_count' => (int) $hidden->get($s->id, 0), 'locked' => isset($locked[$s->id])];
         })->values()->all();
 
         return $base;

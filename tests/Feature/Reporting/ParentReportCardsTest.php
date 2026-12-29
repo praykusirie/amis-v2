@@ -73,6 +73,55 @@ class ParentReportCardsTest extends TestCase
         return $this->actingAs($user)->get(route('parent.report-cards.pdf', $uuid));
     }
 
+    public function test_ui_the_parent_page_lists_own_published_cards_and_nothing_else(): void
+    {
+        $mine = $this->child();
+        $other = $this->child();
+        $draft = $this->child();
+        $parent = $this->parentOf([$mine, $draft]);
+        $this->parentOf([$other]); // another family with its own published card
+        $published = $this->card($mine);
+        $this->card($other);
+        $this->card($draft, 'draft');
+
+        $this->actingAs($parent)->get(route('parent.report-cards.index'))->assertOk()->assertInertia(fn ($p) => $p
+            ->component('parent/report-cards')->has('children', 1)
+            ->where('children.0.student_id', $mine->id)->where('children.0.cards.0.uuid', $published->uuid)->has('children.0.cards', 1));
+    }
+
+    public function test_ui_the_parent_page_carries_no_marks_comments_or_payload(): void
+    {
+        $mine = $this->child();
+        $parent = $this->parentOf([$mine]);
+        $this->card($mine);
+
+        $json = json_encode($this->actingAs($parent)->get(route('parent.report-cards.index'))->assertOk()->viewData('page')['props']['children']);
+
+        $this->assertStringNotContainsString('Canary', $json);
+        $this->assertStringNotContainsString('payload', $json);
+        $this->assertStringNotContainsString('pdf_path', $json);
+    }
+
+    public function test_ui_a_guardian_with_no_published_card_gets_an_empty_list_and_a_stranger_gets_the_same_never_another_familys_cards(): void
+    {
+        $theirs = $this->child();
+        $this->card($theirs);
+        $guardian = $this->parentOf([$this->child()]);
+        $stranger = $this->makeUser('parent');
+
+        $this->actingAs($guardian)->get(route('parent.report-cards.index'))->assertOk()->assertInertia(fn ($p) => $p->where('children', []));
+        $this->actingAs($stranger)->get(route('parent.report-cards.index'))->assertOk()->assertInertia(fn ($p) => $p->where('children', []));
+    }
+
+    public function test_ui_only_a_guardian_account_gets_the_parent_menu_flag(): void
+    {
+        $guardian = $this->parentOf([$this->child()]);
+        $staff = $this->makeUser('homeroom_teacher', 'igcse');
+
+        $this->actingAs($guardian)->get(route('parent.report-cards.index'))->assertInertia(fn ($p) => $p->where('auth.is_guardian', true));
+        $this->actingAs($staff)->get(route('parent.report-cards.index'))->assertInertia(fn ($p) => $p->where('auth.is_guardian', false));
+    }
+
     public function test_r10_a_guardian_sees_published_cards_of_own_children_only(): void
     {
         $mine = $this->child();

@@ -4,26 +4,20 @@ import { type Column, DataTable } from '@/components/data-table/data-table';
 import { InlineSpinner } from '@/components/inline-spinner';
 import { ListCard } from '@/components/list-card';
 import { QuickChips } from '@/components/quick-chips';
+import { ApprovalBar } from '@/components/reports/approval-bar';
 import { CardTermDialog } from '@/components/reports/card-term-dialog';
 import { StatCard } from '@/components/stat-card';
-import { StatusPill, type StatusVariant } from '@/components/status-pill';
+import { StatusPill } from '@/components/status-pill';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
+import { CARD_PILL } from '@/lib/report-approval';
 import { canRetryRun, runPercent } from '@/lib/report-run';
 import { type ClassRun, type PupilCardState, type RunPupil } from '@/types/report-cards';
 import { router } from '@inertiajs/react';
 import { CircleAlert, Download, Eye, FileText, Layers, Lock, LockOpen, RotateCcw, Users } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-
-const STATE: Record<PupilCardState, { label: string; variant: StatusVariant }> = {
-    none: { label: 'No card', variant: 'inactive' },
-    generating: { label: 'Generating', variant: 'pending' },
-    ready: { label: 'Ready', variant: 'success' },
-    draft: { label: 'Draft', variant: 'warning' },
-    failed: { label: 'Failed', variant: 'error' },
-};
 
 interface Props {
     run: ClassRun;
@@ -70,6 +64,20 @@ export function ClassRunPanel({ run, classId, termId, loading, onOpenPupil }: Pr
     }
     const generate = (scope?: 'section') => post('/reports/cards/batches', { class_id: classId, term_id: termId, ...(scope ? { scope } : {}) });
 
+    // Counted from the rows themselves: the server's `ready` count also holds approved, published and re-approval pupils.
+    const by = useMemo(() => {
+        const n = (s: PupilCardState) => run.pupils.filter((p) => p.state === s).length;
+        return {
+            none: n('none'),
+            generating: n('generating'),
+            ready: n('ready'),
+            draft: n('draft'),
+            approved: n('approved'),
+            published: n('published'),
+            reapproval: n('reapproval'),
+            failed: n('failed'),
+        };
+    }, [run.pupils]);
     const rows = useMemo(() => (chip === 'all' ? run.pupils : run.pupils.filter((p) => p.state === chip)), [run.pupils, chip]);
     const columns: Column<RunPupil>[] = [
         {
@@ -87,7 +95,7 @@ export function ClassRunPanel({ run, classId, termId, loading, onOpenPupil }: Pr
             header: 'Card',
             cell: (p) => (
                 <div className="space-y-1">
-                    <StatusPill variant={STATE[p.state].variant}>{STATE[p.state].label}</StatusPill>
+                    <StatusPill variant={CARD_PILL[p.state].variant}>{CARD_PILL[p.state].label}</StatusPill>
                     {p.problem && <p className="text-destructive text-xs">{p.problem}</p>}
                 </div>
             ),
@@ -134,7 +142,7 @@ export function ClassRunPanel({ run, classId, termId, loading, onOpenPupil }: Pr
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <StatCard label="Pupils" value={counts.total} icon={Users} hint="Enrolled in this class" />
-                <StatCard label="Ready" value={counts.ready} icon={FileText} tone="success" hint="Made from released results" />
+                <StatCard label="Ready" value={by.ready} icon={FileText} tone="success" hint="Made from released results, not yet approved" />
                 <StatCard label="Draft" value={counts.draft} icon={FileText} tone="warning" hint="Results not released yet" />
                 <StatCard
                     label="Failed"
@@ -274,6 +282,7 @@ export function ClassRunPanel({ run, classId, termId, loading, onOpenPupil }: Pr
                             {!canRetry && ' Retry failed is available when a finished run has failed cards.'}
                             {!batch?.zip_ready && ' The zip can be downloaded when a run has finished.'}
                         </p>
+                        <ApprovalBar run={run} classId={classId} termId={termId} />
                     </div>
                 }
                 chips={
@@ -283,11 +292,14 @@ export function ClassRunPanel({ run, classId, termId, loading, onOpenPupil }: Pr
                         onChange={(k) => setChip(k as 'all' | PupilCardState)}
                         chips={[
                             { key: 'all', label: 'All', count: counts.total },
-                            { key: 'none', label: 'No card', count: counts.none },
-                            { key: 'generating', label: 'Generating', count: counts.generating },
-                            { key: 'ready', label: 'Ready', count: counts.ready },
-                            { key: 'draft', label: 'Draft', count: counts.draft },
-                            { key: 'failed', label: 'Failed', count: counts.failed },
+                            { key: 'none', label: 'No card', count: by.none },
+                            { key: 'generating', label: 'Generating', count: by.generating },
+                            { key: 'ready', label: 'Ready', count: by.ready },
+                            { key: 'draft', label: 'Draft', count: by.draft },
+                            { key: 'approved', label: 'Approved', count: by.approved },
+                            { key: 'published', label: 'Published', count: by.published },
+                            { key: 'reapproval', label: 'Needs re-approval', count: by.reapproval },
+                            { key: 'failed', label: 'Failed', count: by.failed },
                         ]}
                     />
                 }
@@ -316,7 +328,7 @@ export function ClassRunPanel({ run, classId, termId, loading, onOpenPupil }: Pr
                                     <p className="font-medium">{p.name}</p>
                                     <p className="text-muted-foreground text-xs">{p.admission}</p>
                                 </div>
-                                <StatusPill variant={STATE[p.state].variant}>{STATE[p.state].label}</StatusPill>
+                                <StatusPill variant={CARD_PILL[p.state].variant}>{CARD_PILL[p.state].label}</StatusPill>
                             </div>
                             {p.problem && <p className="text-destructive text-xs">{p.problem}</p>}
                             <Button variant="ghost" onClick={() => onOpenPupil(p.id)} className="h-11">
