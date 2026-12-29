@@ -8,6 +8,7 @@ import {
     SidebarMenuSub,
     SidebarMenuSubButton,
     SidebarMenuSubItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { type AppNavGroup, type AppNavItem } from '@/lib/filter-nav';
@@ -37,6 +38,21 @@ function NavIcon({ icon: Icon }: { icon: LucideIcon }) {
     );
 }
 
+/**
+ * Picking a page folds the menu away so the page gets the full width (the phone drawer closes too).
+ * The top-bar button, or Ctrl/Cmd+B, brings it back.
+ */
+function useFoldMenuOnPick(): () => void {
+    const { isMobile, setOpen, setOpenMobile } = useSidebar();
+    return React.useCallback(() => {
+        if (isMobile) {
+            setOpenMobile(false);
+        } else {
+            setOpen(false);
+        }
+    }, [isMobile, setOpen, setOpenMobile]);
+}
+
 function isItemActive(item: AppNavItem): boolean {
     if (item.routeName && route().current(item.routeName)) return true;
     return (item.children ?? []).some(isItemActive);
@@ -44,12 +60,13 @@ function isItemActive(item: AppNavItem): boolean {
 
 function NavLeafItem({ item, inSubMenu = false }: { item: AppNavItem; inSubMenu?: boolean }) {
     const active = item.routeName ? route().current(item.routeName) : false;
+    const foldMenu = useFoldMenuOnPick();
 
     if (inSubMenu) {
         return (
             <SidebarMenuSubItem key={item.routeName}>
                 <SidebarMenuSubButton asChild isActive={active}>
-                    <Link href={route(item.routeName)} prefetch>
+                    <Link href={route(item.routeName)} prefetch onClick={foldMenu}>
                         <item.icon aria-hidden="true" />
                         <span>{item.title}</span>
                     </Link>
@@ -61,7 +78,7 @@ function NavLeafItem({ item, inSubMenu = false }: { item: AppNavItem; inSubMenu?
     return (
         <SidebarMenuItem key={item.routeName}>
             <SidebarMenuButton asChild isActive={active} tooltip={item.title}>
-                <Link href={route(item.routeName)} prefetch>
+                <Link href={route(item.routeName)} prefetch onClick={foldMenu}>
                     <NavIcon icon={item.icon} />
                     <span>{item.title}</span>
                 </Link>
@@ -73,12 +90,20 @@ function NavLeafItem({ item, inSubMenu = false }: { item: AppNavItem; inSubMenu?
 function NavParentItem({ item }: { item: AppNavItem }) {
     const active = isItemActive(item);
     const [open, setOpen] = React.useState(active);
+    const { state, isMobile, setOpen: setSidebarOpen } = useSidebar();
 
     return (
         <SidebarMenuItem>
             <Collapsible open={open} onOpenChange={setOpen} className="group/collapsible">
                 <CollapsibleTrigger asChild>
-                    <SidebarMenuButton tooltip={item.title} isActive={active}>
+                    <SidebarMenuButton
+                        tooltip={item.title}
+                        isActive={active}
+                        onClick={() => {
+                            // In the narrow rail the sub-pages are hidden, so a click on the parent opens the menu.
+                            if (state === 'collapsed' && !isMobile) setSidebarOpen(true);
+                        }}
+                    >
                         <NavIcon icon={item.icon} />
                         <span>{item.title}</span>
                         <ChevronRight
@@ -100,6 +125,7 @@ function NavParentItem({ item }: { item: AppNavItem }) {
 }
 
 function NavGroup({ group }: { group: AppNavGroup }) {
+    const { state } = useSidebar();
     const hasActive = group.items.some(isItemActive);
 
     const [open, setOpen] = React.useState(() => {
@@ -145,7 +171,7 @@ function NavGroup({ group }: { group: AppNavGroup }) {
     }
 
     return (
-        <Collapsible open={open} onOpenChange={handleOpenChange} className="group/group-collapsible">
+        <Collapsible open={open || state === 'collapsed'} onOpenChange={handleOpenChange} className="group/group-collapsible">
             <SidebarGroup className="px-2 py-0">
                 <SidebarGroupLabel asChild>
                     <CollapsibleTrigger className="hover:text-sidebar-accent-foreground flex w-full items-center justify-between [&[data-state=open]>svg]:rotate-90">

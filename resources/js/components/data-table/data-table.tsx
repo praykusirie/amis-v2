@@ -105,7 +105,7 @@ export function DataTable<T extends RowData>({
                 >
                     <Table containerClassName="overflow-visible">
                         <caption className="sr-only">{caption}</caption>
-                        <TableHeader className={cn(flush ? 'bg-muted' : 'bg-card', 'shadow-[0_1px_0_var(--border)]', fits && 'sticky top-0 z-10')}>
+                        <TableHeader className={cn(flush ? 'bg-muted' : 'bg-card', 'shadow-[0_1px_0_var(--border)]', fits && 'sticky top-16 z-10')}>
                             {table.getHeaderGroups().map((group) => (
                                 <TableRow key={group.id}>
                                     {group.headers.map((header, i) => {

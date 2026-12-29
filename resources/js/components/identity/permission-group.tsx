@@ -22,7 +22,7 @@ export function PermissionGroup({ id, title, count, open, onOpenChange, selectAl
 
     return (
         <Collapsible open={open} onOpenChange={onOpenChange} className="bg-card rounded-xl border">
-            <div className="bg-muted/60 sticky top-0 z-[1] flex items-center rounded-t-lg border-b backdrop-blur">
+            <div className="bg-muted/60 sticky top-16 z-[1] flex items-center rounded-t-lg border-b backdrop-blur">
                 {selectAll && (
                     <label className="flex min-h-11 min-w-11 items-center justify-center">
                         <span className="relative inline-flex">
