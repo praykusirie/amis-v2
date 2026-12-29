@@ -93,3 +93,6 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 
 ## 2026-12-29: blend rule sweep
 - Found and fixed screens missing the white-card-on-near-white-page rule: subject new/edit forms (now in a card), My exports (list card), absences grid, attendance dashboard/register/term totals/closures, release and correction lists, permission groups. Merged: #132 (attendance ring on the student profile).
+
+## 2026-12-29: saved views (Students)
+- New `saved_views` table (per person, per list, name + allow-listed filter keys, max 10 per list, private to the owner). Views menu in the Students list toolbar: apply, save current filters, delete. Only the Students list for now (owner choice); more lists get it by adding the page key to `SavedViewPages`.

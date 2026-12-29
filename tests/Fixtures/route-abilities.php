@@ -63,6 +63,8 @@ return [
         'school-setup.index' => $any('sections.view'),
         'school-setup.profile' => $any('sections.view'),
         'school-setup.profile.update' => $any('reports.templates.manage', ['body' => ['name' => 'School', 'motto' => 'Motto']]),
+        'saved-views.store' => $any('students.view', ['body' => ['page' => 'students', 'name' => '#uniq', 'filters' => ['status' => 'active']]]),
+        'saved-views.destroy' => ['kind' => 'exempt', 'reason' => 'ability is ownership of the view, not a permission; covered by SavedViewTest'],
         'sections.index' => $any('sections.view'),
         'sections.edit' => $any('sections.manage'),
         'sections.store' => $any('sections.manage', ['body' => ['code' => 'sweep_new', 'name' => 'Sweep new']]),
