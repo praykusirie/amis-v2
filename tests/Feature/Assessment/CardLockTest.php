@@ -19,6 +19,7 @@ use App\Modules\Reporting\Models\ReportCardTerm;
 use App\Modules\Reporting\Models\ReportTemplate;
 use Database\Seeders\ReportingSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Tests\Support\CommentsWorld;
 use Tests\TestCase;
 
@@ -192,6 +193,75 @@ class CardLockTest extends TestCase
 
         $this->postRatings($teacher, $class, $music, [$cell], $term)->assertStatus(423);
         $this->assertSame(0, CpaRating::count());
+    }
+
+    // ---- 4d-2: the grids tell the screen which pupil rows are locked ------------------------------------------------------------------------
+
+    /** @return array<int, bool> pupil id => locked, as the screen receives it */
+    private function lockedMap(TestResponse $response): array
+    {
+        $students = $response->assertOk()->viewData('page')['props']['grid']['students'];
+
+        $map = array_column($students, 'locked', 'id');
+        ksort($map);
+
+        return $map;
+    }
+
+    public function test_ui_the_comment_grid_marks_only_the_pupil_with_an_approved_card_as_locked(): void
+    {
+        $this->openCardsFor($this->term, 'igcse');
+        [$locked, $free] = [$this->enrolStudent($this->class), $this->enrolStudent($this->class)];
+        $this->card($locked, 'approved', 1, $this->term);
+        $this->card($free, 'draft', 1, $this->term);
+
+        $response = $this->actingAs($this->teacher)->get("/assessment/comments/class?class_id={$this->class->id}");
+
+        $this->assertSame([$locked->id => true, $free->id => false], $this->lockedMap($response));
+        $this->assertTrue($response->viewData('page')['props']['grid']['editable'], 'the rest of the grid stays editable');
+    }
+
+    public function test_ui_a_closed_card_term_marks_no_row_the_whole_grid_is_read_only_instead(): void
+    {
+        ResultRelease::factory()->create(['level_term_id' => $this->term->id, 'section_id' => Section::where('code', 'igcse')->value('id')]);
+        $s = $this->enrolStudent($this->class);
+        $this->card($s, 'approved', 1, $this->term);
+
+        $response = $this->actingAs($this->teacher)->get("/assessment/comments/class?class_id={$this->class->id}");
+
+        $this->assertSame([$s->id => false], $this->lockedMap($response));
+        $this->assertFalse($response->viewData('page')['props']['grid']['editable']);
+    }
+
+    public function test_ui_the_cpa_grid_marks_the_locked_pupil(): void
+    {
+        $term = $this->primaryTerm();
+        $this->openCardsFor($term, 'primary');
+        $class = $this->classOf('Year 3');
+        $music = Subject::where('name', 'Music')->firstOrFail();
+        $teacher = $this->makeUser('subject_teacher', 'primary');
+        $this->assignTeacher($teacher, $class, $music);
+        [$locked, $free] = [$this->enrolStudent($class), $this->enrolStudent($class)];
+        $this->card($locked, 'approved', 1, $term);
+
+        $response = $this->actingAs($teacher)->get('/assessment/cpa?'.http_build_query(['class_id' => $class->id, 'subject_id' => $music->id]));
+
+        $this->assertSame([$locked->id => true, $free->id => false], $this->lockedMap($response));
+    }
+
+    public function test_ui_the_skill_grid_marks_the_locked_pupil(): void
+    {
+        $term = $this->primaryTerm();
+        $this->openCardsFor($term, 'early_years');
+        $class = $this->classOf('Nursery', null);
+        $teacher = $this->makeUser('homeroom_teacher', 'early_years');
+        $this->makeHomeroom($teacher, $class);
+        [$locked, $free] = [$this->enrolStudent($class), $this->enrolStudent($class)];
+        $this->card($locked, 'published', 1, $term);
+
+        $response = $this->actingAs($teacher)->get('/assessment/skills?'.http_build_query(['class_id' => $class->id]));
+
+        $this->assertSame([$locked->id => true, $free->id => false], $this->lockedMap($response));
     }
 
     public function test_r7_locked_student_ids_reports_only_the_pupils_with_a_live_card_and_nothing_for_no_pupils(): void

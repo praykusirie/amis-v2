@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Modules\Core\Actions\ListCurrentTermLabelsAction;
+use App\Modules\Identity\Models\Guardian;
 use App\Modules\Identity\Services\EffectivePermissionService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -44,12 +45,16 @@ class HandleInertiaRequests extends Middleware
                 'abilities' => $request->user()
                     ? app(EffectivePermissionService::class)->effectiveAbilities($request->user())
                     : [],
+                // Only for the "My children's report cards" menu entry; every route is still checked on the server.
+                'is_guardian' => fn () => $request->user() !== null && Guardian::where('user_id', $request->user()->id)->exists(),
             ],
             // Read-only text for the top bar; the year and term are never chosen by the user.
             'schoolTerms' => fn () => $request->user() ? app(ListCurrentTermLabelsAction::class)->execute() : [],
             'flash' => [
                 'message' => fn () => $request->session()->get('message'),
                 'status' => fn () => $request->session()->get('status'),
+                // Counts of the last approve, publish or reverse (ids and numbers only): the screen reads "N remaining" from it.
+                'approval' => fn () => $request->session()->get('approval'),
                 // Plain, user-safe text only: never pass exception messages through here.
                 'error' => fn () => $request->session()->get('error'),
             ],

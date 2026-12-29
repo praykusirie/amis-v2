@@ -10,12 +10,26 @@ use App\Modules\Reporting\Services\ParentReportCards;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
+use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** A guardian's published report cards (4d: signed expiring links arrive in 4e, the portal in Phase 7). Every card comes from ParentReportCards. */
 class ParentReportCardController extends Controller
 {
     use AuthorizesRequests;
+
+    /** The guardian's children and their PUBLISHED cards, read only through ParentReportCards. No marks, comments or payload reach the page. */
+    public function index(Request $request, ParentReportCards $cards): Response
+    {
+        $this->authorize('viewOwnChildren', ReportCard::class);
+        $children = collect($cards->forGuardian($request->user()))->groupBy('student_id')->map(fn ($rows) => [
+            'student_id' => $rows[0]['student_id'], 'name' => $rows[0]['student'],
+            'cards' => $rows->map(fn (array $r) => ['uuid' => $r['uuid'], 'term' => $r['term'], 'published_on' => $r['published_on']])->values()->all(),
+        ])->values()->all();
+
+        return Inertia::render('parent/report-cards', ['children' => $children]);
+    }
 
     public function pdf(Request $request, string $uuid, ParentReportCards $cards): StreamedResponse
     {

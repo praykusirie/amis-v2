@@ -23,12 +23,27 @@ interface Props {
     /** The safe choice: "Keep active". */
     cancelLabel?: string;
     destructive?: boolean;
+    /** Extra content under the description, such as a reason field. */
+    children?: ReactNode;
+    /** Keeps the confirm button off (say why next to it, in the children). */
+    confirmDisabled?: boolean;
     /** May return a promise; the dialog shows a pending state until it settles, then closes. */
     onConfirm: () => void | Promise<void>;
 }
 
 /** Replaces window.confirm. The safe (cancel) button gets initial focus from Radix AlertDialog. */
-export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel, cancelLabel = 'Cancel', destructive, onConfirm }: Props) {
+export function ConfirmDialog({
+    open,
+    onOpenChange,
+    title,
+    description,
+    confirmLabel,
+    cancelLabel = 'Cancel',
+    destructive,
+    children,
+    confirmDisabled,
+    onConfirm,
+}: Props) {
     const [pending, setPending] = useState(false);
 
     async function handleConfirm() {
@@ -48,9 +63,10 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
                     <AlertDialogTitle>{title}</AlertDialogTitle>
                     <AlertDialogDescription>{description}</AlertDialogDescription>
                 </AlertDialogHeader>
+                {children}
                 <AlertDialogFooter>
                     <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
-                    <Button variant={destructive ? 'destructive' : 'default'} onClick={handleConfirm} disabled={pending}>
+                    <Button variant={destructive ? 'destructive' : 'default'} onClick={handleConfirm} disabled={pending || confirmDisabled}>
                         {pending ? <InlineSpinner label={`${confirmLabel}…`} /> : confirmLabel}
                     </Button>
                 </AlertDialogFooter>

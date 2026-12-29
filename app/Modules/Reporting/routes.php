@@ -44,5 +44,6 @@ Route::middleware(['web', 'auth'])->prefix('reports')->group(function () {
     Route::post('{group}/{report}/exports', [ReportExportController::class, 'store'])->whereIn('group', $groups)->middleware('throttle:10,1')->name('reports.exports.store');
 });
 
+Route::middleware(['web', 'auth'])->get('parent/report-cards', [ParentReportCardController::class, 'index'])->name('parent.report-cards.index');
 // A guardian's published cards (4d). The controller reads only through ParentReportCards, so every other family's, unpublished or stale-unapproved card is a 404.
 Route::middleware(['web', 'auth'])->get('parent/report-cards/{uuid}/pdf', [ParentReportCardController::class, 'pdf'])->middleware('throttle:20,1')->whereUuid('uuid')->name('parent.report-cards.pdf');
