@@ -3,6 +3,8 @@ import { LucideIcon } from 'lucide-react';
 export interface Auth {
     user: User;
     abilities: string[];
+    /** True when this account is linked to a guardian record: only the parent menu entry reads it. */
+    is_guardian?: boolean;
 }
 
 export interface BreadcrumbItem {
@@ -26,7 +28,7 @@ export interface SharedData {
     name: string;
     quote?: { message: string; author: string };
     auth: Auth;
-    flash: { message: string | null; status: string | null; error: string | null };
+    flash: { message: string | null; status: string | null; error: string | null; approval?: Record<string, unknown> | null };
     [key: string]: unknown;
 }
 

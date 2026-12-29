@@ -35,6 +35,17 @@ class CardLock
     }
 
     /**
+     * The pupils a grid shows as locked: only where cards are open (elsewhere the section-wide rule already makes the whole grid read only).
+     *
+     * @param  list<int>  $studentIds
+     * @return array<int, true>
+     */
+    public function lockedForGrid(int $levelTermId, int $sectionId, array $studentIds): array
+    {
+        return ReportCardTerm::isOpen($levelTermId, $sectionId) ? array_fill_keys($this->lockedStudentIds($levelTermId, $studentIds), true) : [];
+    }
+
+    /**
      * @param  list<int>  $studentIds
      * @return list<int>
      */

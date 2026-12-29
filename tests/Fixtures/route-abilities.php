@@ -104,6 +104,7 @@ return [
         'reports.cards.publish' => ['kind' => 'exempt', 'reason' => 'needs reports.approve plus a leader with the class in scope; covered by ReportCardApprovalTest'],
         'reports.cards.unpublish' => ['kind' => 'exempt', 'reason' => 'needs reports.approve plus a leader with the class in scope, and a reason; covered by ReportCardApprovalTest'],
         'reports.cards.withdraw' => ['kind' => 'exempt', 'reason' => 'needs reports.approve plus a leader with the class in scope, and a reason; covered by ReportCardApprovalTest'],
+        'parent.report-cards.index' => ['kind' => 'exempt', 'reason' => 'a guardian of the pupils only (ParentReportCards); an account with no linked child sees an empty page; covered by ParentReportCardsTest'],
         'parent.report-cards.pdf' => ['kind' => 'exempt', 'reason' => 'a guardian of the pupil only (ParentReportCards, every miss a 404); covered by ParentReportCardsTest'],
         'reports.branding.index' => $any(['reports.templates.manage', 'reports.generate']),
         'reports.branding.settings' => $any('reports.templates.manage', ['body' => ['settings' => ['reports_school_name' => 'x', 'reports_primary_head_name' => 'x', 'reports_secondary_head_name' => 'x', 'reports_school_motto' => 'x']]]),

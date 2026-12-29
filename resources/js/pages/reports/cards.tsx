@@ -3,6 +3,7 @@ import { FormField } from '@/components/form/form-field';
 import { InlineSpinner } from '@/components/inline-spinner';
 import { PageHeader } from '@/components/page-header';
 import { ClassRunPanel } from '@/components/reports/class-run';
+import { TableSkeleton } from '@/components/skeletons';
 import { StatusPill } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,7 +11,7 @@ import AppLayout from '@/layouts/app-layout';
 import { nextInFlight, skeletonVisible } from '@/lib/own-visit';
 import { type BreadcrumbItem } from '@/types';
 import { type CardsProps } from '@/types/report-cards';
-import { Head, router, usePage } from '@inertiajs/react';
+import { Deferred, Head, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Report cards', href: '/reports/cards' }];
@@ -120,14 +121,18 @@ export default function Cards({ classes, terms, students, selected, card, run }:
                     </Card>
                 )}
 
-                {run && selected.class_id && selected.term_id && (
-                    <ClassRunPanel
-                        run={run}
-                        classId={selected.class_id}
-                        termId={selected.term_id}
-                        loading={skeletonVisible(inFlight)}
-                        onOpenPupil={(id) => choose({ student_id: id })}
-                    />
+                {selected.class_id && selected.term_id && (
+                    <Deferred data="run" fallback={<TableSkeleton columns={['Pupil', 'Card']} label="Loading the class" />}>
+                        {run && (
+                            <ClassRunPanel
+                                run={run}
+                                classId={selected.class_id}
+                                termId={selected.term_id}
+                                loading={skeletonVisible(inFlight)}
+                                onOpenPupil={(id) => choose({ student_id: id })}
+                            />
+                        )}
+                    </Deferred>
                 )}
 
                 {selected.student_id && (

@@ -1,5 +1,6 @@
 import { indicators } from '@/components/assessment/cell-indicators';
 import { GridViewChips } from '@/components/assessment/grid-view-chips';
+import { LockedChip } from '@/components/assessment/locked-chip';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { SelectField } from '@/components/form/select-field';
@@ -269,6 +270,7 @@ function Sheet({ props }: { props: SkillPageProps }) {
                                 <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 px-3 py-2">
                                     <span className="font-medium">{s.name}</span>
                                     <span className="text-muted-foreground text-xs">{s.admission_number}</span>
+                                    {s.locked && <LockedChip />}
                                     <span className="text-muted-foreground ml-auto text-xs">
                                         {rated} of {competencies.length} rated
                                     </span>
@@ -299,7 +301,7 @@ function Sheet({ props }: { props: SkillPageProps }) {
                                                         <div className="flex items-center gap-1">
                                                             <Select
                                                                 value={cell.option === null ? '' : String(cell.option)}
-                                                                disabled={readOnly}
+                                                                disabled={readOnly || s.locked === true}
                                                                 onValueChange={(v) => dispatch({ type: 'choose', key, option: Number(v) })}
                                                             >
                                                                 <SelectTrigger

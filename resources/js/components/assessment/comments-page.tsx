@@ -1,3 +1,4 @@
+import { LockedChip } from '@/components/assessment/locked-chip';
 import { EmptyState } from '@/components/empty-state';
 import { FormField } from '@/components/form/form-field';
 import { SelectField } from '@/components/form/select-field';
@@ -176,7 +177,7 @@ function Sheet({ kind, props }: { kind: CommentKind; props: CommentPageProps }) 
         setAsking(true);
         const out = await postComments<{ suggestions: Record<string, Suggestion> }>(`comments/${kind}/suggest`, {
             ...target,
-            student_ids: grid.students.map((s) => s.id),
+            student_ids: grid.students.filter((s) => !s.locked).map((s) => s.id),
         });
         setAsking(false);
         if (!out.ok) {
@@ -187,7 +188,11 @@ function Sheet({ kind, props }: { kind: CommentKind; props: CommentPageProps }) 
         const byId = Object.fromEntries(Object.entries(out.data.suggestions).map(([id, s]) => [Number(id), s]));
         setSuggestions(byId);
         const filled = Object.keys(byId).filter((id) => byId[Number(id)].text && rows[Number(id)].fields[field].trim() === '').length;
-        setRows((r) => Object.fromEntries(Object.entries(r).map(([id, row]) => [id, applySuggestion(row, byId[Number(id)], field, true)])));
+        setRows((r) =>
+            Object.fromEntries(
+                Object.entries(r).map(([id, row]) => [id, byId[Number(id)] ? applySuggestion(row, byId[Number(id)], field, true) : row]),
+            ),
+        );
         const none = Object.values(byId).filter((s) => !s.text).length;
         setNote({
             tone: 'info',
@@ -222,6 +227,7 @@ function Sheet({ kind, props }: { kind: CommentKind; props: CommentPageProps }) 
                     const suggestion = suggestions[s.id];
                     const showClass = kind === 'class';
                     const notesLength = row.fields.class_teacher_notes.length;
+                    const ro = readOnly || s.locked === true;
 
                     return (
                         <li key={s.id} className="space-y-3 rounded-lg border p-3 md:p-4" onBlur={() => setTouched((t) => ({ ...t, [s.id]: true }))}>
@@ -230,6 +236,7 @@ function Sheet({ kind, props }: { kind: CommentKind; props: CommentPageProps }) 
                                     <p className="font-medium">{s.name}</p>
                                     <p className="text-muted-foreground text-xs">{s.admission_number}</p>
                                 </div>
+                                {s.locked && <LockedChip />}
                                 {row.status === 'saved' && <StatusPill variant="success">Saved</StatusPill>}
                                 {row.status === 'idle' && isDirty(row) && <StatusPill variant="pending">Not saved yet</StatusPill>}
                                 {row.status === 'conflict' && <StatusPill variant="warning">Changed by someone else</StatusPill>}
@@ -247,7 +254,7 @@ function Sheet({ kind, props }: { kind: CommentKind; props: CommentPageProps }) 
                                     <Textarea
                                         rows={3}
                                         value={row.fields.class_teacher_notes}
-                                        readOnly={readOnly || saving}
+                                        readOnly={ro || saving}
                                         onChange={(e) => edit(s.id, 'class_teacher_notes', e.target.value)}
                                     />
                                 </FormField>
@@ -259,7 +266,7 @@ function Sheet({ kind, props }: { kind: CommentKind; props: CommentPageProps }) 
                                         <Textarea
                                             rows={2}
                                             value={row.fields.strengths}
-                                            readOnly={readOnly || saving}
+                                            readOnly={ro || saving}
                                             onChange={(e) => edit(s.id, 'strengths', e.target.value)}
                                         />
                                     </FormField>
@@ -267,7 +274,7 @@ function Sheet({ kind, props }: { kind: CommentKind; props: CommentPageProps }) 
                                         <Textarea
                                             rows={2}
                                             value={row.fields.areas_for_improvement}
-                                            readOnly={readOnly || saving}
+                                            readOnly={ro || saving}
                                             onChange={(e) => edit(s.id, 'areas_for_improvement', e.target.value)}
                                         />
                                     </FormField>
@@ -283,7 +290,7 @@ function Sheet({ kind, props }: { kind: CommentKind; props: CommentPageProps }) 
                                     <Textarea
                                         rows={2}
                                         value={row.fields.auto_comment}
-                                        readOnly={readOnly || saving}
+                                        readOnly={ro || saving}
                                         onChange={(e) => edit(s.id, 'auto_comment', e.target.value)}
                                     />
                                 </FormField>
@@ -311,7 +318,7 @@ function Sheet({ kind, props }: { kind: CommentKind; props: CommentPageProps }) 
                                         </Button>
                                     </>
                                 )}
-                                {!readOnly && suggestion?.text && row.fields[field] !== suggestion.text && (
+                                {!ro && suggestion?.text && row.fields[field] !== suggestion.text && (
                                     <Button
                                         size="sm"
                                         variant="outline"

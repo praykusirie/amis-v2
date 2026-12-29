@@ -141,6 +141,8 @@ export interface CpaStudent {
     id: number;
     name: string;
     admission_number: string;
+    /** The pupil's report card is approved: this row cannot be changed until a head withdraws the approval. */
+    locked?: boolean;
     /** Ratings already saved, by criterion id. A criterion with no entry is not rated yet. */
     cells: Record<string, { option_id: number | null; version: number }>;
 }
@@ -180,6 +182,7 @@ export interface SkillStudent {
     id: number;
     name: string;
     admission_number: string;
+    locked?: boolean;
     /** Ratings already saved, by competency id. A competency with no entry is not rated yet. */
     cells: Record<string, { option_id: number | null; version: number }>;
     /** Ratings kept from another scheme version in this term: not shown, only counted. */
@@ -283,6 +286,7 @@ export interface CommentGridData {
         id: number;
         name: string;
         admission_number: string;
+        locked?: boolean;
         cell: {
             version: number;
             class_teacher_notes: string | null;

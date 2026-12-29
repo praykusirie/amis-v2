@@ -54,7 +54,8 @@ class ReportCardController extends Controller
         }
 
         $levelTerm = $class !== null && $term !== null ? $this->levelTermForClass($class, $term) : null;
-        $run = $levelTerm === null ? null : $this->classRun($request->user(), $class, $levelTerm, $students);
+        // The class page rebuilds statuses for every pupil, so it loads after the first paint (the screen shows a skeleton).
+        $run = $levelTerm === null ? null : Inertia::defer(fn () => $this->classRun($user, $class, $levelTerm, $students), 'run');
 
         $card = null;
         $student = $class !== null && $term !== null ? Student::whereIn('id', collect($students)->pluck('id'))->find((int) $request->query('student_id')) : null;
@@ -135,6 +136,8 @@ class ReportCardController extends Controller
             'section' => ['id' => $section->id, 'name' => $section->name],
             'can_generate' => $user->can('generateClass', [ReportCard::class, $class, $levelTerm]),
             'can_section' => $user->can('generateSection', [ReportCard::class, $section, $levelTerm]),
+            'can_approve' => $user->can('approveClass', [ReportCard::class, $class, $levelTerm]),
+            'can_approve_section' => $user->can('approveSection', [ReportCard::class, $section, $levelTerm]),
             'can_manage_term' => $canManage,
             'term_reason' => $canManage ? $gate?->reason : null,
         ];

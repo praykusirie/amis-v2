@@ -1,5 +1,6 @@
 import { indicators } from '@/components/assessment/cell-indicators';
 import { GridViewChips } from '@/components/assessment/grid-view-chips';
+import { LockedChip } from '@/components/assessment/locked-chip';
 import { RowProgress } from '@/components/assessment/row-progress';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
@@ -284,6 +285,7 @@ function Sheet({ props }: { props: CpaPageProps }) {
                                     <th scope="row" className="bg-background sticky left-0 z-10 px-3 py-1 text-left font-normal">
                                         <span className="block">{s.name}</span>
                                         <span className="text-muted-foreground text-xs">{s.admission_number}</span>
+                                        {s.locked && <LockedChip />}
                                         <RowProgress {...completion(state.cells, s.id, columnIds)} />
                                     </th>
                                     {grid.columns.map((c) => {
@@ -296,7 +298,7 @@ function Sheet({ props }: { props: CpaPageProps }) {
                                                 <div className="flex items-center gap-1">
                                                     <Select
                                                         value={cell.option === null ? '' : String(cell.option)}
-                                                        disabled={readOnly}
+                                                        disabled={readOnly || s.locked === true}
                                                         onValueChange={(v) => dispatch({ type: 'choose', key, option: Number(v) })}
                                                     >
                                                         <SelectTrigger

@@ -13,7 +13,7 @@ import AppLogo from './app-logo';
 export function AppSidebar() {
     const { auth } = usePage<SharedData>().props;
     const { state } = useSidebar();
-    const groups = filterNav(navigation, auth.abilities);
+    const groups = filterNav(navigation, auth.abilities, auth.is_guardian === true);
     const collapsed = state === 'collapsed';
     const scrollRef = useSidebarScroll();
 

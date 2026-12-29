@@ -90,6 +90,7 @@ class CommentGrid
             return $this->empty('no_students', 'No students are on this class list.');
         }
 
+        $locked = app(CardLock::class)->lockedForGrid($term->id, (int) $class->yearGroup->section_id, $ids);
         [$min, $max] = CommentLimits::overall($level);
         $stored = $subject === null
             ? ReportComment::where('level_term_id', $term->id)->whereIn('student_id', $ids)->get()->keyBy('student_id')
@@ -98,11 +99,11 @@ class CommentGrid
         return [
             'state' => 'ready', 'message' => $message, 'editable' => $editable, 'level' => $level,
             'limits' => ['notes_min' => $min, 'notes_max' => $max, 'field_max' => CommentLimits::FIELD_MAX],
-            'students' => Student::whereIn('id', $ids)->orderBy('last_name')->orderBy('first_name')->get()->map(function (Student $s) use ($stored, $subject) {
+            'students' => Student::whereIn('id', $ids)->orderBy('last_name')->orderBy('first_name')->get()->map(function (Student $s) use ($stored, $subject, $locked) {
                 $row = $stored->get($s->id);
 
                 return [
-                    'id' => $s->id, 'name' => $s->full_name, 'admission_number' => $s->admission_number,
+                    'id' => $s->id, 'name' => $s->full_name, 'admission_number' => $s->admission_number, 'locked' => isset($locked[$s->id]),
                     'cell' => $row === null ? null : [
                         'version' => (int) $row->version,
                         'class_teacher_notes' => $subject === null ? $row->class_teacher_notes : null,

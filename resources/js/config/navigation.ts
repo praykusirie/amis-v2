@@ -41,6 +41,18 @@ export const navigation: AppNavGroup[] = [
         items: [{ title: 'Dashboard', routeName: 'dashboard', icon: LayoutGrid }],
     },
     {
+        title: 'My children',
+        items: [
+            {
+                title: 'Report cards',
+                routeName: 'parent.report-cards.index',
+                icon: FileDown,
+                guardianOnly: true,
+                keywords: ['parent', 'child', 'children', 'report card', 'download'],
+            },
+        ],
+    },
+    {
         title: 'People',
         items: [
             {

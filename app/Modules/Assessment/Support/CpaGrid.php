@@ -157,14 +157,15 @@ class CpaGrid
             return $base;
         }
 
+        $locked = app(CardLock::class)->lockedForGrid($term->id, (int) $class->yearGroup->section_id, $ids);
         $ratings = CpaRating::where('level_term_id', $term->id)->whereIn('student_id', $ids)->whereIn('criterion_id', $criteria->pluck('id'))->get()->groupBy('student_id');
-        $base['students'] = Student::whereIn('id', $ids)->orderBy('last_name')->orderBy('first_name')->get()->map(function (Student $s) use ($ratings) {
+        $base['students'] = Student::whereIn('id', $ids)->orderBy('last_name')->orderBy('first_name')->get()->map(function (Student $s) use ($ratings, $locked) {
             $cells = [];
             foreach ($ratings->get($s->id, collect()) as $rating) {
                 $cells[$rating->criterion_id] = ['option_id' => $rating->rating_option_id, 'version' => (int) $rating->version];
             }
 
-            return ['id' => $s->id, 'name' => $s->full_name, 'admission_number' => $s->admission_number, 'cells' => $cells];
+            return ['id' => $s->id, 'name' => $s->full_name, 'admission_number' => $s->admission_number, 'cells' => $cells, 'locked' => isset($locked[$s->id])];
         })->values()->all();
 
         return $base;
