@@ -22,3 +22,22 @@ describe('attendance navigation', () => {
         expect(routes).not.toContain('attendance.term-totals.index');
     });
 });
+
+describe('School Setup and Academics groups', () => {
+    const groupTitles = (abilities: string[], denied: string[] = []) => filterNav(navigation, abilities, false, denied).map((g) => g.title);
+
+    it('keeps Classes and Academic Years under Academics, not School Setup', () => {
+        const academics = navigation.find((g) => g.title === 'Academics')?.items.map((i) => i.routeName) ?? [];
+        const setup = navigation.find((g) => g.title === 'School Setup')?.items.map((i) => i.routeName) ?? [];
+        expect(academics).toEqual(expect.arrayContaining(['classes.index', 'academic-years.index']));
+        expect(setup).toEqual(['school-setup.index', 'school-setup.profile', 'sections.index', 'year-groups.index']);
+    });
+
+    it('drops the School Setup group for a head who is told to leave those entries out', () => {
+        const abilities = ['sections.view', 'year_groups.view', 'classes.view', 'academic_years.view'];
+        const denied = ['school-setup.index', 'school-setup.profile', 'sections.index', 'year-groups.index'];
+        expect(groupTitles(abilities)).toContain('School Setup');
+        expect(groupTitles(abilities, denied)).not.toContain('School Setup');
+        expect(groupTitles(abilities, denied)).toContain('Academics');
+    });
+});
