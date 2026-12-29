@@ -72,7 +72,7 @@ class LimitedStaffViewTest extends TestCase
                     ->missing('permissionCatalog');
 
                 $staff = $page->toArray()['props']['staff'];
-                $this->assertSame(['id', 'name', 'roles', 'sections', 'staff_profile'], array_keys($staff));
+                $this->assertSame(['id', 'name', 'roles', 'sections', 'staff_profile', 'has_photo'], array_keys($staff));
                 $this->assertSame(['job_title' => 'Teacher'], $staff['staff_profile']);
                 $this->assertSame($target->name, $staff['name']);
             });

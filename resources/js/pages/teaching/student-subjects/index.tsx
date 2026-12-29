@@ -74,7 +74,16 @@ export default function StudentSubjectsIndex({ schoolClass, students, optionalSu
     const studentName = (s?: Student) => (s ? `${s.last_name}, ${s.first_name}` : '—');
 
     const columns: Column<AssignmentRow>[] = [
-        { id: 'student', header: 'Student', cell: (ss) => <PersonCell name={studentName(ss.student)} /> },
+        {
+            id: 'student',
+            header: 'Student',
+            cell: (ss) => (
+                <PersonCell
+                    name={studentName(ss.student)}
+                    photo={ss.student ? { kind: 'student', id: ss.student.id, has: !!ss.student.photo_path } : undefined}
+                />
+            ),
+        },
         { id: 'subject', header: 'Subject', cell: (ss) => ss.subject?.name ?? '—' },
         { id: 'assigned', header: 'Enrolled on', cell: (ss) => formatDate(ss.assigned_at) },
     ];
@@ -133,7 +142,11 @@ export default function StudentSubjectsIndex({ schoolClass, students, optionalSu
                         }
                         mobileCard={(ss) => (
                             <div className="space-y-2">
-                                <PersonCell name={studentName(ss.student)} secondary={ss.subject?.name} />
+                                <PersonCell
+                                    name={studentName(ss.student)}
+                                    secondary={ss.subject?.name}
+                                    photo={ss.student ? { kind: 'student', id: ss.student.id, has: !!ss.student.photo_path } : undefined}
+                                />
                                 <p className="text-muted-foreground text-sm">Enrolled on {formatDate(ss.assigned_at)}</p>
                             </div>
                         )}

@@ -71,7 +71,17 @@ export default function TeacherAssignmentsIndex({ schoolClass, assignments, teac
     }
 
     const columns: Column<AssignmentRow>[] = [
-        { id: 'teacher', header: 'Teacher', cell: (ta) => <PersonCell name={ta.user?.name ?? '—'} secondary={ta.user?.email} /> },
+        {
+            id: 'teacher',
+            header: 'Teacher',
+            cell: (ta) => (
+                <PersonCell
+                    name={ta.user?.name ?? '—'}
+                    secondary={ta.user?.email}
+                    photo={ta.user ? { kind: 'staff', id: ta.user.id, has: !!ta.user.has_photo } : undefined}
+                />
+            ),
+        },
         { id: 'subject', header: 'Subject', cell: (ta) => ta.subject?.name ?? '—' },
         { id: 'year', header: 'Year', cell: (ta) => ta.academic_year?.year_label ?? '—' },
     ];
@@ -130,7 +140,11 @@ export default function TeacherAssignmentsIndex({ schoolClass, assignments, teac
                         }
                         mobileCard={(ta) => (
                             <div className="space-y-2">
-                                <PersonCell name={ta.user?.name ?? '—'} secondary={ta.user?.email} />
+                                <PersonCell
+                                    name={ta.user?.name ?? '—'}
+                                    secondary={ta.user?.email}
+                                    photo={ta.user ? { kind: 'staff', id: ta.user.id, has: !!ta.user.has_photo } : undefined}
+                                />
                                 <p className="text-sm">
                                     {ta.subject?.name ?? '—'} <span className="text-muted-foreground">· {ta.academic_year?.year_label ?? '—'}</span>
                                 </p>

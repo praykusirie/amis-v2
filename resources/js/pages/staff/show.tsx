@@ -3,12 +3,11 @@ import AccessHistoryList from '@/components/identity/access-history-list';
 import UserPermissionsPanel from '@/components/identity/user-permissions-panel';
 import UserRolesPanel from '@/components/identity/user-roles-panel';
 import { PageHeader } from '@/components/page-header';
+import { PersonAvatar } from '@/components/person-avatar';
 import { StatusPill } from '@/components/status-pill';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { useInitials } from '@/hooks/use-initials';
 import AppLayout from '@/layouts/app-layout';
 import { inertiaAction } from '@/lib/inertia-action';
 import { roleLabel } from '@/lib/roles';
@@ -29,6 +28,7 @@ interface SharedProps {
     assignableRoles: string[];
     permissionVersion: string;
     canManage: boolean;
+    hasPhoto: boolean;
     canManageUserPermissions: boolean;
     permissionCatalog?: PermissionCatalog;
     permissionDescriptions?: Record<string, string>;
@@ -57,7 +57,6 @@ export default function StaffShow(props: Props) {
         { title: staff.name, href: `/staff/${staff.id}` },
     ];
 
-    const initials = useInitials();
     const [confirming, setConfirming] = useState<'deactivate' | 'reactivate' | 'resend' | null>(null);
 
     const p = props.limited ? null : props.staff.staff_profile;
@@ -96,9 +95,7 @@ export default function StaffShow(props: Props) {
 
                 <Card className="mb-6">
                     <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
-                        <Avatar className="size-20 shrink-0">
-                            <AvatarFallback className="text-xl">{initials(staff.name)}</AvatarFallback>
-                        </Avatar>
+                        <PersonAvatar name={staff.name} photo={{ kind: 'staff', id: staff.id, has: props.hasPhoto }} size="lg" />
                         <div className="min-w-0 flex-1 space-y-2">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h2 className="text-2xl font-bold tracking-tight">{staff.name}</h2>

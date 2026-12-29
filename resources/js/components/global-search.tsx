@@ -1,3 +1,4 @@
+import { PersonAvatar } from '@/components/person-avatar';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { canSearch, EMPTY_RESULTS, isSearchShortcut, totalHits, visibleGroups, type SearchResults } from '@/lib/global-search';
@@ -118,6 +119,13 @@ export function GlobalSearch() {
                                 <CommandGroup key={group.key} heading={group.label}>
                                     {group.hits.map((hit) => (
                                         <CommandItem key={`${group.key}-${hit.id}`} value={`${group.key}-${hit.id}`} onSelect={() => go(hit.href)}>
+                                            {(group.key === 'students' || group.key === 'staff') && (
+                                                <PersonAvatar
+                                                    name={hit.name}
+                                                    size="sm"
+                                                    photo={{ kind: group.key === 'students' ? 'student' : 'staff', id: hit.id, has: !!hit.has_photo }}
+                                                />
+                                            )}
                                             <div className="flex min-w-0 flex-col">
                                                 <span className="truncate font-medium">{hit.name}</span>
                                                 <span className="text-muted-foreground truncate text-xs">{hit.detail}</span>

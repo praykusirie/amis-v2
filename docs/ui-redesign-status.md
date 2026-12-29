@@ -96,3 +96,7 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 
 ## 2026-12-29: saved views (Students)
 - New `saved_views` table (per person, per list, name + allow-listed filter keys, max 10 per list, private to the owner). Views menu in the Students list toolbar: apply, save current filters, delete. Only the Students list for now (owner choice); more lists get it by adding the page key to `SavedViewPages`.
+
+## 2026-12-29: avatars (photo or initials)
+- One shared `PersonAvatar` (`components/person-avatar.tsx`, helpers in `lib/person-photo.ts`) shows the photo through the existing authorized `/students/{id}/photo` and `/staff/{id}/photo` routes, with initials when there is no photo. `PersonCell` uses it, so the Students list and cards, Staff list and profile, class details staff, class staff, teacher assignments, student subjects, withdrawal requests, student profile siblings and global search all show avatars. The server sends only a `has_photo` boolean, never a file path.
+- Parent report-cards page: no photo on purpose. Guardians fail `StudentPolicy::view`, so the photo route would refuse them; the policy was not loosened. The report cards pupil selector and class-run were not touched (report card work).

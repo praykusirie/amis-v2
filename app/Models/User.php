@@ -17,6 +17,9 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Spatie\Permission\Traits\HasRoles;
 
+/**
+ * @property-read bool|null $has_photo Set by scopeWithHasPhoto(); true when the staff profile holds a photo.
+ */
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -85,6 +88,16 @@ class User extends Authenticatable
     public function permissionRevokes(): HasMany
     {
         return $this->hasMany(UserPermissionRevoke::class);
+    }
+
+    /**
+     * Adds a plain `has_photo` boolean (never the file path) for the avatar next to a staff name.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeWithHasPhoto(Builder $query): void
+    {
+        $query->withExists(['staffProfile as has_photo' => fn (Builder $q) => $q->whereNotNull('photo_path')->where('photo_path', '!=', '')]);
     }
 
     /** @return HasOne<StaffProfile, $this> */

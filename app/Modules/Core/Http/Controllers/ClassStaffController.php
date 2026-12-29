@@ -47,7 +47,7 @@ class ClassStaffController extends Controller
     {
         $this->authorize('viewClass', [ClassStaff::class, $schoolClass]);
 
-        $staff = ClassStaff::with('user')
+        $staff = ClassStaff::with(['user' => fn ($q) => $q->withHasPhoto()])
             ->where('class_id', $schoolClass->id)
             ->get();
 

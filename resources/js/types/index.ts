@@ -38,6 +38,8 @@ export interface User {
     email: string;
     email_verified_at: string | null;
     avatar?: string;
+    /** Staff lists only: a plain flag for the avatar; the file path is never sent. */
+    has_photo?: boolean;
 }
 
 export interface Section {
@@ -156,6 +158,8 @@ export interface StaffMember {
     roles: Role[];
     staff_profile: StaffProfile | null;
     sections: Section[];
+    /** Plain flag for the avatar; the file path is never sent. */
+    has_photo?: boolean;
 }
 
 export type PreferredChannel = 'sms' | 'whatsapp' | 'email';
@@ -345,6 +349,7 @@ export interface LimitedStaffMember {
     roles: { name: string }[];
     sections: { id: number; name: string }[];
     staff_profile: { job_title: string | null };
+    has_photo?: boolean;
 }
 
 export interface RoleColumn {

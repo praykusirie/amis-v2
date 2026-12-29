@@ -20,7 +20,7 @@ class GetClassOverviewAction
      *
      * @return array{
      *     academicYear: AcademicYear|null,
-     *     staff: list<array{id: int, user_id: int, name: string, role: string}>,
+     *     staff: list<array{id: int, user_id: int, name: string, role: string, has_photo: bool}>,
      *     subjects: list<array{id: int, subject: string, teacher: string}>,
      *     stats: array{students: int, staff: int|null, subjects: int|null}
      * }
@@ -31,10 +31,10 @@ class GetClassOverviewAction
 
         $staff = ! $withStaff ? [] : ClassStaff::query()
             ->where('class_id', $class->id)
-            ->with('user:id,name')
+            ->with(['user' => fn ($q) => $q->select('id', 'name')->withHasPhoto()])
             ->get()
             ->sortBy(fn (ClassStaff $s) => $s->role === 'homeroom' ? 0 : 1)
-            ->map(fn (ClassStaff $s) => ['id' => $s->id, 'user_id' => $s->user_id, 'name' => $s->user->name, 'role' => $s->role])
+            ->map(fn (ClassStaff $s) => ['id' => $s->id, 'user_id' => $s->user_id, 'name' => $s->user->name, 'role' => $s->role, 'has_photo' => (bool) $s->user->has_photo])
             ->values()
             ->all();
 

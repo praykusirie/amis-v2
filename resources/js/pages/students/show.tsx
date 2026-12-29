@@ -1,6 +1,7 @@
 import { DataTable, type Column } from '@/components/data-table/data-table';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
+import { PersonAvatar } from '@/components/person-avatar';
 import { PersonCell } from '@/components/person-cell';
 import { ProgressRing } from '@/components/progress-ring';
 import { StatCard } from '@/components/stat-card';
@@ -8,11 +9,9 @@ import { StatusPill } from '@/components/status-pill';
 import { StudentSubjectsCard, type SubjectsCard } from '@/components/student-subjects-card';
 import { GuardiansTab } from '@/components/students/guardians-tab';
 import { LeaveTab } from '@/components/students/leave-tab';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useInitials } from '@/hooks/use-initials';
 import { useUrlTab } from '@/hooks/use-url-tab';
 import AppLayout from '@/layouts/app-layout';
 import { formatDate } from '@/lib/dates';
@@ -74,7 +73,6 @@ export default function StudentShow({
     guardianMatch,
 }: Props) {
     const [tab, setTab] = useUrlTab(TABS, 'overview');
-    const initials = useInitials();
     const fullName = `${student.first_name} ${student.last_name}`;
     const listName = `${student.last_name}, ${student.first_name}`;
     const className =
@@ -113,10 +111,7 @@ export default function StudentShow({
 
                 <Card className="mb-6">
                     <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
-                        <Avatar className="size-24 shrink-0">
-                            {student.photo_path && <AvatarImage src={`/students/${student.id}/photo`} alt="" />}
-                            <AvatarFallback className="text-2xl">{initials(fullName)}</AvatarFallback>
-                        </Avatar>
+                        <PersonAvatar name={fullName} photo={{ kind: 'student', id: student.id, has: !!student.photo_path }} size="xl" />
                         <div className="min-w-0 flex-1 space-y-2">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h2 className="text-2xl font-bold tracking-tight">{fullName}</h2>
@@ -257,6 +252,7 @@ export default function StudentShow({
                                                     <PersonCell
                                                         name={`${s.first_name} ${s.last_name}`}
                                                         secondary={s.active_enrollment?.school_class?.display_name}
+                                                        photo={{ kind: 'student', id: s.id, has: !!s.photo_path }}
                                                     />
                                                 </Link>
                                             </li>
