@@ -13,7 +13,7 @@ Branch `task/demo-data-seeder` (from origin/master 3f04740). Nothing built yet. 
 | 5 | "ICT = Computing" is the primary rule only. In IGCSE the owner's rule is ICT = Computer Science. | No "ICT" subject in IGCSE. See question 1. |
 | 6 | The code does not say which secondary subject belongs to which stage, nor which are optional (the importer decides from data plus a signature). Only rule in code: lower secondary is never optional. | Proposed table in section 3. |
 | 7 | **Bug on master:** `settings/profile.tsx:135` calls route `staff.photo.show`; the route is `staff.photo`. Any staff member with a photo should get a broken profile page (read from code, not run). | One-line fix plus a test, in this PR (question 3). |
-| 8 | Approval, publish and parent screens are only in open PR #135 (CI green, not merged). | Seeder does not depend on it. Those checklist items wait for the merge. |
+| 8 | Approval, publish and parent screens came with PR #135, merged during the build. | Data is seeded for them; the screens themselves are not tested with it. |
 | 9 | No exam module and no in-app notifications exist. | Left out. |
 | 10 | Your text mentions "20 minimum scenarios below", but the paste has only the bracketed list. | I used that list (section 4). Send the 20 if they exist. |
 
