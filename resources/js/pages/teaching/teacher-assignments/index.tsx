@@ -4,18 +4,21 @@ import { DataTable, type Column } from '@/components/data-table/data-table';
 import { RowActions } from '@/components/data-table/row-actions';
 import { FilterBar } from '@/components/filter-bar';
 import InputError from '@/components/input-error';
+import { ListCard } from '@/components/list-card';
 import { PageHeader } from '@/components/page-header';
 import { PersonCell } from '@/components/person-cell';
+import { StatCard } from '@/components/stat-card';
+import { AssignDialog } from '@/components/teaching/assign-dialog';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTableQuery } from '@/hooks/use-table-query';
 import AppLayout from '@/layouts/app-layout';
 import { inertiaAction } from '@/lib/inertia-action';
+import { assignmentKpis } from '@/lib/teaching-kpis';
 import { type AcademicYear, type BreadcrumbItem, type SchoolClass, type Subject, type TeacherAssignment, type User } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft, UserPlus } from 'lucide-react';
+import { ArrowLeft, BookOpen, ClipboardList, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 
 interface TeacherOption {
@@ -58,6 +61,8 @@ export default function TeacherAssignmentsIndex({ schoolClass, assignments, teac
     const { busy, visit } = useTableQuery(path, { academic_year_id: filters.academic_year_id });
     const clear = () => visit({ academic_year_id: undefined });
     const [pending, setPending] = useState<AssignmentRow | null>(null);
+    const [assignOpen, setAssignOpen] = useState(false);
+    const kpis = assignmentKpis(assignments);
 
     const { data, setData, post, errors, processing, reset } = useForm({
         user_id: '',
@@ -67,7 +72,13 @@ export default function TeacherAssignmentsIndex({ schoolClass, assignments, teac
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
-        post(path, { preserveScroll: true, onSuccess: () => reset() });
+        post(path, {
+            preserveScroll: true,
+            onSuccess: () => {
+                reset();
+                setAssignOpen(false);
+            },
+        });
     }
 
     const columns: Column<AssignmentRow>[] = [
@@ -95,34 +106,134 @@ export default function TeacherAssignmentsIndex({ schoolClass, assignments, teac
                     title={`Teacher assignments: ${schoolClass.display_name}`}
                     description={`${schoolClass.year_group.section.name}. Which teacher teaches which subject in this class.`}
                     action={
-                        <Button variant="outline" asChild className="max-md:h-11">
-                            <Link href="/teacher-assignments">
-                                <ArrowLeft aria-hidden /> All classes
-                            </Link>
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                            {canManage && (
+                                <AssignDialog
+                                    label="Assign teacher"
+                                    description="Choose who teaches which subject in this class, and for which academic year."
+                                    icon={UserPlus}
+                                    open={assignOpen}
+                                    onOpenChange={setAssignOpen}
+                                >
+                                    <form onSubmit={submit} className="space-y-4">
+                                        <ActionError errorKey="assignment" title="Could not change the assignment" />
+                                        <div className="space-y-1">
+                                            <Label htmlFor="ta_user_id">Teacher</Label>
+                                            <Select value={data.user_id} onValueChange={(v) => setData('user_id', v)}>
+                                                <SelectTrigger id="ta_user_id" className="max-md:h-11">
+                                                    <SelectValue placeholder="Select teacher" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {teachers.map((t) => (
+                                                        <SelectItem key={t.id} value={String(t.id)}>
+                                                            {t.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <InputError message={errors.user_id} />
+                                        </div>
+
+                                        <div className="space-y-1">
+                                            <Label htmlFor="ta_subject_id">Subject</Label>
+                                            <Select value={data.subject_id} onValueChange={(v) => setData('subject_id', v)}>
+                                                <SelectTrigger id="ta_subject_id" className="max-md:h-11">
+                                                    <SelectValue placeholder="Select subject" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {subjects.map((s) => (
+                                                        <SelectItem key={s.id} value={String(s.id)}>
+                                                            {s.name}
+                                                            {s.code ? ` (${s.code})` : ''}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <InputError message={errors.subject_id} />
+                                        </div>
+
+                                        <div className="space-y-1">
+                                            <Label htmlFor="ta_year_id">Academic year</Label>
+                                            <Select value={data.academic_year_id} onValueChange={(v) => setData('academic_year_id', v)}>
+                                                <SelectTrigger id="ta_year_id" className="max-md:h-11">
+                                                    <SelectValue placeholder="Select year" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {academicYears.map((y) => (
+                                                        <SelectItem key={y.id} value={String(y.id)}>
+                                                            {y.year_label}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <InputError message={errors.academic_year_id} />
+                                        </div>
+
+                                        <Button type="submit" disabled={processing} className="max-md:h-11">
+                                            {processing ? (
+                                                'Assigning…'
+                                            ) : (
+                                                <>
+                                                    <UserPlus aria-hidden /> Assign teacher
+                                                </>
+                                            )}
+                                        </Button>
+                                    </form>
+                                </AssignDialog>
+                            )}
+                            <Button variant="outline" asChild className="max-md:h-11">
+                                <Link href="/teacher-assignments">
+                                    <ArrowLeft aria-hidden /> All classes
+                                </Link>
+                            </Button>
+                        </div>
                     }
                 />
 
-                <ActionError errorKey="assignment" title="Could not change the assignment" />
+                {!assignOpen && <ActionError errorKey="assignment" title="Could not change the assignment" />}
 
-                <FilterBar hasActiveFilters={!!filters.academic_year_id} onClear={clear} count={assignments.length} noun="assignment">
-                    <Select value={filters.academic_year_id ?? 'all'} onValueChange={(v) => visit({ academic_year_id: v === 'all' ? undefined : v })}>
-                        <SelectTrigger className="w-full sm:w-56" aria-label="Filter by academic year">
-                            <SelectValue placeholder="All years" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">All years</SelectItem>
-                            {academicYears.map((y) => (
-                                <SelectItem key={y.id} value={String(y.id)}>
-                                    {y.year_label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </FilterBar>
+                <div className="mb-6 grid gap-4 sm:grid-cols-3">
+                    <StatCard
+                        label="Assignments"
+                        value={kpis.assignments}
+                        icon={ClipboardList}
+                        tone="brand"
+                        hint={filters.academic_year_id ? 'In the chosen year' : 'In every year'}
+                    />
+                    <StatCard label="Teachers" value={kpis.teachers} icon={Users} tone="info" hint="With a subject in this class" />
+                    <StatCard label="Subjects" value={kpis.subjects} icon={BookOpen} tone="success" hint="Taught in this class" />
+                </div>
 
-                <div className="mb-6">
+                <ListCard
+                    toolbar={
+                        <FilterBar
+                            className="mb-0"
+                            hasActiveFilters={!!filters.academic_year_id}
+                            onClear={clear}
+                            count={assignments.length}
+                            noun="assignment"
+                        >
+                            <Select
+                                value={filters.academic_year_id ?? 'all'}
+                                onValueChange={(v) => visit({ academic_year_id: v === 'all' ? undefined : v })}
+                            >
+                                <SelectTrigger className="w-full sm:w-56" aria-label="Filter by academic year">
+                                    <SelectValue placeholder="All years" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">All years</SelectItem>
+                                    {academicYears.map((y) => (
+                                        <SelectItem key={y.id} value={String(y.id)}>
+                                            {y.year_label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </FilterBar>
+                    }
+                >
                     <DataTable
+                        flush
                         caption={`Teacher assignments, ${schoolClass.display_name}`}
                         columns={columns}
                         rows={assignments}
@@ -156,86 +267,12 @@ export default function TeacherAssignmentsIndex({ schoolClass, assignments, teac
                                 : {
                                       title: 'No teachers assigned yet',
                                       description: canManage
-                                          ? 'Use the form below to assign a teacher to a subject.'
+                                          ? 'Use the Assign button above to give a teacher a subject.'
                                           : 'No teacher is assigned to this class yet.',
                                   }
                         }
                     />
-                </div>
-
-                {canManage && (
-                    <Card className="max-w-lg">
-                        <CardHeader>
-                            <CardTitle>Assign a teacher</CardTitle>
-                            <CardDescription>Choose who teaches which subject in this class, and for which academic year.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <form onSubmit={submit} className="space-y-4">
-                                <div className="space-y-1">
-                                    <Label htmlFor="ta_user_id">Teacher</Label>
-                                    <Select value={data.user_id} onValueChange={(v) => setData('user_id', v)}>
-                                        <SelectTrigger id="ta_user_id" className="max-md:h-11">
-                                            <SelectValue placeholder="Select teacher" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {teachers.map((t) => (
-                                                <SelectItem key={t.id} value={String(t.id)}>
-                                                    {t.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                    <InputError message={errors.user_id} />
-                                </div>
-
-                                <div className="space-y-1">
-                                    <Label htmlFor="ta_subject_id">Subject</Label>
-                                    <Select value={data.subject_id} onValueChange={(v) => setData('subject_id', v)}>
-                                        <SelectTrigger id="ta_subject_id" className="max-md:h-11">
-                                            <SelectValue placeholder="Select subject" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {subjects.map((s) => (
-                                                <SelectItem key={s.id} value={String(s.id)}>
-                                                    {s.name}
-                                                    {s.code ? ` (${s.code})` : ''}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                    <InputError message={errors.subject_id} />
-                                </div>
-
-                                <div className="space-y-1">
-                                    <Label htmlFor="ta_year_id">Academic year</Label>
-                                    <Select value={data.academic_year_id} onValueChange={(v) => setData('academic_year_id', v)}>
-                                        <SelectTrigger id="ta_year_id" className="max-md:h-11">
-                                            <SelectValue placeholder="Select year" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {academicYears.map((y) => (
-                                                <SelectItem key={y.id} value={String(y.id)}>
-                                                    {y.year_label}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                    <InputError message={errors.academic_year_id} />
-                                </div>
-
-                                <Button type="submit" disabled={processing} className="max-md:h-11">
-                                    {processing ? (
-                                        'Assigning…'
-                                    ) : (
-                                        <>
-                                            <UserPlus aria-hidden /> Assign teacher
-                                        </>
-                                    )}
-                                </Button>
-                            </form>
-                        </CardContent>
-                    </Card>
-                )}
+                </ListCard>
             </div>
 
             <ConfirmDialog

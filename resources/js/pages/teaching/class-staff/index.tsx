@@ -3,19 +3,22 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DataTable, type Column } from '@/components/data-table/data-table';
 import { RowActions } from '@/components/data-table/row-actions';
 import InputError from '@/components/input-error';
+import { ListCard } from '@/components/list-card';
 import { PageHeader } from '@/components/page-header';
 import { PersonCell } from '@/components/person-cell';
+import { StatCard } from '@/components/stat-card';
+import { AssignDialog } from '@/components/teaching/assign-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import { inertiaAction } from '@/lib/inertia-action';
 import { roleLabel } from '@/lib/roles';
+import { classStaffKpis } from '@/lib/teaching-kpis';
 import { type BreadcrumbItem, type ClassStaff, type SchoolClass, type User } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft, UserPlus } from 'lucide-react';
+import { ArrowLeft, UserCheck, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 
 interface TeacherOption {
@@ -49,10 +52,18 @@ export default function ClassStaffIndex({ schoolClass, staff, teachers, canAssig
         role: 'homeroom' as 'homeroom' | 'assistant',
     });
     const [pending, setPending] = useState<StaffRow | null>(null);
+    const [assignOpen, setAssignOpen] = useState(false);
+    const kpis = classStaffKpis(staff);
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
-        post(`/classes/${schoolClass.id}/staff`, { preserveScroll: true, onSuccess: () => reset() });
+        post(`/classes/${schoolClass.id}/staff`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                reset();
+                setAssignOpen(false);
+            },
+        });
     }
 
     const columns: Column<StaffRow>[] = [
@@ -79,18 +90,85 @@ export default function ClassStaffIndex({ schoolClass, staff, teachers, canAssig
                     title={`Class staff: ${schoolClass.display_name}`}
                     description={`${schoolClass.year_group.section.name}. The homeroom and assistant teachers of this class.`}
                     action={
-                        <Button variant="outline" asChild className="max-md:h-11">
-                            <Link href="/class-staff">
-                                <ArrowLeft aria-hidden /> All classes
-                            </Link>
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                            {canAssign && (
+                                <AssignDialog
+                                    label="Assign staff member"
+                                    description="Choose a teacher and whether they are the homeroom or an assistant teacher."
+                                    icon={UserPlus}
+                                    open={assignOpen}
+                                    onOpenChange={setAssignOpen}
+                                >
+                                    <form onSubmit={submit} className="space-y-4">
+                                        <ActionError errorKey="staff" title="Could not change the class staff" />
+                                        <div className="space-y-1">
+                                            <Label htmlFor="user_id">Teacher</Label>
+                                            <Select value={data.user_id} onValueChange={(v) => setData('user_id', v)}>
+                                                <SelectTrigger id="user_id" className="max-md:h-11">
+                                                    <SelectValue placeholder="Select teacher" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {teachers.map((t) => (
+                                                        <SelectItem key={t.id} value={String(t.id)}>
+                                                            {t.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <InputError message={errors.user_id} />
+                                        </div>
+
+                                        <div className="space-y-1">
+                                            <Label htmlFor="role">Role in this class</Label>
+                                            <Select value={data.role} onValueChange={(v) => setData('role', v as 'homeroom' | 'assistant')}>
+                                                <SelectTrigger id="role" className="max-md:h-11">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="homeroom">Homeroom</SelectItem>
+                                                    <SelectItem value="assistant">Assistant</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                            <InputError message={errors.role} />
+                                        </div>
+
+                                        <Button type="submit" disabled={processing} className="max-md:h-11">
+                                            {processing ? (
+                                                'Assigning…'
+                                            ) : (
+                                                <>
+                                                    <UserPlus aria-hidden /> Assign staff member
+                                                </>
+                                            )}
+                                        </Button>
+                                    </form>
+                                </AssignDialog>
+                            )}
+                            <Button variant="outline" asChild className="max-md:h-11">
+                                <Link href="/class-staff">
+                                    <ArrowLeft aria-hidden /> All classes
+                                </Link>
+                            </Button>
+                        </div>
                     }
                 />
 
-                <ActionError errorKey="staff" title="Could not change the class staff" />
+                {!assignOpen && <ActionError errorKey="staff" title="Could not change the class staff" />}
 
-                <div className="mb-6">
+                <div className="mb-6 grid gap-4 sm:grid-cols-2">
+                    <StatCard
+                        label="Homeroom teacher"
+                        value={<span className="block truncate">{kpis.homeroom ?? '—'}</span>}
+                        icon={UserCheck}
+                        tone="brand"
+                        hint={kpis.homeroom ? 'Leads this class' : 'Nobody is assigned as homeroom yet'}
+                    />
+                    <StatCard label="Assistant teachers" value={kpis.assistants} icon={Users} tone="info" hint="Assigned to this class" />
+                </div>
+
+                <ListCard>
                     <DataTable
+                        flush
                         caption={`Staff of ${schoolClass.display_name}`}
                         columns={columns}
                         rows={staff}
@@ -118,64 +196,11 @@ export default function ClassStaffIndex({ schoolClass, staff, teachers, canAssig
                         empty={{
                             title: 'No staff assigned yet',
                             description: canAssign
-                                ? 'Use the form below to assign a homeroom or assistant teacher.'
+                                ? 'Use the Assign button above to add a homeroom or assistant teacher.'
                                 : 'Nobody is assigned to this class yet.',
                         }}
                     />
-                </div>
-
-                {canAssign && (
-                    <Card className="max-w-lg">
-                        <CardHeader>
-                            <CardTitle>Assign a staff member</CardTitle>
-                            <CardDescription>Choose a teacher and whether they are the homeroom or an assistant teacher.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <form onSubmit={submit} className="space-y-4">
-                                <div className="space-y-1">
-                                    <Label htmlFor="user_id">Teacher</Label>
-                                    <Select value={data.user_id} onValueChange={(v) => setData('user_id', v)}>
-                                        <SelectTrigger id="user_id" className="max-md:h-11">
-                                            <SelectValue placeholder="Select teacher" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {teachers.map((t) => (
-                                                <SelectItem key={t.id} value={String(t.id)}>
-                                                    {t.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                    <InputError message={errors.user_id} />
-                                </div>
-
-                                <div className="space-y-1">
-                                    <Label htmlFor="role">Role in this class</Label>
-                                    <Select value={data.role} onValueChange={(v) => setData('role', v as 'homeroom' | 'assistant')}>
-                                        <SelectTrigger id="role" className="max-md:h-11">
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="homeroom">Homeroom</SelectItem>
-                                            <SelectItem value="assistant">Assistant</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    <InputError message={errors.role} />
-                                </div>
-
-                                <Button type="submit" disabled={processing} className="max-md:h-11">
-                                    {processing ? (
-                                        'Assigning…'
-                                    ) : (
-                                        <>
-                                            <UserPlus aria-hidden /> Assign staff member
-                                        </>
-                                    )}
-                                </Button>
-                            </form>
-                        </CardContent>
-                    </Card>
-                )}
+                </ListCard>
             </div>
 
             <ConfirmDialog
