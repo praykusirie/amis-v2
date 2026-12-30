@@ -4,6 +4,7 @@ namespace App\Modules\Core\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Assessment\Support\StudentLatestResults;
 use App\Modules\Attendance\Models\DailyAttendance;
 use App\Modules\Attendance\Support\StudentTermAttendance;
 use App\Modules\Core\Actions\MoveStudentAction;
@@ -197,6 +198,7 @@ class StudentController extends Controller
             'attendanceCard' => $user->can('viewHistory', [DailyAttendance::class, $student])
                 ? app(StudentTermAttendance::class)->summary($user, $student)
                 : null,
+            'resultsCard' => app(StudentLatestResults::class)->for($user, $student),
             'guardianMatch' => fn () => session('guardian_match'),
         ]);
     }

@@ -11,6 +11,7 @@ import { GuardiansTab } from '@/components/students/guardians-tab';
 import { LeaveTab } from '@/components/students/leave-tab';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUrlTab } from '@/hooks/use-url-tab';
 import AppLayout from '@/layouts/app-layout';
@@ -32,6 +33,12 @@ interface AttendanceCard {
     rate: number | null;
 }
 
+/** The newest released results for leaders who may see them (subject, mark, grade only); null otherwise. */
+interface ResultsCard {
+    term: string;
+    rows: { subject: string; mark: number | string | null; grade: string | null }[];
+}
+
 interface Props {
     student: Student;
     canEdit: boolean;
@@ -40,6 +47,7 @@ interface Props {
     canReviewLeave: boolean;
     subjectsCard: SubjectsCard | null;
     attendanceCard: AttendanceCard | null;
+    resultsCard: ResultsCard | null;
     guardianMatch?: GuardianMatch | null;
 }
 
@@ -70,6 +78,7 @@ export default function StudentShow({
     canReviewLeave,
     subjectsCard,
     attendanceCard,
+    resultsCard,
     guardianMatch,
 }: Props) {
     const [tab, setTab] = useUrlTab(TABS, 'overview');
@@ -211,6 +220,37 @@ export default function StudentShow({
                     </div>
 
                     <TabsContent value="overview" className="mt-4 space-y-6">
+                        {resultsCard && (
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="text-base">Latest released results</CardTitle>
+                                    <p className="text-muted-foreground text-sm">
+                                        {resultsCard.term}. Subject, mark and grade as released; no overall figure.
+                                    </p>
+                                </CardHeader>
+                                <CardContent>
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Subject</TableHead>
+                                                <TableHead className="text-right">Mark</TableHead>
+                                                <TableHead>Grade</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {resultsCard.rows.map((row) => (
+                                                <TableRow key={row.subject}>
+                                                    <TableCell>{row.subject}</TableCell>
+                                                    <TableCell className="text-right tabular-nums">{row.mark ?? '—'}</TableCell>
+                                                    <TableCell>{row.grade ?? '—'}</TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </CardContent>
+                            </Card>
+                        )}
+
                         <Card>
                             <CardHeader>
                                 <CardTitle className="text-base">Personal details</CardTitle>
