@@ -39,14 +39,14 @@ final class StudentLatestResults
             ->where('s.student_id', $student->id)
             ->where('r.status', 'released')->whereNull('r.withdrawn_at')
             ->when($sections !== true, fn ($q) => $q->whereIn('sub.section_id', $sections))
-            ->orderBy('t.start_date')->orderBy('s.level_term_id')->orderBy('s.snapshot_version')
-            ->get(['s.level_term_id', 's.subject_id', 'sub.name as subject', 't.name as term', 'y.year_label', 's.payload']);
+            ->get(['s.level_term_id', 's.subject_id', 's.snapshot_version', 'sub.name as subject', 't.name as term', 't.start_date', 'y.year_label', 's.payload']);
 
         if ($rows->isEmpty()) {
             return null;
         }
 
-        // Oldest first, so the last row is the newest term, and the last row of a subject is its latest version.
+        // Oldest first (by term start, then level term, then version), so the last row is the newest term and the last row of a subject is its latest version.
+        $rows = $rows->sortBy([['start_date', 'asc'], ['level_term_id', 'asc'], ['snapshot_version', 'asc']])->values();
         $newest = $rows->last();
         $latest = [];
         foreach ($rows->where('level_term_id', $newest->level_term_id) as $row) {
