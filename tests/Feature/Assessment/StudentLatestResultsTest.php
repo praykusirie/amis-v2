@@ -33,6 +33,7 @@ class StudentLatestResultsTest extends TestCase
         $this->worldSetUp();
         $this->physics = $this->makeSubject('Physics', 'igcse');
         $this->english = $this->makeSubject('English', 'igcse');
+        Term::whereKey($this->term->term_id)->update(['start_date' => '2026-01-05', 'end_date' => '2026-04-01']);
         $this->pupil = $this->enrolStudent($this->classOf('Year 10'));
     }
 
@@ -118,6 +119,35 @@ class StudentLatestResultsTest extends TestCase
         $this->assertNull($this->seen($this->makeUser('subject_teacher', 'igcse')), 'a subject teacher');
         $this->assertNull($this->seen($this->makeUser('homeroom_teacher', 'igcse')), 'a homeroom teacher');
         $this->assertNull($this->seen($this->makeUser('parent')), 'a parent never');
+    }
+
+    public function test_the_newest_term_wins_even_when_an_older_term_was_written_to_the_table_later(): void
+    {
+        $this->freeze($this->pupil, $this->physics, ['final' => 55, 'grade' => 'C']);
+        $this->releaseIgcse();
+        $older = $this->olderTerm();
+        $this->freeze($this->pupil, $this->physics, ['final' => 40, 'grade' => 'E'], $older);
+        $this->releaseIgcse($older);
+
+        $this->assertSame([['subject' => 'Physics', 'mark' => 55, 'grade' => 'C']], $this->seen($this->makeUser('admin'))['rows']);
+    }
+
+    public function test_a_rating_result_shows_its_descriptor_as_the_grade(): void
+    {
+        $this->freeze($this->pupil, $this->physics, ['final' => null, 'descriptor' => 'Meeting Expectations']);
+        $this->releaseIgcse();
+
+        $this->assertSame([['subject' => 'Physics', 'mark' => null, 'grade' => 'Meeting Expectations']], $this->seen($this->makeUser('admin'))['rows']);
+    }
+
+    public function test_another_pupils_results_never_appear_on_this_profile(): void
+    {
+        $other = $this->enrolStudent($this->classOf('Year 10'));
+        $this->freeze($other, $this->english, ['final' => 91, 'grade' => 'A']);
+        $this->freeze($this->pupil, $this->physics, ['final' => 55, 'grade' => 'C']);
+        $this->releaseIgcse();
+
+        $this->assertSame([['subject' => 'Physics', 'mark' => 55, 'grade' => 'C']], $this->seen($this->makeUser('admin'))['rows']);
     }
 
     public function test_it_costs_one_results_query_however_many_subjects_and_the_page_prop_carries_nothing_else(): void

@@ -26,8 +26,9 @@ type Props = {
 };
 
 /**
- * One tap picks a level, as in the Apps Script. A radio group: Tab enters at the chosen pill (or the first),
- * the arrow keys move and choose, and tapping the chosen pill again changes nothing (Clear stays a separate button).
+ * One tap picks a level, as in the Apps Script. Tab enters the group at the chosen pill (or the first), the arrow
+ * keys only MOVE focus, and Space or Enter picks the focused pill. Moving never saves, so arrowing across the pills
+ * cannot write a value. Tapping the chosen pill again changes nothing (Clear stays a separate button).
  */
 export function RatingPills({ options, value, disabled = false, invalid = false, label, onChoose, onFocus }: Props) {
     const pills = useMemo(() => pillsFor(options), [options]);
@@ -43,9 +44,6 @@ export function RatingPills({ options, value, disabled = false, invalid = false,
         }
         event.preventDefault();
         refs.current[next]?.focus();
-        if (next !== index) {
-            onChoose(pills[next].option.id);
-        }
     }
 
     return (
