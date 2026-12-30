@@ -7,7 +7,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { type PortalSwitcherChild } from '@/types/portal';
+import { type PortalSwitcherChild, type PortalTab } from '@/types/portal';
 import { Link } from '@inertiajs/react';
 import { ChevronsUpDown, Users } from 'lucide-react';
 
@@ -15,7 +15,7 @@ interface Props {
     items: PortalSwitcherChild[];
     currentId?: number;
     /** The tab to keep when the child changes. */
-    tab: '' | 'report-cards' | 'results';
+    tab: PortalTab;
 }
 
 /** One parent, many children: the selected child lives in the URL, so a switch is a plain link. */

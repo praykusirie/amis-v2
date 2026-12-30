@@ -16,7 +16,7 @@ class EnsurePortalOnlyUser
     /** Route names a parent-only account may use. Add a portal page here, never a staff page. */
     public const ALLOWED = [
         'home', 'dashboard', 'logout',
-        'portal.*', 'parent.report-cards.*',
+        'portal.*', 'parent.report-cards.*', 'settings.sessions.*',
         'profile.edit', 'profile.update', 'password.edit', 'password.update', 'appearance',
         'password.confirm', 'password.confirm.store', 'two-factor.*',
     ];
