@@ -18,6 +18,7 @@ import AppLayout from '@/layouts/app-layout';
 import { downloadCsv } from '@/lib/csv';
 import { formatDateTime } from '@/lib/dates';
 import { useGridDensity } from '@/lib/grid-density';
+import { horizontalMove } from '@/lib/grid-keys';
 import { completion, isRowComplete } from '@/lib/grid-progress';
 import { postMarks, type MarksResponse } from '@/lib/marks-api';
 import { cellKey, cellsToSend, gridReducer, hasUnsaved, initGrid, pendingKeys, type GridState, type ServerCell } from '@/lib/marks-grid';
@@ -188,6 +189,17 @@ function Sheet({ props }: { props: MarksPageProps }) {
         if (e.key === 'Escape') {
             e.preventDefault();
             dispatch({ type: 'revert', key });
+
+            return;
+        }
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            const input = e.currentTarget;
+            const side = horizontalMove(e.key, input.selectionStart ?? 0, input.selectionEnd ?? 0, input.value.length, col, columns.length);
+            if (side !== null) {
+                e.preventDefault();
+                dispatch({ type: 'commit', key });
+                inputs.current[cellKey(shown[row].id, columns[side].id)]?.focus();
+            }
 
             return;
         }
