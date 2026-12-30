@@ -217,7 +217,7 @@ export const navigation: AppNavGroup[] = [
                 title: 'School closures',
                 routeName: 'attendance.closures.index',
                 icon: CalendarOff,
-                permission: 'attendance.daily.view',
+                permission: 'attendance.daily.manage',
                 keywords: ['holiday', 'no school', 'closed', 'public holiday'],
             },
         ],

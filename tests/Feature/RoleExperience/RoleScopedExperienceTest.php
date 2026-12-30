@@ -101,6 +101,41 @@ class RoleScopedExperienceTest extends TestCase
         $this->assertContains('assessment.skills.index', $this->denied($withCpa));
     }
 
+    public function test_attendance_reports_are_offered_only_to_people_with_attendance_or_marks_entry(): void
+    {
+        $cpaOnly = $this->makeUser('subject_teacher', 'primary');
+        $this->assignTeacher($cpaOnly, $this->y3, $this->music);
+        $primaryMarks = $this->makeUser('subject_teacher', 'primary');
+        $this->assignTeacher($primaryMarks, $this->y3, $this->maths);
+
+        $this->assertContains('reports.attendance', $this->denied($cpaOnly));
+        $this->assertNotContains('reports.attendance', $this->denied($primaryMarks));
+        $this->assertNotContains('reports.attendance', $this->denied($this->physicsTeacher));
+        $this->assertNotContains('reports.attendance', $this->denied($this->homeroom10));
+        $this->assertNotContains('reports.attendance', $this->denied($this->makeUser('admission_officer')));
+        $this->assertNotContains('reports.attendance', $this->denied($this->makeUser('head_of_primary', 'primary')));
+    }
+
+    public function test_a_cpa_only_teacher_reaches_no_attendance_card_and_only_their_own_class_on_the_one_that_is_left(): void
+    {
+        $cpaOnly = $this->makeUser('subject_teacher', 'primary');
+        $this->assignTeacher($cpaOnly, $this->y3, $this->music);
+
+        $page = $this->actingAs($cpaOnly)->get('/reports/attendance')->assertOk()->viewData('page')['props'];
+        $this->assertSame(['assessment-absences'], array_column($page['reports'], 'key'));
+        foreach (['attendance-register', 'attendance-snapshot', 'attendance-history'] as $key) {
+            $this->actingAs($cpaOnly)->get("/reports/attendance/{$key}")->assertForbidden();
+        }
+    }
+
+    public function test_the_accountant_is_refused_the_parent_portal_access_page_and_the_office_keeps_it(): void
+    {
+        $this->actingAs($this->makeUser('accountant'))->get('/portal-access')->assertForbidden();
+        $this->assertContains('portal-access.index', $this->denied($this->makeUser('accountant')));
+        $this->actingAs($this->makeUser('admission_officer'))->get('/portal-access')->assertOk();
+        $this->assertNotContains('portal-access.index', $this->denied($this->makeUser('admission_officer')));
+    }
+
     public function test_heads_keep_their_section_work_and_lose_the_other_levels_screens(): void
     {
         $primary = $this->denied($this->makeUser('head_of_primary', 'primary'));

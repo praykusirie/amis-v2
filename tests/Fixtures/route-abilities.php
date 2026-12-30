@@ -138,7 +138,7 @@ return [
         'attendance.term-totals.sync' => ['kind' => 'exempt', 'reason' => 'same right as recording that class (class staff, head, deputy, admin), not a role; covered by TermTotalsEditAccessTest'],
         'attendance.term-totals.sync-section' => ['kind' => 'exempt', 'reason' => 'needs the right to record every class of the section; covered by TermTotalsEditAccessTest'],
         'attendance.term-totals.update' => ['kind' => 'exempt', 'reason' => 'same right as recording that class plus a reason; covered by TermTotalsTest and TermTotalsEditAccessTest'],
-        'attendance.closures.index' => $any('attendance.daily.view'),
+        'attendance.closures.index' => $any('attendance.daily.manage'),
         'attendance.closures.store' => ['kind' => 'exempt', 'reason' => 'admin and super_admin only, not a permission list; covered by SchoolClosureTest'],
         'attendance.closures.destroy' => ['kind' => 'exempt', 'reason' => 'admin and super_admin only; covered by SchoolClosureTest'],
         'assessment.absences.index' => $any('results.save'),

@@ -41,7 +41,7 @@ planning.manage,allow,allow,allow,allow,deny,deny,allow,deny,allow,deny,deny,den
 planning.manage_all,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,V1+DESIGN5,
 planning.approve,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,V1+DESIGN5,
 accounts.manage,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,allow,deny,,yes,,,DESIGN5+USER+V1,
-parents.manage,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,allow,allow,deny,,yes,,,DESIGN5+USER+V1,
+parents.manage,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,allow,deny,deny,,yes,,,DESIGN5+USER+V1,
 sms.send,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,allow,deny,,yes,,,DESIGN5(heads)+USER,"deputy_lower_secondary deputy_upper_secondary"
 sms.center,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,yes,yes,,USER,
 sms.audit.all,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,yes,yes,,USER,

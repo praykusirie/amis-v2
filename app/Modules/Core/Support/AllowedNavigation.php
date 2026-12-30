@@ -63,6 +63,17 @@ class AllowedNavigation
         if (! $secondaryLeader && ! $marksIn('secondary')) {
             $denied[] = 'assessment.subject-comments.index';
         }
+        // The attendance reports hold the register cards (attendance access) and the absences-from-assessments card (numeric marks).
+        // A teacher with neither, such as a CPA-only subject teacher (CPA subjects are rated, never given marks), has nothing there;
+        // the page itself keeps its own scope rules.
+        $markSubjectIds = Subject::whereIn('id', $assigned->pluck('subject_id'))->get(['id', 'subject_type'])
+            ->reject(fn (Subject $s) => $s->subject_type === 'CPA')->pluck('id');
+        $primaryMarks = $linked->contains(fn (SchoolClass $c) => EntryKinds::level($c->yearGroup->section->code) === 'primary'
+            && in_array('numeric', EntryKinds::for($c->yearGroup->section->code), true)
+            && $assigned->contains(fn ($a) => (int) $a->class_id === $c->id && $markSubjectIds->contains((int) $a->subject_id)));
+        if (! $user->can('attendance.daily.view') && ! $primaryLeader && ! $secondaryLeader && ! $primaryMarks && ! $marksIn('secondary')) {
+            $denied[] = 'reports.attendance';
+        }
         $cpa = $primaryLeader || $linked->contains(fn (SchoolClass $c) => in_array('cpa', EntryKinds::for($c->yearGroup->section->code), true)
             && $assigned->contains(fn ($a) => (int) $a->class_id === $c->id && $cpaSubjectIds->contains((int) $a->subject_id)));
         if (! $cpa) {

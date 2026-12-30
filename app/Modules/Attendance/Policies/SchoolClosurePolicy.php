@@ -6,12 +6,12 @@ use App\Models\User;
 use App\Modules\Attendance\Models\SchoolClosure;
 use App\Modules\Attendance\Support\AttendanceAccess;
 
-/** Everyone who sees attendance sees the closures; only admin and super_admin change them. */
+/** Everyone who records attendance sees the closures (reception, who only views it, does not); only admin and super_admin change them. */
 class SchoolClosurePolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->is_active && $user->can('attendance.daily.view');
+        return $user->is_active && $user->can('attendance.daily.manage');
     }
 
     public function create(User $user): bool
