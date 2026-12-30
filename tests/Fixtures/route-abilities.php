@@ -230,6 +230,17 @@ return [
         'guardians.portal-link-staff' => $ability('roles', ['super_admin', 'admin']),
         'portal.activate' => $public, 'portal.activate.link' => $public, 'portal.activate.store' => $public,
 
+        // Planning (8a-1): the list needs planning.view; every scheme route is scoped by class and subject, not a role (PlanningAccess)
+        'planning.index' => $any('planning.view'),
+        'planning.schemes.show' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (view), not a role; covered by Planning/SchemeAccessTest'],
+        'planning.schemes.setup' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (write), not a role; covered by Planning/SchemeAccessTest'],
+        'planning.schemes.submit' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (write), not a role; covered by Planning/SchemeAccessTest'],
+        'planning.schemes.approve' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (decide), not a role; covered by Planning/SchemeAccessTest'],
+        'planning.schemes.reject' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (decide), not a role; covered by Planning/SchemeAccessTest'],
+        'planning.schemes.copy' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (write), not a role; covered by Planning/SchemeAccessTest'],
+        'planning.rows.update' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (write), not a role; covered by Planning/SchemeAccessTest'],
+        'planning.rows.reopen' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (decide), not a role; covered by Planning/SchemeAccessTest'],
+
         // imports: view/cancel are owner-or-admin on someone else's import; commit is uploader-only
         'imports.students.create' => $all(['students.add', 'guardians.manage']),
         'imports.students.store' => $all(['students.add', 'guardians.manage']),

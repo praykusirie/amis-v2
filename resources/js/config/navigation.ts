@@ -17,6 +17,7 @@ import {
     LayoutGrid,
     ListChecks,
     MessageSquareText,
+    NotebookPen,
     Ruler,
     School,
     ShieldCheck,
@@ -186,6 +187,18 @@ export const navigation: AppNavGroup[] = [
                 icon: ListChecks,
                 permission: 'settings.manage',
                 keywords: ['skills', 'ratings'],
+            },
+        ],
+    },
+    {
+        title: 'Planning',
+        items: [
+            {
+                title: 'Schemes of work',
+                routeName: 'planning.index',
+                icon: NotebookPen,
+                permission: 'planning.view',
+                keywords: ['planning', 'scheme', 'lesson', 'syllabus', 'weekly plan'],
             },
         ],
     },

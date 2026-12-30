@@ -5,7 +5,12 @@ namespace App\Modules\Attendance\Models;
 use App\Modules\Attendance\Factories\SchoolClosureFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property Carbon $start_date
+ * @property Carbon $end_date
+ */
 class SchoolClosure extends Model
 {
     /** @use HasFactory<SchoolClosureFactory> */
