@@ -1,8 +1,7 @@
 <?php
 
-use App\Modules\Attendance\Support\HomeCards;
+use App\Modules\Core\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
 Route::get('/', function () {
     return auth()->check()
@@ -11,11 +10,7 @@ Route::get('/', function () {
 })->name('home');
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('dashboard', function () {
-        return Inertia::render('dashboard', [
-            'attendance_cards' => Inertia::defer(fn () => app(HomeCards::class)->for(request()->user()), 'attendance'),
-        ]);
-    })->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
 });
 
 require __DIR__.'/settings.php';
