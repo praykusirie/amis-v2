@@ -2,6 +2,7 @@ import { indicators } from '@/components/assessment/cell-indicators';
 import { GridDensityToggle } from '@/components/assessment/grid-density-toggle';
 import { GridSummaryBar } from '@/components/assessment/grid-summary-bar';
 import { GridViewChips } from '@/components/assessment/grid-view-chips';
+import { JumpToPupil } from '@/components/assessment/jump-to-pupil';
 import { RowProgress } from '@/components/assessment/row-progress';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
@@ -11,6 +12,7 @@ import { PageHeader } from '@/components/page-header';
 import { TableSkeleton } from '@/components/skeletons';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { useGridView } from '@/hooks/use-grid-view';
 import { useOwnVisit } from '@/hooks/use-own-visit';
@@ -25,8 +27,8 @@ import { cellKey, cellsToSend, gridReducer, hasUnsaved, initGrid, pendingKeys, t
 import { type BreadcrumbItem } from '@/types';
 import { type MarkResult, type MarksPageProps } from '@/types/assessment';
 import { Head } from '@inertiajs/react';
-import { CircleAlert, Download, Lock } from 'lucide-react';
-import { useEffect, useReducer, useRef, useState, type KeyboardEvent } from 'react';
+import { CircleAlert, Download, Lock, MoreHorizontal } from 'lucide-react';
+import { useEffect, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Marks entry', href: '/assessment/marks' }];
 
@@ -43,12 +45,19 @@ const emptyTitle: Record<string, string> = {
 export default function MarksIndex(props: MarksPageProps) {
     const { terms, term, classes, classes_note, grid, selection } = props;
     const { loading, get } = useOwnVisit();
-    const go = (query: Record<string, string | number | null | undefined>) =>
-        get('/assessment/marks', Object.fromEntries(Object.entries(query).filter(([, v]) => v !== null && v !== undefined && v !== '')), {
+    // Phones: once a grid is showing, class, subject and term fold into one line with a Change button.
+    const [changing, setChanging] = useState(false);
+    const go = (query: Record<string, string | number | null | undefined>) => {
+        setChanging(false);
+
+        return get('/assessment/marks', Object.fromEntries(Object.entries(query).filter(([, v]) => v !== null && v !== undefined && v !== '')), {
             preserveScroll: true,
         });
+    };
 
-    const subjects = classes.find((c) => c.id === selection.class_id)?.subjects ?? [];
+    const chosenClass = classes.find((c) => c.id === selection.class_id);
+    const subjects = chosenClass?.subjects ?? [];
+    const folded = grid.state === 'ready' && term !== null && !changing && !classes_note;
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -58,7 +67,24 @@ export default function MarksIndex(props: MarksPageProps) {
 
                 {classes_note && <EmptyState title="No classes to choose from" description={classes_note} />}
 
-                <div className={`mb-4 grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))] ${classes_note ? 'hidden' : ''}`}>
+                {folded && (
+                    <div className="bg-card mb-3 flex items-center gap-2 rounded-xl border py-2 pr-2 pl-3 md:hidden">
+                        <p className="min-w-0 flex-1 truncate text-sm">
+                            <strong className="font-semibold">{chosenClass?.name}</strong>
+                            {' · '}
+                            {subjects.find((x) => x.id === selection.subject_id)?.name}
+                            {' · '}
+                            {terms.find((t) => t.id === term?.id)?.name}
+                        </p>
+                        <Button variant="outline" className="h-11 shrink-0" onClick={() => setChanging(true)}>
+                            Change
+                        </Button>
+                    </div>
+                )}
+
+                <div
+                    className={`mb-4 grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))] ${classes_note ? 'hidden' : ''} ${folded ? 'max-md:hidden' : ''}`}
+                >
                     <SelectField
                         id="class_id"
                         label="Class"
@@ -227,6 +253,11 @@ function Sheet({ props }: { props: MarksPageProps }) {
     const selectedName = selected ? `${names[Number(selected.split(':')[0])]}, ${labels[Number(selected.split(':')[1])]}` : '';
 
     const totalCells = grid.students.length * columns.length;
+
+    function jumpTo(studentId: number) {
+        document.getElementById(`pupil-${studentId}`)?.scrollIntoView({ block: 'start' });
+        inputs.current[cellKey(studentId, columns[0].id)]?.focus({ preventScroll: true });
+    }
     const complete = (studentId: number) => isRowComplete(state.cells, studentId, columnIds);
 
     function exportClass() {
@@ -246,14 +277,47 @@ function Sheet({ props }: { props: MarksPageProps }) {
 
     return (
         <div className="space-y-4">
-            <GridSummaryBar
-                students={grid.students.length}
-                entered={filled.length}
-                total={totalCells}
-                noun="marks"
-                saving={state.inFlight !== null}
-                unsaved={unsaved}
-            />
+            {shown.length > 8 && (
+                <JumpToPupil pupils={shown.map((s) => ({ id: s.id, name: s.name, admission_number: s.admission_number }))} onPick={jumpTo} />
+            )}
+            <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                    <GridSummaryBar
+                        students={grid.students.length}
+                        entered={filled.length}
+                        total={totalCells}
+                        noun="marks"
+                        saving={state.inFlight !== null}
+                        unsaved={unsaved}
+                    />
+                </div>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" className="size-11 shrink-0 md:hidden" aria-label="More actions">
+                            <MoreHorizontal className="size-4" aria-hidden />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        {grid.editable && (
+                            <DropdownMenuItem className="min-h-11" disabled={!canClearCell} onSelect={() => setConfirm('cell')}>
+                                Clear this mark
+                            </DropdownMenuItem>
+                        )}
+                        {grid.editable && (
+                            <DropdownMenuItem
+                                className="min-h-11"
+                                disabled={readOnly || busy || filled.length === 0}
+                                onSelect={() => setConfirm('grid')}
+                            >
+                                Clear grid
+                            </DropdownMenuItem>
+                        )}
+                        <DropdownMenuItem className="min-h-11" onSelect={exportClass}>
+                            Export class
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
             {(grid.message || readOnly) && (
                 <Alert>
                     <Lock className="size-4" aria-hidden />
@@ -281,7 +345,7 @@ function Sheet({ props }: { props: MarksPageProps }) {
             )}
 
             {grid.editable && (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 max-md:hidden">
                     <Button variant="outline" className="max-md:h-11" disabled={!canClearCell} onClick={() => setConfirm('cell')}>
                         Clear this mark
                     </Button>
@@ -297,10 +361,12 @@ function Sheet({ props }: { props: MarksPageProps }) {
             )}
 
             <div className="flex flex-wrap items-center gap-3">
-                <GridViewChips view={gv.view} onChange={gv.select} counts={gv.counts} missingLabel="Missing marks" />
+                <div className="min-w-0 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:[&_button]:shrink-0 max-md:[&_button]:whitespace-nowrap max-md:[&>div]:flex-nowrap max-md:[&>div>span]:hidden">
+                    <GridViewChips view={gv.view} onChange={gv.select} counts={gv.counts} missingLabel="Missing marks" />
+                </div>
                 <div className="flex items-center gap-2 sm:ml-auto">
                     <GridDensityToggle value={density} onChange={setDensity} />
-                    <Button variant="outline" className="max-md:h-11" onClick={exportClass}>
+                    <Button variant="outline" className="max-md:hidden" onClick={exportClass}>
                         <Download className="me-2 size-4" aria-hidden /> Export class
                     </Button>
                 </div>
@@ -384,16 +450,25 @@ function Sheet({ props }: { props: MarksPageProps }) {
                         {shown.map((s, row) => (
                             <tr
                                 key={s.id}
-                                className="max-md:bg-card border-t max-md:mb-3 max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:rounded-xl max-md:border max-md:p-3"
+                                id={`pupil-${s.id}`}
+                                style={{ '--cols': Math.min(columns.length, 3) } as CSSProperties}
+                                className="max-md:bg-card border-t max-md:mb-2 max-md:grid max-md:scroll-mt-36 max-md:grid-cols-[repeat(var(--cols),minmax(0,1fr))] max-md:gap-x-2 max-md:rounded-xl max-md:border max-md:p-3"
                             >
                                 <th
                                     scope="row"
-                                    className="bg-background sticky left-0 z-10 px-3 py-1 text-left font-normal max-md:static max-md:col-span-2 max-md:block max-md:bg-transparent max-md:px-0"
+                                    className="bg-background sticky left-0 z-10 px-3 py-1 text-left font-normal max-md:static max-md:col-span-full max-md:flex max-md:items-start max-md:gap-2 max-md:bg-transparent max-md:px-0 max-md:pb-2"
                                 >
-                                    <span className="block">{s.name}</span>
-                                    <span className="text-muted-foreground text-xs">{s.admission_number}</span>
-                                    <span className="group-data-[density=compact]/grid:md:hidden">
-                                        <RowProgress {...completion(state.cells, s.id, columnIds)} />
+                                    <span className="max-md:min-w-0 max-md:flex-1">
+                                        <span className="block max-md:text-sm max-md:font-semibold">{s.name}</span>
+                                        <span className="text-muted-foreground text-xs">{s.admission_number}</span>
+                                        <span className="max-md:hidden group-data-[density=compact]/grid:md:hidden">
+                                            <RowProgress {...completion(state.cells, s.id, columnIds)} />
+                                        </span>
+                                    </span>
+                                    <span className="text-muted-foreground text-right text-xs leading-snug tabular-nums md:hidden">
+                                        Average {complete(s.id) ? (results[s.id]?.final ?? '–') : '–'}
+                                        <br />
+                                        Grade {complete(s.id) ? (results[s.id]?.grade ?? '–') : '–'}
                                     </span>
                                 </th>
                                 {columns.map((c, col) => {
@@ -404,9 +479,9 @@ function Sheet({ props }: { props: MarksPageProps }) {
                                     return (
                                         <td
                                             key={c.id}
-                                            className="px-1 py-1 text-center max-md:col-span-2 max-md:flex max-md:items-center max-md:justify-between max-md:px-0"
+                                            className="px-1 py-1 text-center max-md:flex max-md:flex-col max-md:items-stretch max-md:gap-0.5 max-md:px-0 max-md:py-0 max-md:text-left"
                                         >
-                                            <span className="text-sm md:hidden">{c.label}</span>
+                                            <span className="text-muted-foreground text-xs md:hidden">{c.label}</span>
                                             <div className="flex items-center justify-center gap-1">
                                                 <Input
                                                     ref={(el) => {
@@ -417,7 +492,7 @@ function Sheet({ props }: { props: MarksPageProps }) {
                                                     autoComplete="off"
                                                     aria-label={`${s.name}, ${c.label}${cell.absent ? ', absent' : ''}`}
                                                     aria-invalid={cell.status === 'error' || cell.status === 'conflict'}
-                                                    className="bg-muted/40 hover:border-input focus-visible:bg-background h-11 w-16 border-transparent text-center shadow-none group-data-[density=compact]/grid:md:h-8 group-data-[density=compact]/grid:md:w-14"
+                                                    className="bg-muted/40 hover:border-input focus-visible:bg-background h-11 w-16 border-transparent text-center shadow-none max-md:w-full max-md:min-w-0 max-md:flex-1 group-data-[density=compact]/grid:md:h-8 group-data-[density=compact]/grid:md:w-14"
                                                     value={cell.draft}
                                                     readOnly={readOnly || !c.open}
                                                     placeholder={cell.absent ? 'ABS' : undefined}
@@ -436,20 +511,14 @@ function Sheet({ props }: { props: MarksPageProps }) {
                                     );
                                 })}
                                 {grid.parts.map((p) => (
-                                    <td
-                                        key={p.key}
-                                        className="text-muted-foreground px-2 py-1 text-center tabular-nums max-md:flex max-md:justify-between max-md:px-0"
-                                    >
-                                        <span className="md:hidden">{p.label}</span>
+                                    <td key={p.key} className="text-muted-foreground px-2 py-1 text-center tabular-nums max-md:hidden">
                                         {complete(s.id) ? (results[s.id]?.parts?.[p.key] ?? '–') : '–'}
                                     </td>
                                 ))}
-                                <td className="px-2 py-1 text-center font-medium tabular-nums max-md:flex max-md:justify-between max-md:px-0">
-                                    <span className="md:hidden">Average</span>
+                                <td className="px-2 py-1 text-center font-medium tabular-nums max-md:hidden">
                                     {complete(s.id) ? (results[s.id]?.final ?? '–') : '–'}
                                 </td>
-                                <td className="px-2 py-1 text-center font-medium max-md:flex max-md:justify-between max-md:px-0">
-                                    <span className="md:hidden">Grade</span>
+                                <td className="px-2 py-1 text-center font-medium max-md:hidden">
                                     {complete(s.id) ? (results[s.id]?.grade ?? '–') : '–'}
                                 </td>
                             </tr>

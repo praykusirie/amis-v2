@@ -24,14 +24,15 @@ export function GridSummaryBar({ students, entered, total, noun, saving, unsaved
                 <span aria-hidden className={cn('size-2 rounded-full', unsaved || saving ? 'bg-warning' : 'bg-success')} />
                 {label}
             </span>
-            <span className="text-muted-foreground tabular-nums">
+            <span className="text-muted-foreground tabular-nums max-md:hidden">
                 <strong className="text-foreground font-medium">{students}</strong> {students === 1 ? 'student' : 'students'}
             </span>
             <span className="text-muted-foreground tabular-nums">
                 <strong className="text-foreground font-medium">
                     {entered} / {total}
                 </strong>{' '}
-                {noun} entered{left > 0 ? `, ${left} still to enter` : ', all filled in'}
+                {noun}
+                <span className="max-md:hidden"> entered{left > 0 ? `, ${left} still to enter` : ', all filled in'}</span>
             </span>
         </div>
     );
