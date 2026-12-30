@@ -3,6 +3,7 @@ import { PaginationBar } from '@/components/pagination-bar';
 import { TableSkeleton } from '@/components/skeletons';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useTableFits } from '@/hooks/use-table-fits';
+import { tableBoxClass, tableHeaderStickyClass } from '@/lib/table-fit';
 import { cn } from '@/lib/utils';
 import { type Paginated } from '@/types';
 import { createColumnHelper, tableFeatures, useTable, type RowData } from '@tanstack/react-table';
@@ -98,14 +99,11 @@ export function DataTable<T extends RowData>({
                     ))}
                 </ul>
 
-                {/* The page scrolls, not the table. When the columns fit, the header sticks to the top (a scrolling wrapper would break sticky); when they do not, the wrapper scrolls sideways and the header scrolls with the page. */}
-                <div
-                    ref={wrapperRef}
-                    className={cn('bg-card hidden md:block', flush ? 'border-t' : 'rounded-xl border', fits ? 'overflow-clip' : 'overflow-x-auto')}
-                >
+                {/* Columns fit: the page scrolls and the header sticks under the top bar. Too wide: the table scrolls in its own box and the header sticks to the top of that box. */}
+                <div ref={wrapperRef} className={cn('bg-card hidden md:block', flush ? 'border-t' : 'rounded-xl border', tableBoxClass(fits))}>
                     <Table containerClassName="overflow-visible">
                         <caption className="sr-only">{caption}</caption>
-                        <TableHeader className={cn(flush ? 'bg-muted' : 'bg-card', 'shadow-[0_1px_0_var(--border)]', fits && 'sticky top-16 z-10')}>
+                        <TableHeader className={cn(flush ? 'bg-muted' : 'bg-card', 'shadow-[0_1px_0_var(--border)]', tableHeaderStickyClass(fits))}>
                             {table.getHeaderGroups().map((group) => (
                                 <TableRow key={group.id}>
                                     {group.headers.map((header, i) => {

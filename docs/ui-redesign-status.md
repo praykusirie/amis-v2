@@ -224,3 +224,7 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 
 ## 2026-12-30: myAMIS step B5 (long jobs)
 - Import checking and committing screens (`ImportStatusPanel`) and a new banner on My exports show the crest breathing, what is happening, a real row count when the job has reported one, otherwise "This can take a minute." and that leaving the page is fine. Report card runs (`class-run.tsx`) and the Report cards page are left alone (Phase 4 area, and not touched while the email dispatch work builds on them).
+
+## 2026-12-31: sticky table headers on lists and plain tables
+- Found by scrolling 39 pages at 1280 and 1920 px: lists lost their sticky header whenever the columns did not fit (Students at 1280 px), and plain tables never had one (Attendance dashboard, Term totals, Corrections, Release results, optional subjects card, Planning import preview, Compare roles). Now `DataTable` and the new `StickyTable` use the same two rules (`lib/table-fit.ts`): fits, the header sticks under the top bar; too wide, the table scrolls in its own box with the header stuck inside it. The daily entry grids (marks, CPA, absences) are the next PR.
+- Background rule check (page near-white, boxes white with a border): every table and list checked on 28 pages was already in a white box. Fixed: pupil comment cards (Class and Subject comments) and the Access history list on a staff profile. Left alone: Homework detail (`bg-white`, Phase 8 area) and the Parent portal pages.

@@ -230,7 +230,11 @@ function Sheet({ kind, props }: { kind: CommentKind; props: CommentPageProps }) 
                     const ro = readOnly || s.locked === true;
 
                     return (
-                        <li key={s.id} className="space-y-3 rounded-lg border p-3 md:p-4" onBlur={() => setTouched((t) => ({ ...t, [s.id]: true }))}>
+                        <li
+                            key={s.id}
+                            className="bg-card space-y-3 rounded-xl border p-3 md:p-4"
+                            onBlur={() => setTouched((t) => ({ ...t, [s.id]: true }))}
+                        >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div>
                                     <p className="font-medium">{s.name}</p>

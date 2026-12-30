@@ -17,7 +17,7 @@ export default function AccessHistoryList({ entries }: { entries: AccessHistoryE
             {entries.length === 0 ? (
                 <p className="text-muted-foreground text-sm">No role or permission changes recorded.</p>
             ) : (
-                <ul className="divide-y rounded-md border">
+                <ul className="bg-card divide-y rounded-xl border">
                     {entries.map((entry) => (
                         <li key={entry.id} className="p-3 text-sm">
                             <p className="font-medium">
