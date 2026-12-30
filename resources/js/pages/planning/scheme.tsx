@@ -14,8 +14,8 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { CalendarPlus, CheckCircle2, Clock, Copy, FilePen, Pencil, Send, Undo2 } from 'lucide-react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { CalendarPlus, CheckCircle2, Clock, Copy, FilePen, Pencil, Send, Undo2, Upload } from 'lucide-react';
 import { useState } from 'react';
 
 type Status = 'draft' | 'submitted' | 'approved' | 'rejected';
@@ -180,6 +180,13 @@ export default function Scheme(props: Props) {
                                     disabled={n('draft') + n('rejected') === 0}
                                 >
                                     <Send aria-hidden /> Submit weeks
+                                </Button>
+                            )}
+                            {can_write && (
+                                <Button variant="outline" className="max-md:h-11" asChild>
+                                    <Link href={`/planning/import?class=${cls.id}&subject=${subject.id}&term=${term.id}`}>
+                                        <Upload aria-hidden /> Upload existing scheme
+                                    </Link>
                                 </Button>
                             )}
                             {can_write && props.copy_sources.length > 0 && (
