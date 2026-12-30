@@ -4,6 +4,7 @@ import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { BreadcrumbsProvider } from '@/components/breadcrumbs-context';
 import { PageLoader } from '@/components/page-loader';
+import { StartScreen } from '@/components/start-screen';
 import { type BreadcrumbItem } from '@/types';
 
 export default function AppSidebarLayout({ children, breadcrumbs = [] }: { children: React.ReactNode; breadcrumbs?: BreadcrumbItem[] }) {
@@ -17,6 +18,7 @@ export default function AppSidebarLayout({ children, breadcrumbs = [] }: { child
                 >
                     Skip to main content
                 </a>
+                <StartScreen />
                 <AppSidebar />
                 <AppContent variant="sidebar">
                     <AppSidebarHeader />
