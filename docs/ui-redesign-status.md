@@ -138,3 +138,8 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 - PR B: Comfortable | Compact switch on the marks grid (`components/assessment/grid-density-toggle.tsx`, `lib/grid-density.ts`; comfortable is the default and today's size; compact only from tablet width up, remembered on the device in localStorage `grid-density`); lighter cell look (tinted cell, border on hover, the dark double focus ring unchanged). Compact rows are 49 px instead of 69 px and hide the per-row progress bar. Saving, locks, scheme data and the server's mark checks are untouched (SaveMarksTest already covers 101, negative, ABS, letters, 1e3, blank).
 - Next: PR C (phone cards), PR D (left and right arrows only when the caret is at the edge of the text).
 
+## 2026-12-30: marks entry inputs, PR C (phone cards)
+- Below tablet width (`md`) the marks table turns into one card per pupil: name and admission number, then each mark as a labelled row with its 64 x 44 px cell, then the calculated parts, average and grade in a two-column block. Pure CSS (one input per cell, same refs, same saving, same keyboard handlers); the desktop table is unchanged (checked: header and 69 px rows).
+- Checked at 375 px: no sideways scroll, 44 px tap targets, saving still works from the card view, 40 pupils (6 real plus 34 copied in the browser, not saved) give no sideways scroll.
+- Next: PR D, left and right arrows only when the caret is at the edge of the text.
+
