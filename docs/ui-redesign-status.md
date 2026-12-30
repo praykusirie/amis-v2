@@ -148,3 +148,15 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 - Not changed: saving, versions, locks, scheme data, the server's mark checks. CPA and skills grids (pills) are untouched.
 - This closes the marks input redesign (A summary bar, hint and Esc, B density and cell look, C phone cards, D arrows).
 
+
+## 2026-12-30: sign-in pages with the school photo (variant B, owner choice)
+- One shared layout, `layouts/auth/auth-simple-layout.tsx`, now serves login, forgot and reset password, two-factor, verify email, confirm password and the portal activation page: the form on the left, a rounded photo of the school building with a glass note ("Truth Above All") on the right on large screens, and a short photo banner above the form on phones and tablets.
+- The photo is the school's own website hero (building only, no pupils): `resources/images/school-building.jpg`. Do not add photos of pupils or staff without the school's approval.
+- New `components/password-input.tsx`: a Show password switch (a real button, named "Show password" or "Hide password") used on login, reset and confirm password.
+- Not changed: every route, field name, label ("Email or phone number"), validation, throttling and the portal activation logic and tests. No "Keep me signed in" option: sign-in has no remember-me today and adding it is a security change, so it needs its own reviewed PR.
+- Checked on the fake school at 1440, 820 and 375 px: no sideways scroll, Show password works, a wrong password shows the error, a real login still reaches the dashboard.
+
+## 2026-12-30: student profile, "Latest released results" card
+- The owner asked for a results ring; no report card layout prints an overall average, so a ring would show a number the school never gives out. Built instead (plan approved by the main thread): a plain card on the profile Overview tab with subject, mark and grade for the newest released term. No overall figure, rank, parts or comments.
+- Who sees it: whoever `ResultSnapshotPolicy::staffSectionIds` allows, per section of the subject: admins every section, heads and deputies their own sections. Teachers, homeroom teachers and parents get nothing. No new permission, no migration, no new route.
+- What it reads: `Assessment\Support\StudentLatestResults` (one query): snapshots of a released, not withdrawn section release, the latest version of each subject, the newest term that has any. Unlike `ParentResults` it does NOT apply the Phase 10 fee hold or the report card publish gate: those protect what a parent may see, not what the school's own leaders may see.

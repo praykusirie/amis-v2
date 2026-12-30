@@ -169,3 +169,9 @@ Pattern built in 4c (`components/reports/class-run.tsx`); reuse it for the next 
 - Latest run card: `StatusPill`, `Progress` with a real percent, `role="status"` line with counts and "last updated", "you may leave and come back", a destructive `Alert` with "Try again" when the run stopped, and a plain note when the download expired. Poll with `router.reload({ only: [...] })` every 3 s only while the run is queued or running.
 - Row state is a `StatusPill` (icon plus text): No card, Generating, Ready, Draft, Failed. A failed row shows a plain sentence from a code, never an exception.
 - Admin-only fields (a reason typed by an admin) are sent only to admins and shown as text, never in a toast or an audit row.
+
+## 21. Sign-in pages
+All sign-in style pages render inside `layouts/auth/auth-simple-layout.tsx` (form left, rounded school photo with a short note on the right on large screens, a photo banner above the form on phones). Use `AuthLayout` and do not build a page with its own outer layout. Passwords use `components/password-input.tsx`. Photos: only the school building photo in `resources/images/school-building.jpg`; no pupils or staff without the school's approval.
+
+## 22. Showing results to staff
+Never show an overall average, rank or comment for a pupil: no report card layout prints one. Staff-facing result cards read through `Assessment\Support\StudentLatestResults` (released, not withdrawn, latest version, subject + mark + grade only, section scope from `ResultSnapshotPolicy::staffSectionIds`). Parents only ever read through `ParentResults`.
