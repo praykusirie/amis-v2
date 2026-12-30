@@ -22,7 +22,12 @@ export function AppSidebar() {
             <SidebarHeader>
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <Link href={route('dashboard')} prefetch aria-label="Go to dashboard" className="flex items-center">
+                        <Link
+                            href={route('dashboard')}
+                            prefetch
+                            aria-label="Go to dashboard"
+                            className="flex items-center group-data-[collapsible=icon]:justify-center"
+                        >
                             <AppLogo />
                         </Link>
                     </SidebarMenuItem>
