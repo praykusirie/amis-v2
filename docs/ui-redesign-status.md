@@ -143,3 +143,8 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 - Checked at 375 px: no sideways scroll, 44 px tap targets, saving still works from the card view, 40 pupils (6 real plus 34 copied in the browser, not saved) give no sideways scroll.
 - Next: PR D, left and right arrows only when the caret is at the edge of the text.
 
+## 2026-12-30: marks entry inputs, PR D (left and right arrows)
+- In the marks grid the Left and Right arrows jump to the neighbouring cell only when the caret is already at that edge of the number, or the whole value is selected (after Tab), or the cell is empty; otherwise the caret moves inside the number so one digit can still be corrected. The first and last column stay put. Up, Down and Enter are unchanged (Enter goes down). Logic in `lib/grid-keys.ts` (`horizontalMove`, unit tested); the current cell is committed before moving, as with Enter.
+- Not changed: saving, versions, locks, scheme data, the server's mark checks. CPA and skills grids (pills) are untouched.
+- This closes the marks input redesign (A summary bar, hint and Esc, B density and cell look, C phone cards, D arrows).
+
