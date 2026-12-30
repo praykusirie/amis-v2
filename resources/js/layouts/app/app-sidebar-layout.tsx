@@ -3,6 +3,7 @@ import { AppShell } from '@/components/app-shell';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { BreadcrumbsProvider } from '@/components/breadcrumbs-context';
+import { PageLoader } from '@/components/page-loader';
 import { type BreadcrumbItem } from '@/types';
 
 export default function AppSidebarLayout({ children, breadcrumbs = [] }: { children: React.ReactNode; breadcrumbs?: BreadcrumbItem[] }) {
@@ -19,6 +20,7 @@ export default function AppSidebarLayout({ children, breadcrumbs = [] }: { child
                 <AppSidebar />
                 <AppContent variant="sidebar">
                     <AppSidebarHeader />
+                    <PageLoader />
                     {children}
                 </AppContent>
             </AppShell>

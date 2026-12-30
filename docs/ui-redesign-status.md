@@ -213,3 +213,8 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 ## 2026-12-30: myAMIS step B2 (Save and Create buttons use the busy look)
 - About 25 Save, Create, Add, Assign, Import, Confirm and sign-in buttons now pass `loading` (with their own busy words, for example "Creating…", "Assigning…", "Logging in…"): disabled at once, white with the crest after 300 ms, never shrinks. The shared `FormActions` carries most create and edit forms (staff, students, classes, year groups, sections, guardians, scales and schemes). Sign-in, password reset, confirm-password and the two-factor page use the same look.
 - Left out on purpose: the marks, CPA, skills and attendance register pages and their buttons, the release and correction screens, Homework, and the parent portal pages (other agents own them).
+
+## 2026-12-30: myAMIS step B3 (page-change loader, crest tab icon)
+- Slow page changes show the crest and a sentence ("Opening classes…", "Still working…" after 8 s) over the content after 1.5 s; the thin red line shows after 250 ms. Only plain GET changes from one page to another count. Never for form posts, filters on the same page, partial reloads, polling, prefetch or background saves, and never on or towards marks, absences, CPA, skills, comments, corrections, releases or the attendance register. Mounted in `AppSidebarLayout` only (portal layout untouched). Kill switch `PAGE_LOADER_ENABLED` in `lib/page-loader.ts`.
+- Owner request: the torch tab icon is replaced by the full school crest (shield) at 16, 32, 96 and 180 px.
+- Gotcha found in the browser: hovering a menu link starts a prefetch request with the same address as the real visit; the loader ignores prefetch and background requests so it cannot be hidden or ended by them.
