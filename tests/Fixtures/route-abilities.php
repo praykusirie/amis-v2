@@ -241,6 +241,16 @@ return [
         'planning.rows.update' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (write), not a role; covered by Planning/SchemeAccessTest'],
         'planning.rows.reopen' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (decide), not a role; covered by Planning/SchemeAccessTest'],
 
+        // Homework (8b): the list needs planning.view; the rest are scoped by class, subject and author, not a role (HomeworkAccess)
+        'homework.index' => $any('planning.view'),
+        'homework.create' => ['kind' => 'exempt', 'reason' => 'class, subject and author scope, not a role; covered by Homework tests'],
+        'homework.store' => ['kind' => 'exempt', 'reason' => 'class, subject and author scope, not a role; covered by Homework tests'],
+        'homework.show' => ['kind' => 'exempt', 'reason' => 'class, subject and author scope, not a role; covered by Homework tests'],
+        'homework.edit' => ['kind' => 'exempt', 'reason' => 'class, subject and author scope, not a role; covered by Homework tests'],
+        'homework.update' => ['kind' => 'exempt', 'reason' => 'class, subject and author scope, not a role; covered by Homework tests'],
+        'homework.withdraw' => ['kind' => 'exempt', 'reason' => 'class, subject and author scope, not a role; covered by Homework tests'],
+        'homework.attachments.download' => ['kind' => 'exempt', 'reason' => 'class, subject and author scope, not a role; covered by Homework tests'],
+
         // imports: view/cancel are owner-or-admin on someone else's import; commit is uploader-only
         'imports.students.create' => $all(['students.add', 'guardians.manage']),
         'imports.students.store' => $all(['students.add', 'guardians.manage']),

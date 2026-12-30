@@ -8,6 +8,7 @@ use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -30,6 +31,14 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        $exceptions->render(function (PostTooLargeException $e, Request $request) {
+            // Runs before the session starts, so the flag travels in the URL. Only the homework form uses it.
+            if ($request->isMethod('POST') && preg_match('#^homework(?:/([0-9a-f-]{36}))?$#', $request->path(), $m)) {
+                return redirect(isset($m[1]) ? "/homework/{$m[1]}/edit?too_large=1" : '/homework/create?too_large=1');
+            }
+
+            return null;
+        });
         $exceptions->respond(function (Response $response, Throwable $e, Request $request) {
             $status = $response->getStatusCode();
 
