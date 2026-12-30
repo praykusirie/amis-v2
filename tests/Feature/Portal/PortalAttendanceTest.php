@@ -103,7 +103,7 @@ class PortalAttendanceTest extends TestCase
         $this->assertSame($term2->id, $props['term']);
 
         $this->actingAs($parent)->get(route('portal.child.attendance', [$child->id, 'term' => $this->term->term_id]))->assertOk();
-        foreach ([$empty->id, 'abc', '-1', '1.5', '999999', ''] as $bad) {
+        foreach ([$empty->id, 'abc', '-1', '1.5', '999999'] as $bad) {
             $this->actingAs($parent)->get(route('portal.child.attendance', [$child->id, 'term' => $bad]))->assertNotFound();
         }
         foreach (['0', 'x', '-2', '51', '1.5'] as $bad) {

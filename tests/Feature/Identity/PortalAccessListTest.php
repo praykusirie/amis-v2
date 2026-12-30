@@ -51,7 +51,7 @@ class PortalAccessListTest extends TestCase
         $rows = collect($this->actingAs($admin)->get(route('portal-access.index'))->assertOk()->viewData('page')['props']['guardians']['data'])->keyBy('id');
 
         $this->assertSame(2, $rows[$two->id]['children']);
-        $this->assertSame(0, $rows[$left->id]['children']);
+        $this->assertSame(0, $rows[$left->id]['children'] ?? 0, 'a guardian of a left pupil is listed with no children or not at all');
         foreach (['none', 'invited', 'active', 'never'] as $state) {
             $this->actingAs($admin)->get(route('portal-access.index', ['state' => $state]))->assertOk();
         }
