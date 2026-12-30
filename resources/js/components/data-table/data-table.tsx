@@ -158,7 +158,8 @@ export function DataTable<T extends RowData>({
                                 <TableRow key={getRowKey(row.original)} className="hover:bg-muted/60">
                                     {row.getAllCells().map((cell, i) => (
                                         <TableCell key={cell.id} className={cn(columns[i].align === 'right' && 'text-right tabular-nums')}>
-                                            <table.FlexRender cell={cell} />
+                                            {/* Called directly, not through FlexRender: a new cell function on every page render would be a new component type and remount the cell (avatar photos reload, one-time error flashes get used up). */}
+                                            {columns[i].cell(row.original)}
                                         </TableCell>
                                     ))}
                                     {actions && <TableCell className="text-right">{actions(row.original)}</TableCell>}
