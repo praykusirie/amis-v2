@@ -3,12 +3,13 @@ import { EmptyState } from '@/components/empty-state';
 import { FormField } from '@/components/form/form-field';
 import { SelectField } from '@/components/form/select-field';
 import { PageHeader } from '@/components/page-header';
+import { StickyTable } from '@/components/sticky-table';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import { formatDateTime } from '@/lib/dates';
@@ -57,37 +58,37 @@ function CorrectionForm({ termId, detail }: { termId: number; detail: Correction
                     <AlertDescription>{errors.cells ?? errors.student_id ?? errors.subject_id}</AlertDescription>
                 </Alert>
             )}
-            <div className="bg-card rounded-xl border">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Mark</TableHead>
-                            <TableHead className="text-right">Now</TableHead>
-                            <TableHead className="w-32 text-right">New (0 to 100)</TableHead>
+            <StickyTable
+                header={
+                    <TableRow>
+                        <TableHead>Mark</TableHead>
+                        <TableHead className="text-right">Now</TableHead>
+                        <TableHead className="w-32 text-right">New (0 to 100)</TableHead>
+                    </TableRow>
+                }
+            >
+                {' '}
+                <TableBody>
+                    {detail.cells.map((c) => (
+                        <TableRow key={c.component_id}>
+                            <TableCell className="font-medium">{c.label}</TableCell>
+                            <TableCell className="text-right tabular-nums">{c.value ?? 'No mark'}</TableCell>
+                            <TableCell className="text-right">
+                                <Input
+                                    type="number"
+                                    inputMode="numeric"
+                                    min={0}
+                                    max={100}
+                                    aria-label={`New ${c.label} mark`}
+                                    value={values[c.component_id]}
+                                    onChange={(e) => setValues({ ...values, [c.component_id]: e.target.value })}
+                                    className="ml-auto w-24 text-right max-md:h-11"
+                                />
+                            </TableCell>
                         </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {detail.cells.map((c) => (
-                            <TableRow key={c.component_id}>
-                                <TableCell className="font-medium">{c.label}</TableCell>
-                                <TableCell className="text-right tabular-nums">{c.value ?? 'No mark'}</TableCell>
-                                <TableCell className="text-right">
-                                    <Input
-                                        type="number"
-                                        inputMode="numeric"
-                                        min={0}
-                                        max={100}
-                                        aria-label={`New ${c.label} mark`}
-                                        value={values[c.component_id]}
-                                        onChange={(e) => setValues({ ...values, [c.component_id]: e.target.value })}
-                                        className="ml-auto w-24 text-right max-md:h-11"
-                                    />
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </div>
+                    ))}
+                </TableBody>
+            </StickyTable>
             {outOfRange && <p className="text-destructive text-sm">Marks must be numbers between 0 and 100.</p>}
             <FormField
                 id="reason"

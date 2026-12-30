@@ -5,11 +5,12 @@ import { ListCard } from '@/components/list-card';
 import { PageHeader } from '@/components/page-header';
 import { StatCard } from '@/components/stat-card';
 import { StatusPill, type StatusVariant } from '@/components/status-pill';
+import { StickyTable } from '@/components/sticky-table';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router, usePage } from '@inertiajs/react';
@@ -195,85 +196,81 @@ export default function SchemeImportPreview({
                             description={mapping_error ?? 'The file has no rows below the column names.'}
                         />
                     ) : (
-                        <div className="overflow-x-auto">
-                            <Table>
-                                <caption className="sr-only">Rows found in the file</caption>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>File row</TableHead>
-                                        <TableHead>{daily ? 'Week and day' : 'Week'}</TableHead>
-                                        <TableHead>Topic</TableHead>
-                                        <TableHead>Type</TableHead>
-                                        <TableHead>Result</TableHead>
-                                        <TableHead>Notes</TableHead>
+                        <StickyTable
+                            caption="Rows found in the file"
+                            header={
+                                <TableRow>
+                                    <TableHead>File row</TableHead>
+                                    <TableHead>{daily ? 'Week and day' : 'Week'}</TableHead>
+                                    <TableHead>Topic</TableHead>
+                                    <TableHead>Type</TableHead>
+                                    <TableHead>Result</TableHead>
+                                    <TableHead>Notes</TableHead>
+                                </TableRow>
+                            }
+                        >
+                            <TableBody>
+                                {rows.map((r) => (
+                                    <TableRow key={r.id}>
+                                        <TableCell>{r.line}</TableCell>
+                                        <TableCell className="whitespace-nowrap">
+                                            {r.week_no ?? '-'}
+                                            {daily && r.day_no > 0 ? `, ${DAY[r.day_no]}` : ''}
+                                        </TableCell>
+                                        <TableCell className="max-w-64 min-w-40 whitespace-normal">
+                                            {r.topic || <span className="text-muted-foreground">-</span>}
+                                        </TableCell>
+                                        <TableCell>
+                                            {r.status === 'new' ? (
+                                                <div className="space-y-1">
+                                                    <Select value={types[r.id]} onValueChange={(v) => setTypes({ ...types, [r.id]: v as RowType })}>
+                                                        <SelectTrigger className="w-36 max-md:h-11" aria-label={`Type of file row ${r.line}`}>
+                                                            <SelectValue />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            {TYPES.map((t) => (
+                                                                <SelectItem key={t.value} value={t.value}>
+                                                                    {t.label}
+                                                                </SelectItem>
+                                                            ))}
+                                                        </SelectContent>
+                                                    </Select>
+                                                    {r.suggested && (
+                                                        <span className="text-muted-foreground block text-xs">Suggested from the topic</span>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <span className="text-muted-foreground text-sm">
+                                                    {TYPES.find((t) => t.value === r.row_type)?.label}
+                                                </span>
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            <StatusPill variant={STATUS[r.status].variant}>{STATUS[r.status].label}</StatusPill>
+                                        </TableCell>
+                                        <TableCell className="min-w-48 whitespace-normal">
+                                            <ul className="space-y-1 text-sm">
+                                                {r.messages.map((m, i) => (
+                                                    <li
+                                                        key={i}
+                                                        className={
+                                                            m.level === 'error'
+                                                                ? 'text-destructive'
+                                                                : m.level === 'warning'
+                                                                  ? 'text-warning'
+                                                                  : 'text-muted-foreground'
+                                                        }
+                                                    >
+                                                        {LEVEL_PREFIX[m.level]}
+                                                        {m.text}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </TableCell>
                                     </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {rows.map((r) => (
-                                        <TableRow key={r.id}>
-                                            <TableCell>{r.line}</TableCell>
-                                            <TableCell className="whitespace-nowrap">
-                                                {r.week_no ?? '-'}
-                                                {daily && r.day_no > 0 ? `, ${DAY[r.day_no]}` : ''}
-                                            </TableCell>
-                                            <TableCell className="max-w-64 min-w-40 whitespace-normal">
-                                                {r.topic || <span className="text-muted-foreground">-</span>}
-                                            </TableCell>
-                                            <TableCell>
-                                                {r.status === 'new' ? (
-                                                    <div className="space-y-1">
-                                                        <Select
-                                                            value={types[r.id]}
-                                                            onValueChange={(v) => setTypes({ ...types, [r.id]: v as RowType })}
-                                                        >
-                                                            <SelectTrigger className="w-36 max-md:h-11" aria-label={`Type of file row ${r.line}`}>
-                                                                <SelectValue />
-                                                            </SelectTrigger>
-                                                            <SelectContent>
-                                                                {TYPES.map((t) => (
-                                                                    <SelectItem key={t.value} value={t.value}>
-                                                                        {t.label}
-                                                                    </SelectItem>
-                                                                ))}
-                                                            </SelectContent>
-                                                        </Select>
-                                                        {r.suggested && (
-                                                            <span className="text-muted-foreground block text-xs">Suggested from the topic</span>
-                                                        )}
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-muted-foreground text-sm">
-                                                        {TYPES.find((t) => t.value === r.row_type)?.label}
-                                                    </span>
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                <StatusPill variant={STATUS[r.status].variant}>{STATUS[r.status].label}</StatusPill>
-                                            </TableCell>
-                                            <TableCell className="min-w-48 whitespace-normal">
-                                                <ul className="space-y-1 text-sm">
-                                                    {r.messages.map((m, i) => (
-                                                        <li
-                                                            key={i}
-                                                            className={
-                                                                m.level === 'error'
-                                                                    ? 'text-destructive'
-                                                                    : m.level === 'warning'
-                                                                      ? 'text-warning'
-                                                                      : 'text-muted-foreground'
-                                                            }
-                                                        >
-                                                            {LEVEL_PREFIX[m.level]}
-                                                            {m.text}
-                                                        </li>
-                                                    ))}
-                                                </ul>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
+                                ))}
+                            </TableBody>
+                        </StickyTable>
                     )}
                 </ListCard>
             </div>

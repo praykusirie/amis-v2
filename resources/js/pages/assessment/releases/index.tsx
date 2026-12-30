@@ -5,13 +5,14 @@ import { SelectField } from '@/components/form/select-field';
 import { InlineSpinner } from '@/components/inline-spinner';
 import { PageHeader } from '@/components/page-header';
 import { StatusPill, type StatusVariant } from '@/components/status-pill';
+import { StickyTable } from '@/components/sticky-table';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import { formatDateTime } from '@/lib/dates';
@@ -174,32 +175,32 @@ function SectionCard({
                 {section.classes.length === 0 ? (
                     <EmptyState title="No classes" description="This section has no active classes with pupils for this term." icon={ClipboardList} />
                 ) : (
-                    <div className="bg-card rounded-xl border">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Class</TableHead>
-                                    <TableHead className="text-right">Pupils</TableHead>
-                                    <TableHead className="text-right">With marks</TableHead>
-                                    <TableHead className="text-right">No marks</TableHead>
-                                    <TableHead className="text-right">Results</TableHead>
-                                    <TableHead className="text-right">Frozen</TableHead>
+                    <StickyTable
+                        header={
+                            <TableRow>
+                                <TableHead>Class</TableHead>
+                                <TableHead className="text-right">Pupils</TableHead>
+                                <TableHead className="text-right">With marks</TableHead>
+                                <TableHead className="text-right">No marks</TableHead>
+                                <TableHead className="text-right">Results</TableHead>
+                                <TableHead className="text-right">Frozen</TableHead>
+                            </TableRow>
+                        }
+                    >
+                        {' '}
+                        <TableBody>
+                            {section.classes.map((c) => (
+                                <TableRow key={c.class_id}>
+                                    <TableCell className="font-medium">{c.name}</TableCell>
+                                    <TableCell className="text-right tabular-nums">{c.pupils}</TableCell>
+                                    <TableCell className="text-right tabular-nums">{c.pupils_with_marks}</TableCell>
+                                    <TableCell className="text-right tabular-nums">{c.pupils_without_marks}</TableCell>
+                                    <TableCell className="text-right tabular-nums">{c.results}</TableCell>
+                                    <TableCell className="text-right tabular-nums">{c.frozen}</TableCell>
                                 </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {section.classes.map((c) => (
-                                    <TableRow key={c.class_id}>
-                                        <TableCell className="font-medium">{c.name}</TableCell>
-                                        <TableCell className="text-right tabular-nums">{c.pupils}</TableCell>
-                                        <TableCell className="text-right tabular-nums">{c.pupils_with_marks}</TableCell>
-                                        <TableCell className="text-right tabular-nums">{c.pupils_without_marks}</TableCell>
-                                        <TableCell className="text-right tabular-nums">{c.results}</TableCell>
-                                        <TableCell className="text-right tabular-nums">{c.frozen}</TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
+                            ))}
+                        </TableBody>
+                    </StickyTable>
                 )}
             </CardContent>
             {(section.state === 'not_released' || section.state === 'withdrawn' || section.can_withdraw || section.can_retry) && (

@@ -4,9 +4,10 @@ import { EmptyState } from '@/components/empty-state';
 import { SelectField } from '@/components/form/select-field';
 import { PageHeader } from '@/components/page-header';
 import { TableSkeleton } from '@/components/skeletons';
+import { StickyTable } from '@/components/sticky-table';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
 import { formatDateTime } from '@/lib/dates';
 import { formatDays, SOURCE_LABELS } from '@/lib/term-totals';
@@ -161,44 +162,41 @@ export default function TermTotalsIndex({ classes, terms, class_id, term_id, sta
                 {!loading && state === 'ready' && (
                     <>
                         <div className="hidden md:block">
-                            <div className="bg-card rounded-xl border">
-                                <Table>
-                                    <caption className="sr-only">
-                                        Term totals for {className}, {termName}
-                                    </caption>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Pupil</TableHead>
-                                            <TableHead>Days of school</TableHead>
-                                            <TableHead>Days absent</TableHead>
-                                            <TableHead>Last change</TableHead>
-                                            {can.edit && <TableHead className="w-28" />}
+                            <StickyTable
+                                caption={`Term totals for ${className}, ${termName}`}
+                                header={
+                                    <TableRow>
+                                        <TableHead>Pupil</TableHead>
+                                        <TableHead>Days of school</TableHead>
+                                        <TableHead>Days absent</TableHead>
+                                        <TableHead>Last change</TableHead>
+                                        {can.edit && <TableHead className="w-28" />}
+                                    </TableRow>
+                                }
+                            >
+                                <TableBody>
+                                    {rows.map((r) => (
+                                        <TableRow key={r.student_id}>
+                                            <TableCell>
+                                                <p className="font-medium">{r.name}</p>
+                                                <p className="text-muted-foreground text-xs">{r.admission_number}</p>
+                                            </TableCell>
+                                            <TableCell>
+                                                <Figure value={r.days_of_school} source={r.days_of_school_source} />
+                                            </TableCell>
+                                            <TableCell>
+                                                <Figure value={r.days_absent} source={r.days_absent_source} />
+                                            </TableCell>
+                                            <TableCell className="text-muted-foreground text-xs">
+                                                {r.updated_at
+                                                    ? `${formatDateTime(r.updated_at)}${r.updated_by ? ` · ${r.updated_by}` : ''}`
+                                                    : 'Not synced yet'}
+                                            </TableCell>
+                                            {can.edit && <TableCell>{edit(r)}</TableCell>}
                                         </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {rows.map((r) => (
-                                            <TableRow key={r.student_id}>
-                                                <TableCell>
-                                                    <p className="font-medium">{r.name}</p>
-                                                    <p className="text-muted-foreground text-xs">{r.admission_number}</p>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Figure value={r.days_of_school} source={r.days_of_school_source} />
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Figure value={r.days_absent} source={r.days_absent_source} />
-                                                </TableCell>
-                                                <TableCell className="text-muted-foreground text-xs">
-                                                    {r.updated_at
-                                                        ? `${formatDateTime(r.updated_at)}${r.updated_by ? ` · ${r.updated_by}` : ''}`
-                                                        : 'Not synced yet'}
-                                                </TableCell>
-                                                {can.edit && <TableCell>{edit(r)}</TableCell>}
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            </div>
+                                    ))}
+                                </TableBody>
+                            </StickyTable>
                         </div>
 
                         <ul className="bg-card divide-y rounded-xl border md:hidden" aria-label={`Term totals for ${className}, ${termName}`}>

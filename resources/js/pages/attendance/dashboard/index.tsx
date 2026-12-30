@@ -3,10 +3,11 @@ import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { TableSkeleton } from '@/components/skeletons';
 import { StatCard } from '@/components/stat-card';
+import { StickyTable } from '@/components/sticky-table';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
 import { canGoForward, dashboardUrl, formatPct, shiftDate } from '@/lib/attendance-dashboard';
@@ -297,54 +298,55 @@ function SnapshotView({
                 />
             </div>
 
-            <div className="bg-card hidden rounded-xl border md:block">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            {(range ? RANGE_COLUMNS : COLUMNS).map((c, i) => (
-                                <TableHead key={c} className={i > 0 && i < 8 ? 'text-right' : ''}>
-                                    {c}
-                                </TableHead>
-                            ))}
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {snapshot.rows.map((r) => (
-                            <TableRow key={r.date ?? r.class_id}>
-                                <TableCell className="font-medium">
-                                    {range ? (
-                                        <Button variant="link" className="h-auto p-0" onClick={() => onOpenDay(r.date as string)}>
-                                            {formatDate(r.date)}
-                                        </Button>
-                                    ) : (
-                                        <>
-                                            <Link href={`/attendance/register?class_id=${r.class_id}&date=${date}`} className="hover:underline">
-                                                {r.name}
-                                            </Link>
-                                            <p className="text-muted-foreground text-xs font-normal">{r.section}</p>
-                                        </>
-                                    )}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">{r.students}</TableCell>
-                                <TableCell className="text-right tabular-nums">{r.present}</TableCell>
-                                <TableCell className="text-right tabular-nums">{r.absent}</TableCell>
-                                <TableCell className="text-right tabular-nums">{r.late}</TableCell>
-                                <TableCell className="text-right tabular-nums">{r.excused}</TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                    <NotRecorded n={r.students > 0 ? r.not_recorded : 0} />
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">{formatPct(r.pct_present)}</TableCell>
-                                {!range && (
-                                    <TableCell className="text-sm">
-                                        {r.recorded_by ?? <span className="text-muted-foreground">Not recorded</span>}
-                                    </TableCell>
-                                )}
-                                {!range && <TableCell className="text-sm tabular-nums">{formatTime(r.updated_at)}</TableCell>}
-                            </TableRow>
+            <StickyTable
+                className="hidden md:block"
+                header={
+                    <TableRow>
+                        {(range ? RANGE_COLUMNS : COLUMNS).map((c, i) => (
+                            <TableHead key={c} className={i > 0 && i < 8 ? 'text-right' : ''}>
+                                {c}
+                            </TableHead>
                         ))}
-                    </TableBody>
-                </Table>
-            </div>
+                    </TableRow>
+                }
+            >
+                {' '}
+                <TableBody>
+                    {snapshot.rows.map((r) => (
+                        <TableRow key={r.date ?? r.class_id}>
+                            <TableCell className="font-medium">
+                                {range ? (
+                                    <Button variant="link" className="h-auto p-0" onClick={() => onOpenDay(r.date as string)}>
+                                        {formatDate(r.date)}
+                                    </Button>
+                                ) : (
+                                    <>
+                                        <Link href={`/attendance/register?class_id=${r.class_id}&date=${date}`} className="hover:underline">
+                                            {r.name}
+                                        </Link>
+                                        <p className="text-muted-foreground text-xs font-normal">{r.section}</p>
+                                    </>
+                                )}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">{r.students}</TableCell>
+                            <TableCell className="text-right tabular-nums">{r.present}</TableCell>
+                            <TableCell className="text-right tabular-nums">{r.absent}</TableCell>
+                            <TableCell className="text-right tabular-nums">{r.late}</TableCell>
+                            <TableCell className="text-right tabular-nums">{r.excused}</TableCell>
+                            <TableCell className="text-right tabular-nums">
+                                <NotRecorded n={r.students > 0 ? r.not_recorded : 0} />
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">{formatPct(r.pct_present)}</TableCell>
+                            {!range && (
+                                <TableCell className="text-sm">
+                                    {r.recorded_by ?? <span className="text-muted-foreground">Not recorded</span>}
+                                </TableCell>
+                            )}
+                            {!range && <TableCell className="text-sm tabular-nums">{formatTime(r.updated_at)}</TableCell>}
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </StickyTable>
 
             <ul className="space-y-3 md:hidden" aria-label={range ? 'School days' : 'Classes'}>
                 {snapshot.rows.map((r) => (
