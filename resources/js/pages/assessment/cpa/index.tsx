@@ -1,6 +1,7 @@
 import { indicators } from '@/components/assessment/cell-indicators';
 import { GridSummaryBar } from '@/components/assessment/grid-summary-bar';
 import { GridViewChips } from '@/components/assessment/grid-view-chips';
+import { JumpToPupil } from '@/components/assessment/jump-to-pupil';
 import { LockedChip } from '@/components/assessment/locked-chip';
 import { RatingPills, RatingPillsLegend } from '@/components/assessment/rating-pills';
 import { RowProgress } from '@/components/assessment/row-progress';
@@ -12,6 +13,7 @@ import { PageHeader } from '@/components/page-header';
 import { TableSkeleton } from '@/components/skeletons';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useGridView } from '@/hooks/use-grid-view';
 import { useOwnVisit } from '@/hooks/use-own-visit';
 import AppLayout from '@/layouts/app-layout';
@@ -23,7 +25,7 @@ import { cellKey, cellsToSend, hasUnsaved, initRatings, pendingKeys, ratingsRedu
 import { type BreadcrumbItem } from '@/types';
 import { type CpaPageProps } from '@/types/assessment';
 import { Head } from '@inertiajs/react';
-import { CircleAlert, Download, Lock } from 'lucide-react';
+import { CircleAlert, Download, Lock, MoreHorizontal } from 'lucide-react';
 import { useEffect, useReducer, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'CPA ratings', href: '/assessment/cpa' }];
@@ -41,12 +43,19 @@ const emptyTitle: Record<string, string> = {
 export default function CpaIndex(props: CpaPageProps) {
     const { term, classes, classes_note, grid, selection } = props;
     const { loading, get } = useOwnVisit();
-    const go = (query: Record<string, string | number | null | undefined>) =>
-        get('/assessment/cpa', Object.fromEntries(Object.entries(query).filter(([, v]) => v !== null && v !== undefined && v !== '')), {
+    // Phones: once a grid is showing, class and subject fold into one line with a Change button.
+    const [changing, setChanging] = useState(false);
+    const go = (query: Record<string, string | number | null | undefined>) => {
+        setChanging(false);
+
+        return get('/assessment/cpa', Object.fromEntries(Object.entries(query).filter(([, v]) => v !== null && v !== undefined && v !== '')), {
             preserveScroll: true,
         });
+    };
 
-    const subjects = classes.find((c) => c.id === selection.class_id)?.subjects ?? [];
+    const chosenClass = classes.find((c) => c.id === selection.class_id);
+    const subjects = chosenClass?.subjects ?? [];
+    const folded = grid.state === 'ready' && term !== null && !changing && !classes_note;
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -59,7 +68,20 @@ export default function CpaIndex(props: CpaPageProps) {
 
                 {classes_note && <EmptyState title="No classes to choose from" description={classes_note} />}
 
-                <div className={`mb-4 grid gap-3 sm:grid-cols-2 ${classes_note ? 'hidden' : ''}`}>
+                {folded && (
+                    <div className="bg-card mb-3 flex items-center gap-2 rounded-xl border py-2 pr-2 pl-3 md:hidden">
+                        <p className="min-w-0 flex-1 truncate text-sm">
+                            <strong className="font-semibold">{chosenClass?.name}</strong>
+                            {' · '}
+                            {subjects.find((x) => x.id === selection.subject_id)?.name}
+                        </p>
+                        <Button variant="outline" className="h-11 shrink-0" onClick={() => setChanging(true)}>
+                            Change
+                        </Button>
+                    </div>
+                )}
+
+                <div className={`mb-4 grid gap-3 sm:grid-cols-2 ${classes_note ? 'hidden' : ''} ${folded ? 'max-md:hidden' : ''}`}>
                     <SelectField
                         id="class_id"
                         label="Class"
@@ -179,6 +201,13 @@ function Sheet({ props }: { props: CpaPageProps }) {
     const selectedName = selected ? `${names[Number(selected.split(':')[0])]}, ${labels[Number(selected.split(':')[1])]}` : '';
 
     const totalCells = grid.students.length * grid.columns.length;
+    const shown = grid.students.filter((s) => gv.shows(s.id));
+
+    function jumpTo(studentId: number) {
+        const row = document.getElementById(`pupil-${studentId}`);
+        row?.scrollIntoView({ block: 'start' });
+        row?.querySelector<HTMLButtonElement>('button[role="radio"][tabindex="0"]:not([disabled])')?.focus({ preventScroll: true });
+    }
 
     function exportClass() {
         downloadCsv(
@@ -198,14 +227,47 @@ function Sheet({ props }: { props: CpaPageProps }) {
 
     return (
         <div className="space-y-4">
-            <GridSummaryBar
-                students={grid.students.length}
-                entered={filled.length}
-                total={totalCells}
-                noun="ratings"
-                saving={state.inFlight !== null}
-                unsaved={unsaved}
-            />
+            {shown.length > 8 && (
+                <JumpToPupil pupils={shown.map((s) => ({ id: s.id, name: s.name, admission_number: s.admission_number }))} onPick={jumpTo} />
+            )}
+            <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                    <GridSummaryBar
+                        students={grid.students.length}
+                        entered={filled.length}
+                        total={totalCells}
+                        noun="ratings"
+                        saving={state.inFlight !== null}
+                        unsaved={unsaved}
+                    />
+                </div>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" className="size-11 shrink-0 md:hidden" aria-label="More actions">
+                            <MoreHorizontal className="size-4" aria-hidden />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        {grid.editable && (
+                            <DropdownMenuItem className="min-h-11" disabled={!canClearCell} onSelect={() => setConfirm('cell')}>
+                                Clear this rating
+                            </DropdownMenuItem>
+                        )}
+                        {grid.editable && (
+                            <DropdownMenuItem
+                                className="min-h-11"
+                                disabled={readOnly || busy || filled.length === 0}
+                                onSelect={() => setConfirm('grid')}
+                            >
+                                Clear grid
+                            </DropdownMenuItem>
+                        )}
+                        <DropdownMenuItem className="min-h-11" onSelect={exportClass}>
+                            Export class
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
             {(grid.message || readOnly) && (
                 <Alert>
                     <Lock className="size-4" aria-hidden />
@@ -233,7 +295,7 @@ function Sheet({ props }: { props: CpaPageProps }) {
             )}
 
             {grid.editable && (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 max-md:hidden">
                     <Button variant="outline" className="max-md:h-11" disabled={!canClearCell} onClick={() => setConfirm('cell')}>
                         Clear this rating
                     </Button>
@@ -251,8 +313,10 @@ function Sheet({ props }: { props: CpaPageProps }) {
             <RatingPillsLegend options={grid.options} />
 
             <div className="flex flex-wrap items-center gap-3">
-                <GridViewChips view={gv.view} onChange={gv.select} counts={gv.counts} missingLabel="Missing ratings" />
-                <Button variant="outline" className="max-md:h-11 sm:ml-auto" onClick={exportClass}>
+                <div className="min-w-0 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:[&_button]:shrink-0 max-md:[&_button]:whitespace-nowrap max-md:[&>div]:flex-nowrap max-md:[&>div>span]:hidden">
+                    <GridViewChips view={gv.view} onChange={gv.select} counts={gv.counts} missingLabel="Missing ratings" />
+                </div>
+                <Button variant="outline" className="max-md:hidden sm:ml-auto" onClick={exportClass}>
                     <Download className="me-2 size-4" aria-hidden /> Export class
                 </Button>
             </div>
@@ -273,43 +337,41 @@ function Sheet({ props }: { props: CpaPageProps }) {
                         </tr>
                     </thead>
                     <tbody>
-                        {grid.students
-                            .filter((s) => gv.shows(s.id))
-                            .map((s) => (
-                                <tr key={s.id} className="border-t">
-                                    <th scope="row" className="bg-background sticky left-0 z-10 px-3 py-1 text-left font-normal">
-                                        <span className="block">{s.name}</span>
-                                        <span className="text-muted-foreground text-xs">{s.admission_number}</span>
-                                        {s.locked && <LockedChip />}
-                                        <RowProgress {...completion(state.cells, s.id, columnIds)} />
-                                    </th>
-                                    {grid.columns.map((c) => {
-                                        const key = cellKey(s.id, c.id);
-                                        const cell = state.cells[key];
-                                        const ind = indicators[cell.status];
+                        {shown.map((s) => (
+                            <tr key={s.id} id={`pupil-${s.id}`} className="scroll-mt-36 border-t">
+                                <th scope="row" className="bg-background sticky left-0 z-10 px-3 py-1 text-left font-normal">
+                                    <span className="block">{s.name}</span>
+                                    <span className="text-muted-foreground text-xs">{s.admission_number}</span>
+                                    {s.locked && <LockedChip />}
+                                    <RowProgress {...completion(state.cells, s.id, columnIds)} />
+                                </th>
+                                {grid.columns.map((c) => {
+                                    const key = cellKey(s.id, c.id);
+                                    const cell = state.cells[key];
+                                    const ind = indicators[cell.status];
 
-                                        return (
-                                            <td key={c.id} className="px-1 py-1">
-                                                <div className="flex items-center gap-1">
-                                                    <RatingPills
-                                                        options={grid.options}
-                                                        value={cell.option}
-                                                        disabled={readOnly || s.locked === true}
-                                                        invalid={cell.status === 'error' || cell.status === 'conflict'}
-                                                        label={`${s.name}, ${c.name}`}
-                                                        onChoose={(option) => dispatch({ type: 'choose', key, option })}
-                                                        onFocus={() => setSelected(key)}
-                                                    />
-                                                    <span className={`inline-flex w-5 justify-center ${ind?.tone ?? ''}`} title={ind?.label}>
-                                                        {ind?.icon}
-                                                        <span className="sr-only">{ind?.label}</span>
-                                                    </span>
-                                                </div>
-                                            </td>
-                                        );
-                                    })}
-                                </tr>
-                            ))}
+                                    return (
+                                        <td key={c.id} className="px-1 py-1">
+                                            <div className="flex items-center gap-1">
+                                                <RatingPills
+                                                    options={grid.options}
+                                                    value={cell.option}
+                                                    disabled={readOnly || s.locked === true}
+                                                    invalid={cell.status === 'error' || cell.status === 'conflict'}
+                                                    label={`${s.name}, ${c.name}`}
+                                                    onChoose={(option) => dispatch({ type: 'choose', key, option })}
+                                                    onFocus={() => setSelected(key)}
+                                                />
+                                                <span className={`inline-flex w-5 justify-center ${ind?.tone ?? ''}`} title={ind?.label}>
+                                                    {ind?.icon}
+                                                    <span className="sr-only">{ind?.label}</span>
+                                                </span>
+                                            </div>
+                                        </td>
+                                    );
+                                })}
+                            </tr>
+                        ))}
                     </tbody>
                 </table>
             </div>
