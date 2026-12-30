@@ -125,3 +125,52 @@ test('a guest cannot save or delete views', function () {
     $this->post(route('saved-views.store'), ['page' => 'students', 'name' => 'x', 'filters' => []])->assertRedirect(route('login'));
     $this->delete(route('saved-views.destroy', $view))->assertRedirect(route('login'));
 });
+
+function viewsStaffUser(string ...$permissions): User
+{
+    $user = User::factory()->create(['is_active' => true]);
+    $user->givePermissionTo($permissions);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    return $user;
+}
+
+test('a person saves staff and classes views with only each lists own filter keys', function () {
+    $user = viewsStaffUser('staff.view', 'classes.view');
+
+    $this->actingAs($user)->post(route('saved-views.store'), [
+        'page' => 'staff', 'name' => 'Active teachers',
+        'filters' => ['role' => 'subject_teacher', 'active' => '1', 'class_id' => '4', 'status' => 'active'],
+    ])->assertRedirect();
+    $this->actingAs($user)->post(route('saved-views.store'), [
+        'page' => 'classes', 'name' => 'Inactive in section',
+        'filters' => ['status' => 'inactive', 'section_id' => '2', 'role' => 'admin', 'active' => '0'],
+    ])->assertRedirect();
+
+    expect(SavedView::where('page', 'staff')->firstOrFail()->filters)->toBe(['role' => 'subject_teacher', 'active' => '1'])
+        ->and(SavedView::where('page', 'classes')->firstOrFail()->filters)->toBe(['status' => 'inactive', 'section_id' => '2']);
+});
+
+test('the staff and classes lists show only the viewers own views for that list', function () {
+    $user = viewsStaffUser('staff.view', 'classes.view');
+    $staffView = SavedView::factory()->create(['user_id' => $user->id, 'page' => 'staff', 'name' => 'Mine staff']);
+    SavedView::factory()->create(['user_id' => $user->id, 'page' => 'classes', 'name' => 'Mine classes']);
+    SavedView::factory()->create(['page' => 'staff', 'name' => 'Someone elses']);
+
+    $this->actingAs($user)->get(route('staff.index'))
+        ->assertInertia(fn ($page) => $page->has('savedViews', 1)->where('savedViews.0.id', $staffView->id));
+    $this->actingAs($user)->get(route('classes.index'))
+        ->assertInertia(fn ($page) => $page->has('savedViews', 1)->where('savedViews.0.name', 'Mine classes'));
+});
+
+test('someone who may not open the staff or classes list cannot save a view on it', function () {
+    $user = User::factory()->create(['is_active' => true]);
+
+    foreach (['staff', 'classes'] as $page) {
+        $this->actingAs($user)->post(route('saved-views.store'), [
+            'page' => $page, 'name' => 'x', 'filters' => ['status' => 'active'],
+        ])->assertForbidden();
+    }
+
+    expect(SavedView::count())->toBe(0);
+});
