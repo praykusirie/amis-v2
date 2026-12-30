@@ -1,4 +1,3 @@
-import { InlineSpinner } from '@/components/inline-spinner';
 import InputError from '@/components/input-error';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -102,8 +101,8 @@ export default function SubjectEdit({ subject }: Props) {
                             </div>
 
                             <div className="flex gap-2 pt-2">
-                                <Button type="submit" disabled={processing} className="max-md:h-11">
-                                    {processing ? <InlineSpinner label="Saving…" /> : 'Save changes'}
+                                <Button type="submit" loading={processing} loadingText="Saving…" className="max-md:h-11">
+                                    Save changes
                                 </Button>
                                 <Button variant="outline" asChild className="max-md:h-11">
                                     <Link href="/subjects">Cancel</Link>

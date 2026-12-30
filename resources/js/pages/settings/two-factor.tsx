@@ -4,7 +4,6 @@ import { FormEventHandler } from 'react';
 
 import { TextField } from '@/components/form/text-field';
 import HeadingSmall from '@/components/heading-small';
-import { InlineSpinner } from '@/components/inline-spinner';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
@@ -85,8 +84,8 @@ export default function TwoFactor({ enabled, confirmed, hasSecret }: TwoFactorPr
                                     inputMode="numeric"
                                     placeholder="000000"
                                 />
-                                <Button type="submit" disabled={confirmForm.processing} className="max-md:h-11">
-                                    {confirmForm.processing ? <InlineSpinner label="Confirming…" /> : 'Confirm'}
+                                <Button type="submit" loading={confirmForm.processing} loadingText="Confirming…" className="max-md:h-11">
+                                    Confirm
                                 </Button>
                             </form>
                         </div>

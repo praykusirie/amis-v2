@@ -378,7 +378,7 @@ function EditSheet({ row, daily, onClose }: { row: Row; daily: boolean; onClose:
                     {daily && area('assessment_notes', 'Assessment Notes')}
                     {area('reflection', daily ? 'Remarks' : 'Remarks/Reflection')}
                     <SheetFooter className="px-0">
-                        <Button type="submit" disabled={form.processing} className="max-md:h-11">
+                        <Button type="submit" loading={form.processing} loadingText="Saving…" className="max-md:h-11">
                             Save row
                         </Button>
                     </SheetFooter>

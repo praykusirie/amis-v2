@@ -1,5 +1,4 @@
 import { FormField } from '@/components/form/form-field';
-import { InlineSpinner } from '@/components/inline-spinner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
@@ -64,10 +63,8 @@ export function CardTermDialog({ open, onOpenChange, termId, sectionId, sectionN
                         >
                             <X aria-hidden /> Cancel
                         </Button>
-                        <Button type="submit" disabled={form.processing} className="max-md:h-11">
-                            {form.processing ? (
-                                <InlineSpinner label="Saving" />
-                            ) : opening ? (
+                        <Button type="submit" loading={form.processing} loadingText="Saving…" className="max-md:h-11">
+                            {opening ? (
                                 <>
                                     <LockOpen aria-hidden /> Open cards
                                 </>

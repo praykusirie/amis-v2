@@ -1,5 +1,4 @@
 import { TextField } from '@/components/form/text-field';
-import { InlineSpinner } from '@/components/inline-spinner';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { type BreadcrumbItem } from '@/types';
@@ -85,8 +84,8 @@ export default function Password() {
                         />
 
                         <div className="flex items-center gap-4">
-                            <Button disabled={processing} className="max-md:h-11">
-                                {processing ? <InlineSpinner label="Saving…" /> : 'Save password'}
+                            <Button loading={processing} loadingText="Saving…" className="max-md:h-11">
+                                Save password
                             </Button>
 
                             <Transition

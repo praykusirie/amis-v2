@@ -269,14 +269,14 @@ export function AssignByTeacher({ data }: Props) {
                     <InputError message={errors?.pairs} />
                 </section>
 
-                <Button type="submit" disabled={processing || !teacherId || !data.academicYear || result.newCount === 0} className="max-md:h-11">
-                    {processing ? (
-                        'Saving…'
-                    ) : (
-                        <>
-                            <UserPlus aria-hidden /> Save {result.newCount > 0 ? `${result.newCount} ` : ''}assignments
-                        </>
-                    )}
+                <Button
+                    type="submit"
+                    loading={processing}
+                    loadingText="Saving…"
+                    disabled={!teacherId || !data.academicYear || result.newCount === 0}
+                    className="max-md:h-11"
+                >
+                    <UserPlus aria-hidden /> Save {result.newCount > 0 ? `${result.newCount} ` : ''}assignments
                 </Button>
             </form>
         </AssignDialog>

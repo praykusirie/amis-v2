@@ -108,7 +108,12 @@ export function SavedViewsMenu({ page, views, current, onApply }: Props) {
                             onChange={(e) => form.setData('name', e.target.value)}
                             className="max-md:h-11"
                         />
-                        <Button type="submit" disabled={!hasFilters || form.processing || form.data.name.trim() === ''} className="max-md:h-11">
+                        <Button
+                            type="submit"
+                            loading={form.processing}
+                            disabled={!hasFilters || form.data.name.trim() === ''}
+                            className="max-md:h-11"
+                        >
                             Save
                         </Button>
                     </div>

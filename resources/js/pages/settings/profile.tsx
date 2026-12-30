@@ -8,7 +8,6 @@ import { TextField } from '@/components/form/text-field';
 import { useFocusFirstError } from '@/components/form/use-focus-first-error';
 import { useUnsavedChanges } from '@/components/form/use-unsaved-changes';
 import HeadingSmall from '@/components/heading-small';
-import { InlineSpinner } from '@/components/inline-spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
@@ -118,8 +117,8 @@ export default function Profile({ isStaff, staffProfile, status }: Props) {
                         )}
 
                         <div className="flex items-center gap-4">
-                            <Button disabled={processing} className="max-md:h-11">
-                                {processing ? <InlineSpinner label="Saving…" /> : 'Save changes'}
+                            <Button loading={processing} loadingText="Saving…" className="max-md:h-11">
+                                Save changes
                             </Button>
                             <Transition
                                 show={recentlySuccessful}

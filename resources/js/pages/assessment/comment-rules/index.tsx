@@ -1,6 +1,5 @@
 import { EmptyState } from '@/components/empty-state';
 import { FormField } from '@/components/form/form-field';
-import { InlineSpinner } from '@/components/inline-spinner';
 import { PageHeader } from '@/components/page-header';
 import { StatusPill } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -77,8 +76,8 @@ function RuleDialog({ scale, grade, tokens, onClose }: { scale: CommentRuleScale
                         <Button type="button" variant="outline" className="max-md:h-11" onClick={onClose} disabled={form.processing}>
                             Cancel
                         </Button>
-                        <Button type="submit" className="max-md:h-11" disabled={form.processing}>
-                            {form.processing ? <InlineSpinner label="Saving…" /> : 'Save comment'}
+                        <Button type="submit" className="max-md:h-11" loading={form.processing} loadingText="Saving…">
+                            Save comment
                         </Button>
                     </DialogFooter>
                 </form>

@@ -132,14 +132,8 @@ export default function ClassStaffIndex({ schoolClass, staff, teachers, canAssig
                                             <InputError message={errors.role} />
                                         </div>
 
-                                        <Button type="submit" disabled={processing} className="max-md:h-11">
-                                            {processing ? (
-                                                'Assigning…'
-                                            ) : (
-                                                <>
-                                                    <UserPlus aria-hidden /> Assign staff member
-                                                </>
-                                            )}
+                                        <Button type="submit" loading={processing} loadingText="Assigning…" className="max-md:h-11">
+                                            <UserPlus aria-hidden /> Assign staff member
                                         </Button>
                                     </form>
                                 </AssignDialog>

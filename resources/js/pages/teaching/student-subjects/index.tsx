@@ -184,8 +184,14 @@ export default function StudentSubjectsIndex({ schoolClass, students, optionalSu
                                             <InputError message={errors.academic_year_id} />
                                         </div>
 
-                                        <Button type="submit" disabled={processing || data.subject_ids.length === 0} className="max-md:h-11">
-                                            {processing ? 'Enrolling…' : 'Enrol student'}
+                                        <Button
+                                            type="submit"
+                                            loading={processing}
+                                            loadingText="Enrolling…"
+                                            disabled={data.subject_ids.length === 0}
+                                            className="max-md:h-11"
+                                        >
+                                            Enrol student
                                         </Button>
                                     </form>
                                 </AssignDialog>
