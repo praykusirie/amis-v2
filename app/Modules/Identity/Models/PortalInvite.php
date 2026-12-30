@@ -8,8 +8,18 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
-/** An invitation to open a portal account. Holds the keyed hash of the secret, never the secret. */
+/**
+ * An invitation to open a portal account. Holds the keyed hash of the secret, never the secret.
+ *
+ * @property Carbon $expires_at
+ * @property Carbon|null $used_at
+ * @property Carbon|null $revoked_at
+ * @property Carbon $created_at
+ * @property string $channel
+ * @property int $attempts
+ */
 class PortalInvite extends Model
 {
     /** @use HasFactory<PortalInviteFactory> */
@@ -29,7 +39,7 @@ class PortalInvite extends Model
 
     protected function casts(): array
     {
-        return ['expires_at' => 'datetime', 'used_at' => 'datetime', 'revoked_at' => 'datetime'];
+        return ['expires_at' => 'datetime', 'used_at' => 'datetime', 'revoked_at' => 'datetime', 'created_at' => 'datetime'];
     }
 
     /** Keyed hash, so a copy of the table alone cannot be used to guess a short code offline. */
