@@ -9,6 +9,7 @@ import { IconTile } from '@/components/icon-tile';
 import { ListCard } from '@/components/list-card';
 import { PageHeader } from '@/components/page-header';
 import { QuickChips } from '@/components/quick-chips';
+import { SavedViewsMenu, type SavedView } from '@/components/saved-views-menu';
 import { SectionFilter } from '@/components/section-filter';
 import { SortMenu } from '@/components/sort-menu';
 import { StatCard } from '@/components/stat-card';
@@ -32,6 +33,7 @@ import { useEffect, useMemo, useState } from 'react';
 type Status = 'all' | 'active' | 'inactive';
 
 interface Props {
+    savedViews: SavedView[];
     classes: SchoolClass[];
     sections: Pick<Section, 'id' | 'name'>[];
     filters: { section_id: number | null };
@@ -58,7 +60,7 @@ const SORT_OPTIONS = [
 /** Short code for the tile: "Year 1A" gives "1A", "Nursery" gives "N". */
 const tileCode = (name: string) => (/^Year\s+/i.test(name) ? name.replace(/^Year\s+/i, '') : name.charAt(0)).slice(0, 3).toUpperCase();
 
-export default function ClassesIndex({ classes, sections, filters, listState, counts, canManage }: Props) {
+export default function ClassesIndex({ classes, sections, filters, listState, counts, canManage, savedViews }: Props) {
     const { busy, visit } = useTableQuery('/classes', { section_id: filters.section_id, status: listState.status, q: listState.q });
     const [pending, setPending] = useState<SchoolClass | null>(null);
     const [search, setSearch] = useState(listState.q);
@@ -245,6 +247,16 @@ export default function ClassesIndex({ classes, sections, filters, listState, co
                                     </Select>
                                 </div>
                             </FilterPopover>
+                            <SavedViewsMenu
+                                page="classes"
+                                views={savedViews}
+                                current={{
+                                    ...(filters.section_id ? { section_id: String(filters.section_id) } : {}),
+                                    ...(listState.status !== 'all' ? { status: listState.status } : {}),
+                                    ...(listState.q ? { q: listState.q } : {}),
+                                }}
+                                onApply={(f) => visit({ section_id: f.section_id, status: f.status, q: f.q })}
+                            />
                             <ColumnMenu options={COLUMN_OPTIONS} shown={columnState.shown} onToggle={columnState.toggle} />
                             <div className="ml-auto flex items-center gap-2">
                                 <SortMenu options={SORT_OPTIONS} value={sort} onChange={setSort} />

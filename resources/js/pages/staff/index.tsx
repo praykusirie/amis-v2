@@ -6,6 +6,7 @@ import { ListCard } from '@/components/list-card';
 import { PageHeader } from '@/components/page-header';
 import { PersonCell } from '@/components/person-cell';
 import { QuickChips } from '@/components/quick-chips';
+import { SavedViewsMenu, type SavedView } from '@/components/saved-views-menu';
 import { StatCard } from '@/components/stat-card';
 import { StatusPill } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -23,16 +24,17 @@ import { useEffect, useState } from 'react';
 interface Props {
     staff: Paginated<StaffMember>;
     roles: string[];
-    filters: { search?: string; role?: string; active?: string; sort?: string; dir?: 'asc' | 'desc' };
+    filters: { search?: string; role?: string; active?: string; section_id?: string; sort?: string; dir?: 'asc' | 'desc' };
     counts: { all: number; active: number; inactive: number } | null;
     canManage: boolean;
     canImport: boolean;
     limited: boolean;
+    savedViews: SavedView[];
 }
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Staff', href: '/staff' }];
 
-export default function StaffIndex({ staff, roles, filters, counts, canManage, canImport, limited }: Props) {
+export default function StaffIndex({ staff, roles, filters, counts, canManage, canImport, limited, savedViews }: Props) {
     const { busy, visit } = useTableQuery('/staff', filters);
     const hasFilters = !!(filters.search || filters.role || filters.active);
     const [search, setSearch] = useState(filters.search ?? '');
@@ -158,6 +160,19 @@ export default function StaffIndex({ staff, roles, filters, counts, canManage, c
                                     </Select>
                                 </div>
                             </FilterPopover>
+                            <SavedViewsMenu
+                                page="staff"
+                                views={savedViews}
+                                current={
+                                    Object.fromEntries(Object.entries(filters).filter(([, v]) => typeof v === 'string' && v !== '')) as Record<
+                                        string,
+                                        string
+                                    >
+                                }
+                                onApply={(f) =>
+                                    visit({ search: f.search, role: f.role, active: f.active, section_id: f.section_id, sort: f.sort, dir: f.dir })
+                                }
+                            />
                         </div>
                     }
                     chips={

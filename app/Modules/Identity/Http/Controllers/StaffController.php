@@ -5,6 +5,7 @@ namespace App\Modules\Identity\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Core\Models\AuditEvent;
+use App\Modules\Core\Models\SavedView;
 use App\Modules\Core\Services\AuditService;
 use App\Modules\Identity\Actions\CreateStaffAction;
 use App\Modules\Identity\Actions\DeactivateUserAction;
@@ -99,6 +100,7 @@ class StaffController extends Controller
             'roles' => Role::orderBy('name')->pluck('name'),
             'filters' => $request->only(['search', 'role', 'active', 'section_id', 'sort', 'dir']),
             'canImport' => $request->user()->can('create', [Import::class, 'staff']),
+            'savedViews' => SavedView::where('user_id', $request->user()->id)->where('page', 'staff')->orderBy('name')->get(['id', 'name', 'filters']),
         ]);
     }
 

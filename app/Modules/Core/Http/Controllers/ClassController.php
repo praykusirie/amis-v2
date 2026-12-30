@@ -9,6 +9,7 @@ use App\Modules\Core\Actions\StoreClassAction;
 use App\Modules\Core\Actions\UpdateClassAction;
 use App\Modules\Core\Http\Requests\StoreClassRequest;
 use App\Modules\Core\Http\Requests\UpdateClassRequest;
+use App\Modules\Core\Models\SavedView;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\YearGroup;
@@ -72,6 +73,7 @@ class ClassController extends Controller
             'counts' => $counts,
             'classes' => $query->get(),
             'canManage' => $user->can('classes.manage'),
+            'savedViews' => SavedView::where('user_id', $user->id)->where('page', 'classes')->orderBy('name')->get(['id', 'name', 'filters']),
         ]);
     }
 
