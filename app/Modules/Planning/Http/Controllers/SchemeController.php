@@ -16,6 +16,7 @@ use App\Modules\Planning\Actions\SetUpSchemeAction;
 use App\Modules\Planning\Actions\SubmitSchemeAction;
 use App\Modules\Planning\Exceptions\SchemeException;
 use App\Modules\Planning\Http\Requests\SaveSchemeRowRequest;
+use App\Modules\Planning\Models\LessonPlan;
 use App\Modules\Planning\Models\SchemeRow;
 use App\Modules\Planning\Support\PlanningAccess;
 use App\Modules\Planning\Support\PlanningTerms;
@@ -42,6 +43,10 @@ class SchemeController extends Controller
         $closures = SchoolClosure::where('end_date', '>=', $term->start_date->toDateString())->where('start_date', '<=', $term->end_date->toDateString())->get(['start_date', 'end_date', 'reason']);
         $rows = SchemeRow::where(['term_id' => $term->id, 'class_id' => $class->id, 'subject_id' => $subject->id])->orderBy('week_no')->orderBy('day_no')->get();
 
+        // Lesson plans are optional: one grouped count of the ones this user may see (their own drafts and submitted ones). Never part of any missing or coverage number.
+        $lessonCounts = LessonPlan::whereIn('scheme_row_id', $rows->pluck('id'))->where(fn ($q) => $q->where('owner_id', $user->id)->orWhere('status', 'submitted'))
+            ->selectRaw('scheme_row_id, count(*) as n')->groupBy('scheme_row_id')->pluck('n', 'scheme_row_id');
+
         return Inertia::render('planning/scheme', [
             'year' => $year->year_label,
             'class' => ['id' => $class->id, 'name' => $class->display_name, 'section' => $class->yearGroup->section->name],
@@ -53,7 +58,7 @@ class SchemeController extends Controller
             'can_decide' => $access->canDecide($class),
             'copy_sources' => SchemeRow::where(['class_id' => $class->id, 'subject_id' => $subject->id])->where('term_id', '!=', $term->id)->distinct()->pluck('term_id')
                 ->map(fn ($id) => $terms->firstWhere('id', $id))->filter()->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->values()->all(),
-            'rows' => $rows->map(function (SchemeRow $r) use ($closures, $user) {
+            'rows' => $rows->map(function (SchemeRow $r) use ($closures, $user, $lessonCounts) {
                 $start = $r->week_start?->toDateString();
                 $end = $r->week_end?->toDateString() ?? $start;
                 $closure = $r->row_type === 'teaching' && $start !== null
@@ -65,6 +70,7 @@ class SchemeController extends Controller
                     'assessment_notes' => $r->assessment_notes, 'reflection' => $r->reflection,
                     'status' => $r->status, 'decision_note' => $r->decision_note, 'version' => $r->version, 'closure' => $closure,
                     'mine' => $r->owner_id === $user->id || $r->updated_by === $user->id,
+                    'lessons' => (int) ($lessonCounts[$r->id] ?? 0),
                 ];
             })->values()->all(),
         ]);

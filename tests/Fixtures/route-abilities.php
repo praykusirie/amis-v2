@@ -251,6 +251,12 @@ return [
         'planning.import.cancel' => ['kind' => 'exempt', 'reason' => 'the uploader\'s own scheme import only plus writePair; covered by SchemeImportTest'],
         'planning.rows.update' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (write), not a role; covered by Planning/SchemeAccessTest'],
         'planning.rows.reopen' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (decide), not a role; covered by Planning/SchemeAccessTest'],
+        'planning.lessons.index' => ['kind' => 'exempt', 'reason' => 'pair scope and plan owner, not a role; covered by Planning/LessonPlanTest'],
+        'planning.lessons.store' => ['kind' => 'exempt', 'reason' => 'pair scope and plan owner, not a role; covered by Planning/LessonPlanTest'],
+        'planning.lessons.show' => ['kind' => 'exempt', 'reason' => 'pair scope and plan owner, not a role; covered by Planning/LessonPlanTest'],
+        'planning.lessons.update' => ['kind' => 'exempt', 'reason' => 'pair scope and plan owner, not a role; covered by Planning/LessonPlanTest'],
+        'planning.lessons.submit' => ['kind' => 'exempt', 'reason' => 'pair scope and plan owner, not a role; covered by Planning/LessonPlanTest'],
+        'planning.lessons.reopen' => ['kind' => 'exempt', 'reason' => 'pair scope and plan owner, not a role; covered by Planning/LessonPlanTest'],
 
         // Homework (8b): the list needs planning.view; the rest are scoped by class, subject and author, not a role (HomeworkAccess)
         'homework.index' => $any('planning.view'),
