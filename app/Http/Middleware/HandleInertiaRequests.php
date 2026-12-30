@@ -6,6 +6,7 @@ use App\Modules\Core\Actions\ListCurrentTermLabelsAction;
 use App\Modules\Core\Support\AllowedNavigation;
 use App\Modules\Identity\Models\Guardian;
 use App\Modules\Identity\Services\EffectivePermissionService;
+use App\Modules\Portal\Support\PortalShell;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -50,9 +51,11 @@ class HandleInertiaRequests extends Middleware
                 'is_guardian' => fn () => $request->user() !== null && Guardian::where('user_id', $request->user()->id)->exists(),
             ],
             // Menu entries to leave out although the permission allows the page; see AllowedNavigation. Never a security check.
-            'navigation' => fn () => ['denied' => $this->deniedNavigation($request)],
+            'navigation' => fn () => ['denied' => $this->portalOnly($request) ? [] : $this->deniedNavigation($request)],
             // Read-only text for the top bar; the year and term are never chosen by the user.
-            'schoolTerms' => fn () => $request->user() ? app(ListCurrentTermLabelsAction::class)->execute() : [],
+            'schoolTerms' => fn () => $request->user() ? ($this->portalOnly($request) ? PortalShell::terms($request, $request->user()) : app(ListCurrentTermLabelsAction::class)->execute()) : [],
+            // The portal header only: the school name, on portal pages.
+            'portalSchool' => fn () => $request->user() !== null && $request->is('portal', 'portal/*') ? PortalShell::schoolName() : null,
             'flash' => [
                 'message' => fn () => $request->session()->get('message'),
                 'status' => fn () => $request->session()->get('status'),
@@ -64,6 +67,12 @@ class HandleInertiaRequests extends Middleware
                 'error' => fn () => $request->session()->get('error'),
             ],
         ]);
+    }
+
+    /** A parent-only account (same definition as EnsurePortalOnlyUser): it gets no staff menu data. */
+    private function portalOnly(Request $request): bool
+    {
+        return $request->user()?->isPortalOnly() === true;
     }
 
     /**
