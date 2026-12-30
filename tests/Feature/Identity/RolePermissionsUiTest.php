@@ -285,7 +285,11 @@ class RolePermissionsUiTest extends TestCase
         foreach ([$superAdmin, $admin, $head, $teacherWithOverride, $parent] as $user) {
             app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-            $response = $this->actingAs($user)->get('/dashboard');
+            // A parent-only account is sent to the portal on purpose (7a-2); its shared props are read there.
+            if ($user->hasRole('parent')) {
+                $this->actingAs($user)->get('/dashboard')->assertRedirect(route('portal.home'));
+            }
+            $response = $this->actingAs($user)->get($user->hasRole('parent') ? route('portal.home') : '/dashboard');
             $response->assertOk();
 
             $shared = $response->viewData('page')['props']['auth']['abilities'] ?? [];

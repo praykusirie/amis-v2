@@ -21,8 +21,8 @@ class EnsurePortalOnlyUser
         'password.confirm', 'password.confirm.store', 'two-factor.*',
     ];
 
-    /** Where a parent lands after sign-in. Becomes the portal home in 7a-2. */
-    public const LANDING = 'parent.report-cards.index';
+    /** Where a parent lands after sign-in, and on / and /dashboard. */
+    public const LANDING = 'portal.home';
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -34,8 +34,7 @@ class EnsurePortalOnlyUser
         }
 
         $name = (string) $route->getName();
-        // The dashboard stays reachable (it shows a parent nothing staff-only); the bare address goes to the portal.
-        if ($name === 'home') {
+        if (in_array($name, ['home', 'dashboard'], true)) {
             return redirect()->route(self::LANDING);
         }
         // `settings` is an unnamed redirect to the profile page.
