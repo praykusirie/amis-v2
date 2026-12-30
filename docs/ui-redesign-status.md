@@ -132,3 +132,9 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 - PR A: one summary bar (`components/assessment/grid-summary-bar.tsx`) replaces the three number cards on marks, CPA and skills; marks column headers say "0 to 100 · counts 25%" (`max` from the one `MarkInput::MAX` constant the server enforces, `weight` from the scheme; the 25/25/50 are weights, not the entry range); the error text sits above the grid; Esc puts back the last saved mark (reducer action `revert`, sends nothing); calculated columns show a dash until every mark of the row is in (`isRowComplete`).
 - Not changed: saving, versions, the locked-pupil chip and 423 message, MarkAccess, scheme data, keyboard flow.
 - Next: PR B (density switch, lighter cell look), PR C (phone cards), PR D (left and right arrows), each after the owner has tested the one before.
+
+## 2026-12-30: marks entry inputs, PR B (density and cell look)
+- Owner (2026-12-30): build B, C and D now, no waiting for two weeks of live use; main agent agrees with safeguards (small revertable PRs, bad-mark verdicts unchanged, caret rule for arrows, 40 pupils at 375 px for phone cards).
+- PR B: Comfortable | Compact switch on the marks grid (`components/assessment/grid-density-toggle.tsx`, `lib/grid-density.ts`; comfortable is the default and today's size; compact only from tablet width up, remembered on the device in localStorage `grid-density`); lighter cell look (tinted cell, border on hover, the dark double focus ring unchanged). Compact rows are 49 px instead of 69 px and hide the per-row progress bar. Saving, locks, scheme data and the server's mark checks are untouched (SaveMarksTest already covers 101, negative, ABS, letters, 1e3, blank).
+- Next: PR C (phone cards), PR D (left and right arrows only when the caret is at the edge of the text).
+
