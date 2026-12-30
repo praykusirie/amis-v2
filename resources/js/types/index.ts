@@ -30,14 +30,21 @@ export interface SharedData {
     auth: Auth;
     /** Menu entries the server says have nothing for this person (route names); the menu only, never the security. */
     navigation?: { denied: string[] };
-    flash: { message: string | null; status: string | null; error: string | null; approval?: Record<string, unknown> | null; portal_invite?: { code: string; expires_at: string } | null };
+    flash: {
+        message: string | null;
+        status: string | null;
+        error: string | null;
+        approval?: Record<string, unknown> | null;
+        portal_invite?: { code: string; expires_at: string } | null;
+    };
     [key: string]: unknown;
 }
 
 export interface User {
     id: number;
     name: string;
-    email: string;
+    /** Null for a parent who signs in by phone only. */
+    email: string | null;
     email_verified_at: string | null;
     avatar?: string;
     /** Staff lists only: a plain flag for the avatar; the file path is never sent. */
@@ -171,6 +178,8 @@ export interface GuardianMatch {
     name: string;
     masked_phone: string | null;
     masked_email: string | null;
+    /** The guardian already has a portal account, so a link shows this child to them at once. */
+    can_sign_in?: boolean;
 }
 
 export interface GuardianPivot {

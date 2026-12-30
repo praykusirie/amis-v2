@@ -93,7 +93,15 @@ export default function Profile({ isStaff, staffProfile, status }: Props) {
                         />
 
                         <FormField id="email" label="Email address" helper="Email can only be changed by an administrator.">
-                            <Input type="email" value={auth.user.email} readOnly disabled autoComplete="username" className="max-md:h-11" />
+                            <Input
+                                type="email"
+                                value={auth.user.email ?? ''}
+                                placeholder="No email on file"
+                                readOnly
+                                disabled
+                                autoComplete="username"
+                                className="max-md:h-11"
+                            />
                         </FormField>
 
                         {isStaff && (

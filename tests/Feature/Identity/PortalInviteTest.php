@@ -163,9 +163,9 @@ it('confines a parent-only account to the portal routes', function () {
     $this->actingAs($parent)->get('/')->assertRedirect(route('parent.report-cards.index'));
     $this->actingAs($parent)->get(route('parent.report-cards.index'))->assertOk();
     $this->actingAs($parent)->get(route('password.edit'))->assertOk();
-    $this->actingAs($parent)->get(route('students.index'))->assertForbidden();
-    $this->actingAs($parent)->get(route('search.index'))->assertForbidden();
-    $this->actingAs($parent)->get(route('portal-access.index'))->assertForbidden();
+    $this->actingAs($parent)->get(route('students.index'))->assertNotFound();
+    $this->actingAs($parent)->get(route('search.index'))->assertNotFound();
+    $this->actingAs($parent)->get(route('portal-access.index'))->assertNotFound();
 });
 
 it('does not confine a staff member who is also a guardian', function () {
@@ -184,4 +184,85 @@ it('records a trail when a child is linked to a guardian who can already sign in
     app(LinkGuardianAction::class)->execute($world->student, $world->guardian->fresh(), [], $admin);
 
     expect(AuditEvent::where('action', 'portal.child_linked')->count())->toBe(1);
+});
+
+it('never sends from a real mailer outside production, nor to a placeholder address in production', function () {
+    [$world, $admin] = portalWorld();
+    Notification::fake();
+    config(['portal.invite_email' => true, 'mail.default' => 'smtp']);
+
+    expect(fn () => app(IssuePortalInviteAction::class)->execute($world->guardian, 'email', $admin))->toThrow(Exception::class, 'not sent from this environment');
+
+    app()->detectEnvironment(fn () => 'production');
+    expect(fn () => app(IssuePortalInviteAction::class)->execute($world->guardian, 'email', $admin))->toThrow(Exception::class, 'placeholder');
+
+    Notification::assertNothingSent();
+    expect(PortalInvite::count())->toBe(0);
+});
+
+it('revokes the invitation and says so when the email cannot be sent', function () {
+    [$world, $admin] = portalWorld();
+    config(['portal.invite_email' => true]);
+    Notification::shouldReceive('route')->andThrow(new RuntimeException('smtp down'));
+
+    expect(fn () => app(IssuePortalInviteAction::class)->execute($world->guardian, 'email', $admin))->toThrow(Exception::class, 'could not be sent');
+
+    $invite = PortalInvite::firstOrFail();
+    expect($invite->revoked_reason)->toBe('send_failed')->and(PortalInvite::open()->count())->toBe(0);
+});
+
+it('keeps the activation pages out of caches and out of the Referer header', function () {
+    $this->get(route('portal.activate.link', 'sometoken'))
+        ->assertHeader('Referrer-Policy', 'no-referrer')
+        ->assertHeader('Cache-Control', 'no-store, private');
+    $this->post(route('portal.activate.store'), ['identifier' => '0712000111', 'code' => 'WRONGCODE', 'password' => 'Secret123x', 'password_confirmation' => 'Secret123x'])
+        ->assertHeader('Referrer-Policy', 'no-referrer')
+        ->assertHeader('Cache-Control', 'no-store, private');
+});
+
+it('never creates an account from a failed, revoked or already used invitation, and a second accept makes no second user', function () {
+    [$world, $admin] = portalWorld();
+    $body = fn (string $code, string $pw = 'Secret123x') => ['identifier' => '0712000111', 'code' => $code, 'password' => $pw, 'password_confirmation' => $pw];
+
+    $revoked = issueCode($world->guardian, $admin);
+    PortalInvite::query()->update(['revoked_at' => now(), 'revoked_reason' => 'cancelled']);
+    $this->post(route('portal.activate.store'), $body($revoked))->assertSessionHasErrors('code');
+    $this->post(route('portal.activate.store'), $body('WRONGCODE'))->assertSessionHasErrors('code');
+    expect(User::where('login_phone', '+255712000111')->count())->toBe(0);
+
+    $code = issueCode($world->guardian, $admin);
+    $this->post(route('portal.activate.store'), $body($code))->assertRedirect();
+    auth()->logout();
+    $this->post(route('portal.activate.store'), $body($code, 'Another456y'))->assertSessionHasErrors('code');
+    expect(User::where('login_phone', '+255712000111')->count())->toBe(1);
+});
+
+it('lets a parent-only account without an email open its allowed pages', function () {
+    $parent = User::factory()->create(['email' => null]);
+    $parent->forceFill(['login_phone' => '+255712000111'])->save();
+    $parent->assignRole('parent');
+
+    foreach (['parent.report-cards.index', 'profile.edit', 'password.edit', 'two-factor.index', 'appearance'] as $name) {
+        $this->actingAs($parent)->get(route($name))->assertOk();
+    }
+    $this->actingAs($parent)->patch(route('profile.update'), ['name' => 'Pat Doe'])->assertSessionHasNoErrors();
+    expect($parent->fresh()->email)->toBeNull();
+});
+
+it('answers a parent-only account with 404 on a staff read and 403 on a write, including partial reloads', function () {
+    $parent = User::factory()->create();
+    $parent->assignRole('parent');
+    $world = new World('primary');
+
+    $this->actingAs($parent)->get(route('students.index'))->assertNotFound();
+    $this->actingAs($parent)->get(route('students.show', $world->student))->assertNotFound();
+    $this->actingAs($parent)->get(route('search.index', ['q' => 'a']))->assertNotFound();
+    $this->actingAs($parent)->get(route('reports.exports.index'))->assertNotFound();
+    $this->actingAs($parent)->get(route('students.photo', $world->student))->assertNotFound();
+    $this->actingAs($parent)->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => '', 'X-Inertia-Partial-Component' => 'students/index', 'X-Inertia-Partial-Data' => 'students'])
+        ->get(route('students.index'))->assertStatus(404);
+
+    $this->actingAs($parent)->delete(route('profile.photo.destroy'))->assertForbidden();
+    $this->actingAs($parent)->post(route('students.photo.update', $world->student))->assertForbidden();
+    $this->actingAs($parent)->post(route('guardians.portal-invites.store', $world->guardian), ['channel' => 'code'])->assertForbidden();
 });

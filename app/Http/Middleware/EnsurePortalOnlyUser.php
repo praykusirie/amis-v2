@@ -42,6 +42,7 @@ class EnsurePortalOnlyUser
             return $next($request);
         }
 
-        abort(403);
+        // A staff page that a parent guesses should look absent (404); a write is plainly refused (403).
+        abort($request->isMethodSafe() ? 404 : 403);
     }
 }

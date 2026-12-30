@@ -57,6 +57,9 @@ class IssuePortalInviteAction
             if ($channel === 'email' && $email === null) {
                 throw new PortalInviteException('This person has no valid email address. Create an activation code instead.');
             }
+            if ($channel === 'email') {
+                $this->assertSafeToEmail($email);
+            }
 
             $taken = User::query()->where(fn ($q) => $q
                 ->when($email !== null, fn ($w) => $w->orWhere('email', $email))
@@ -108,6 +111,20 @@ class IssuePortalInviteAction
         }
 
         return $result;
+    }
+
+    /** A real mailer is allowed only in production, and never for a placeholder address. */
+    private function assertSafeToEmail(string $email): void
+    {
+        if (in_array(config('mail.default'), ['log', 'array'], true)) {
+            return;
+        }
+        if (! app()->isProduction()) {
+            throw new PortalInviteException('Email is not sent from this environment. Create an activation code instead.');
+        }
+        if (preg_match('/(\\.(test|example|invalid|localhost)|@example\\.(com|org|net))$/i', $email)) {
+            throw new PortalInviteException('This email address is a placeholder. Create an activation code instead.');
+        }
     }
 
     private function code(): string

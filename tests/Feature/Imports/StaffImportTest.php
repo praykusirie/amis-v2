@@ -718,3 +718,25 @@ test('staff_validate_payload_has_email_name_and_roles', function () {
         ->and($row->payload)->toHaveKey('full_name')
         ->and($row->payload)->toHaveKey('roles');
 });
+
+test('staff_import_still_requires_an_email', function () {
+    $actor = adminUser();
+    makeActiveYear();
+
+    $csv = "full_name,email,role,sections\n";
+    $csv .= "No Email Teacher,,homeroom_teacher,primary\n";
+
+    $import = Import::factory()->create([
+        'type' => 'staff',
+        'user_id' => $actor->id,
+        'stored_path' => 'imports/staff.csv',
+        'options' => ['send_now' => false, 'update_roles' => false],
+    ]);
+    Storage::disk('private')->put('imports/staff.csv', $csv);
+
+    (new ValidateStaffImportJob($import->id, $actor->id))->handle();
+
+    $row = $import->rows()->first();
+    expect($row->status)->toBe('error')
+        ->and(json_encode($row->messages))->toContain('Email is required');
+});

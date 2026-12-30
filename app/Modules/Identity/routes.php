@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\NoStoreNoReferrer;
 use App\Modules\Identity\Http\Controllers\GuardianController;
 use App\Modules\Identity\Http\Controllers\GuardianStudentController;
 use App\Modules\Identity\Http\Controllers\PortalActivationController;
@@ -12,7 +13,7 @@ use App\Modules\Identity\Http\Controllers\UserRoleController;
 use Illuminate\Support\Facades\Route;
 
 // The page where a parent opens their account (guests only). Throttled; every refusal reads the same.
-Route::middleware(['web', 'guest'])->group(function () {
+Route::middleware(['web', 'guest', NoStoreNoReferrer::class])->group(function () {
     Route::get('portal/activate', [PortalActivationController::class, 'create'])->name('portal.activate');
     Route::get('portal/activate/{token}', [PortalActivationController::class, 'link'])->name('portal.activate.link');
     Route::post('portal/activate', [PortalActivationController::class, 'store'])->middleware('throttle:portal-activation')->name('portal.activate.store');

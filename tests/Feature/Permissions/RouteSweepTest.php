@@ -123,27 +123,29 @@ function sweepRoutesFor(string $label, callable $expectation, ?string $role, arr
 dataset('sweep roles', fn () => collect(Matrix::roles())->mapWithKeys(fn ($r) => [$r => [$r]])->all());
 
 /** The status rule for one route and one role, from the fixtures. Returns null when the response is as expected. */
-function sweepVerdict(string $role, string $name, array $spec, $response): ?string
+function sweepVerdict(string $role, string $name, array $spec, $response, ?string $method = null): ?string
 {
     $status = $response->getStatusCode();
+    // The parent-only middleware answers a read with 404 and a write with 403.
+    $refusal = $role === 'parent' && in_array($method, ['GET', 'HEAD'], true) ? 404 : 403;
     if (str_contains((string) $response->headers->get('Location'), '/login')) {
         return 'redirected to login';
     }
     if ($spec['kind'] === 'self') {
         $refused = in_array($role, $spec['refused_roles'] ?? [], true);
 
-        return $refused ? ($status === 403 ? null : 'must be 403') : (in_array($status, [401, 403], true) ? 'self-service route refused' : null);
+        return $refused ? ($status === $refusal ? null : 'must be '.$refusal) : (in_array($status, [401, 403], true) ? 'self-service route refused' : null);
     }
     if (in_array($role, Sweep::allowedRoles($spec), true)) {
         return in_array($status, [401, 403], true) ? 'must be allowed' : null;
     }
     $pinned = Sweep::map()['known_divergences'][$name]['denied'] ?? null;
 
-    return $status === ($pinned ?? 403) ? null : 'must be exactly '.($pinned ?? 403);
+    return $status === ($pinned ?? $refusal) ? null : 'must be exactly '.($pinned ?? $refusal);
 }
 
 it('refuses a role without the ability and lets a role with it through', function (string $role) {
-    $errors = sweepRoutesFor($role, fn (string $name, $route, array $spec, $response) => sweepVerdict($role, $name, $spec, $response), $role, ['self' => in_array($role, ['super_admin', 'admin', 'parent'], true)]);
+    $errors = sweepRoutesFor($role, fn (string $name, $route, array $spec, $response) => sweepVerdict($role, $name, $spec, $response, Sweep::method($route)), $role, ['self' => in_array($role, ['super_admin', 'admin', 'parent'], true)]);
 
     expect($errors)->toBe([]);
 })->with('sweep roles');

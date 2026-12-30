@@ -67,6 +67,7 @@ class GuardianController extends Controller
                     'name' => $e->getMatchName(),
                     'masked_phone' => $e->getMaskedPhone(),
                     'masked_email' => $e->getMaskedEmail(),
+                    'can_sign_in' => Guardian::whereKey($e->getMatchId())->whereNotNull('user_id')->exists(),
                 ]);
         }
 
