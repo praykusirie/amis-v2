@@ -192,7 +192,7 @@ class PortalAccessTest extends TestCase
         }
 
         $res = $this->actingAs($parent)->get(route('portal.child.photo', $mine->id))->assertOk();
-        $this->assertSame('private, no-store', $res->headers->get('Cache-Control'));
+        $this->assertTrue($res->headers->hasCacheControlDirective('private') && $res->headers->hasCacheControlDirective('no-store'));
         $this->assertSame('nosniff', $res->headers->get('X-Content-Type-Options'));
         $this->actingAs($parent)->get(route('portal.child.photo', $other->id))->assertNotFound();
         $mine->update(['photo_path' => null]);
@@ -207,7 +207,7 @@ class PortalAccessTest extends TestCase
         $parent = $this->parentOf([$mine]);
 
         foreach (['portal.home' => [], 'portal.child' => [$mine->id], 'portal.child.reports' => [$mine->id], 'portal.child.results' => [$mine->id], 'portal.child.photo' => [$mine->id]] as $name => $args) {
-            $this->actingAs($parent)->get(route($name, $args))->assertOk()->assertHeader('Cache-Control', 'private, no-store');
+            $this->actingAs($parent)->get(route($name, $args))->assertOk()->assertHeader('Cache-Control', 'no-store, private'); // Symfony orders the directives alphabetically
         }
     }
 
