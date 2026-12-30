@@ -1,5 +1,5 @@
 import { DataTable, type Column } from '@/components/data-table/data-table';
-import { RowActions } from '@/components/data-table/row-actions';
+import { IconRowActions } from '@/components/data-table/icon-row-actions';
 import { ListCard } from '@/components/list-card';
 import { PageHeader } from '@/components/page-header';
 import { QuickChips } from '@/components/quick-chips';
@@ -8,7 +8,7 @@ import { StatusPill } from '@/components/status-pill';
 import { useTableQuery } from '@/hooks/use-table-query';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Paginated } from '@/types';
-import { Head, router } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { Clock, KeyRound, MailCheck, UserCheck, Users } from 'lucide-react';
 
 type State = 'none' | 'invited' | 'never' | 'active';
@@ -96,9 +96,9 @@ export default function PortalAccessIndex({ guardians, counts, filters }: Props)
                         pagination={guardians}
                         noun="guardians"
                         actions={(r) => (
-                            <RowActions
+                            <IconRowActions
                                 label={r.name}
-                                actions={[{ label: 'Open access', icon: KeyRound, onSelect: () => router.get(`/guardians/${r.id}/edit`) }]}
+                                actions={[{ label: 'Open access', icon: KeyRound, href: `/guardians/${r.id}/edit`, primary: true }]}
                             />
                         )}
                         mobileCard={(r) => (
