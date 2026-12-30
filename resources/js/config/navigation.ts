@@ -9,6 +9,7 @@ import {
     CalendarDays,
     CalendarOff,
     ChartColumn,
+    ClipboardCheck,
     ClipboardList,
     FileDown,
     FileSpreadsheet,
@@ -199,6 +200,13 @@ export const navigation: AppNavGroup[] = [
                 icon: NotebookPen,
                 permission: 'planning.view',
                 keywords: ['planning', 'scheme', 'lesson', 'syllabus', 'weekly plan'],
+            },
+            {
+                title: 'Planning overview',
+                routeName: 'planning.overview',
+                icon: ClipboardCheck,
+                permission: 'planning.approve',
+                keywords: ['planning', 'missing', 'coverage', 'schemes', 'heads', 'overview'],
             },
             {
                 title: 'Homework',

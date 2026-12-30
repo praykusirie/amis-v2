@@ -1,12 +1,14 @@
 <?php
 
 use App\Modules\Planning\Http\Controllers\PlanningController;
+use App\Modules\Planning\Http\Controllers\PlanningOverviewController;
 use App\Modules\Planning\Http\Controllers\SchemeController;
 use App\Modules\Planning\Http\Controllers\SchemeImportController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth'])->prefix('planning')->name('planning.')->group(function () {
     Route::get('/', [PlanningController::class, 'index'])->name('index');
+    Route::get('overview', [PlanningOverviewController::class, 'index'])->name('overview');
     Route::get('schemes/{class}/{subject}', [SchemeController::class, 'show'])->whereNumber(['class', 'subject'])->name('schemes.show');
     Route::post('schemes/{class}/{subject}/setup', [SchemeController::class, 'setup'])->whereNumber(['class', 'subject'])->middleware('throttle:30,1')->name('schemes.setup');
     Route::post('schemes/{class}/{subject}/submit', [SchemeController::class, 'submit'])->whereNumber(['class', 'subject'])->middleware('throttle:30,1')->name('schemes.submit');

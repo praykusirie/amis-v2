@@ -3,6 +3,7 @@
 namespace App\Modules\Planning\Policies;
 
 use App\Models\User;
+use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Subject;
 use App\Modules\Core\Models\Term;
@@ -18,6 +19,14 @@ class SchemeRowPolicy
     public function viewAny(User $user): bool
     {
         return $user->is_active && $user->can('planning.view');
+    }
+
+    /** The leaders' Planning overview: anyone who may decide in at least one class of the current year. */
+    public function overview(User $user): bool
+    {
+        $year = AcademicYear::where('is_current', true)->first();
+
+        return $year !== null && $this->viewAny($user) && PlanningAccess::for($user, $year->id)->decidesAnywhere();
     }
 
     public function viewPair(User $user, SchoolClass $class, Subject $subject, Term $term): bool
