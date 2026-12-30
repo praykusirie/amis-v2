@@ -27,7 +27,7 @@ function readStoredGroups(): Record<string, boolean> {
 }
 
 /** Icon in a small rounded tile: visible at rest, brand red when its page is active. */
-function NavIcon({ icon: Icon }: { icon: LucideIcon }) {
+export function NavIcon({ icon: Icon }: { icon: LucideIcon }) {
     return (
         <span
             aria-hidden="true"

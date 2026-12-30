@@ -48,6 +48,7 @@ class HandleInertiaRequests extends Middleware
                     ? app(EffectivePermissionService::class)->effectiveAbilities($request->user())
                     : [],
                 // Only for the "My children's report cards" menu entry; every route is still checked on the server.
+                'portal_only' => $request->user()?->isPortalOnly() === true,
                 'is_guardian' => fn () => $request->user() !== null && Guardian::where('user_id', $request->user()->id)->exists(),
             ],
             // Menu entries to leave out although the permission allows the page; see AllowedNavigation. Never a security check.
