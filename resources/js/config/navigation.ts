@@ -200,6 +200,13 @@ export const navigation: AppNavGroup[] = [
                 permission: 'planning.view',
                 keywords: ['planning', 'scheme', 'lesson', 'syllabus', 'weekly plan'],
             },
+            {
+                title: 'Homework',
+                routeName: 'homework.index',
+                icon: BookOpen,
+                permission: 'planning.view',
+                keywords: ['homework', 'worksheet', 'assignment', 'files', 'upload'],
+            },
         ],
     },
     {
