@@ -9,7 +9,12 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int|null $children_count Set by withCount(['students as children' => ...]) on the portal access list.
+ * @property bool|null $invited Set by withExists(['invites as invited' => ...]) on the portal access list.
+ */
 class Guardian extends Model
 {
     /** @use HasFactory<GuardianFactory> */
@@ -50,6 +55,12 @@ class Guardian extends Model
     public function portalUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /** @return HasMany<PortalInvite, $this> */
+    public function invites(): HasMany
+    {
+        return $this->hasMany(PortalInvite::class);
     }
 
     /** @return BelongsTo<User, $this> */

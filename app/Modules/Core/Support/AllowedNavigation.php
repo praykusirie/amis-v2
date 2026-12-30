@@ -37,6 +37,9 @@ class AllowedNavigation
         if (! $leader) {
             array_push($denied, 'classes.index', 'reports.teaching');
         }
+        if (! $user->can('parents.manage')) {
+            $denied[] = 'portal-access.index';
+        }
         if (! $user->can('reports.templates.manage')) {
             $denied[] = 'reports.branding.index';
         }

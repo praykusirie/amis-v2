@@ -184,6 +184,14 @@ export function GuardiansTab({ student, canManageGuardians, guardianMatch, onSav
                                     <AlertTitle>A guardian named {guardianMatch.name} is already in the system</AlertTitle>
                                     <AlertDescription>Contact on file: {guardianMatch.masked_phone ?? guardianMatch.masked_email}</AlertDescription>
                                 </Alert>
+                                {guardianMatch.can_sign_in && (
+                                    <Alert>
+                                        <AlertTitle>This parent can already sign in</AlertTitle>
+                                        <AlertDescription>
+                                            They will see this child in the parent portal at once if you link this record.
+                                        </AlertDescription>
+                                    </Alert>
+                                )}
                                 <TextField
                                     id="link_relation"
                                     label="Relation"

@@ -233,6 +233,17 @@ class StaffTest extends TestCase
         Notification::assertSentTo($newUser, ResetPassword::class);
     }
 
+    public function test_staff_creation_still_requires_an_email(): void
+    {
+        $this->actingAs($this->admin())->post(route('staff.store'), [
+            'name' => 'No Email Teacher',
+            'role' => 'subject_teacher',
+            'employment_type' => 'full_time',
+        ])->assertSessionHasErrors('email');
+
+        $this->assertDatabaseMissing('users', ['name' => 'No Email Teacher']);
+    }
+
     public function test_resend_set_password_sends_notification(): void
     {
         Notification::fake();

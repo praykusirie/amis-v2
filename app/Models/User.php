@@ -14,11 +14,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
  * @property-read bool|null $has_photo Set by scopeWithHasPhoto(); true when the staff profile holds a photo.
+ * @property Carbon|null $last_login_at
  */
 class User extends Authenticatable
 {
@@ -55,6 +57,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'last_login_at' => 'datetime',
         ];
     }
 
@@ -82,6 +85,14 @@ class User extends Authenticatable
         }
 
         return $this->sections();
+    }
+
+    /** A parent-only account: its one role is `parent`. It sees the portal and nothing else (EnsurePortalOnlyUser). */
+    public function isPortalOnly(): bool
+    {
+        $roles = $this->getRoleNames();
+
+        return $roles->count() === 1 && $roles->first() === 'parent';
     }
 
     /** @return HasMany<UserPermissionRevoke, $this> */

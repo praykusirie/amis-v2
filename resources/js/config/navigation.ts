@@ -13,6 +13,7 @@ import {
     FileDown,
     FileSpreadsheet,
     GraduationCap,
+    KeyRound,
     LayoutGrid,
     ListChecks,
     MessageSquareText,
@@ -75,6 +76,13 @@ export const navigation: AppNavGroup[] = [
                 icon: GraduationCap,
                 permission: 'students.view',
                 keywords: ['pupils', 'learners', 'enrolment'],
+            },
+            {
+                title: 'Parent portal access',
+                routeName: 'portal-access.index',
+                icon: KeyRound,
+                permission: 'parents.manage',
+                keywords: ['parents', 'guardians', 'invite', 'activation', 'code', 'login'],
             },
             {
                 title: 'Withdrawal requests',

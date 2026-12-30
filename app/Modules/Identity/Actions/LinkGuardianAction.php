@@ -35,6 +35,11 @@ class LinkGuardianAction
                 null,
                 ['guardian_id' => $guardian->id, 'student_id' => $student->id] + $pivotData,
             );
+
+            // A guardian who can already sign in sees this pupil at once: leave a trail of it.
+            if ($guardian->user_id !== null) {
+                AuditService::log($actor, 'portal.child_linked', 'guardian', $guardian->id, null, ['student_id' => $student->id, 'user_id' => $guardian->user_id]);
+            }
         });
     }
 }

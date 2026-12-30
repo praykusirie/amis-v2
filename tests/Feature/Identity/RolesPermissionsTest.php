@@ -286,6 +286,7 @@ class RolesPermissionsTest extends TestCase
                 'classes.view',
                 'guardians.manage', 'guardians.view',
                 'level_terms.view',
+                'parents.manage',
                 'sections.view',
                 'students.add', 'students.edit', 'students.photo', 'students.view',
                 'terms.view',

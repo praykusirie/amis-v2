@@ -58,6 +58,8 @@ class HandleInertiaRequests extends Middleware
                 'status' => fn () => $request->session()->get('status'),
                 // Counts of the last approve, publish or reverse (ids and numbers only): the screen reads "N remaining" from it.
                 'approval' => fn () => $request->session()->get('approval'),
+                // A one-time activation code for staff to hand over: shown once, never stored.
+                'portal_invite' => fn () => $request->session()->get('portal_invite'),
                 // Plain, user-safe text only: never pass exception messages through here.
                 'error' => fn () => $request->session()->get('error'),
             ],

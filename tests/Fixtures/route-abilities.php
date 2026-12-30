@@ -20,6 +20,7 @@ $ability = fn (string $kind, array|string $abilities, array $extra = []) => [
 $any = fn (array|string $a, array $extra = []) => $ability('any', $a, $extra);
 $all = fn (array|string $a, array $extra = []) => $ability('all', $a, $extra);
 $self = ['kind' => 'self'];
+$parentRefused = ['kind' => 'self', 'refused_roles' => ['parent'], 'reason' => 'parent-only accounts are limited to the portal routes (EnsurePortalOnlyUser)'];
 $public = ['kind' => 'public'];
 
 return [
@@ -36,13 +37,15 @@ return [
         'verification.verify' => ['kind' => 'exempt', 'reason' => 'signed URL; covered by Auth/EmailVerificationTest'],
 
         // self-service (any signed-in user)
-        'dashboard' => $self, 'search.index' => $self, 'logout' => $self, 'verification.notice' => $self, 'verification.send' => $self,
+        // A parent-only account may use only the routes EnsurePortalOnlyUser allows; the others below refuse the parent role with 403.
+        'dashboard' => $self, 'logout' => $self,
+        'search.index' => $parentRefused, 'verification.notice' => $parentRefused, 'verification.send' => $parentRefused,
         'password.confirm' => $self, 'password.confirm.store' => $self,
         'appearance' => $self, 'password.edit' => $self, 'password.update' => $self,
-        'profile.edit' => $self, 'profile.update' => $self, 'profile.photo.update' => $self, 'profile.photo.destroy' => $self,
+        'profile.edit' => $self, 'profile.update' => $self, 'profile.photo.update' => $parentRefused, 'profile.photo.destroy' => $parentRefused,
         'two-factor.index' => $self, 'two-factor.enable' => $self, 'two-factor.disable' => ['kind' => 'self', 'refused_roles' => ['super_admin', 'admin'], 'reason' => 'design §8: 2FA is mandatory for admin and super_admin'], 'two-factor.confirm' => $self,
         'two-factor.qr-code' => $self, 'two-factor.recovery-codes' => $self, 'two-factor.recovery-codes.regenerate' => $self,
-        'imports.template.students' => $self, // header-only CSV, no student data
+        'imports.template.students' => $parentRefused, // header-only CSV, no student data
 
         // academic years and terms
         'academic-years.index' => $ability('roles', ['super_admin', 'admin', 'head_of_primary', 'head_of_secondary', 'deputy_lower_secondary', 'deputy_upper_secondary']), // admins, and the heads and deputies who open and close their level's terms,
@@ -210,6 +213,12 @@ return [
         'guardians.store' => $any('guardians.manage', ['body' => ['full_name' => 'Pat Doe', 'preferred_channel' => 'sms', 'student_id' => '@student.id', 'relation' => 'Aunt']]),
         'guardians.edit' => $any('guardians.manage'),
         'guardians.update' => $any('guardians.manage', ['body' => ['full_name' => 'Pat Doe', 'preferred_channel' => 'sms']]),
+        // Portal access (7a-1): both rights are needed, link-to-staff is admin only. Guest activation routes are public.
+        'portal-access.index' => $any('parents.manage'),
+        'guardians.portal-invites.store' => $all(['guardians.manage', 'parents.manage'], ['body' => ['channel' => 'code']]),
+        'guardians.portal-invites.destroy' => $all(['guardians.manage', 'parents.manage']),
+        'guardians.portal-link-staff' => $ability('roles', ['super_admin', 'admin']),
+        'portal.activate' => $public, 'portal.activate.link' => $public, 'portal.activate.store' => $public,
 
         // imports: view/cancel are owner-or-admin on someone else's import; commit is uploader-only
         'imports.students.create' => $all(['students.add', 'guardians.manage']),

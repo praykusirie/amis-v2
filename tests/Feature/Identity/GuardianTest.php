@@ -166,6 +166,19 @@ test('store returns redirect with guardian_match flash when phone matches existi
     expect(Guardian::count())->toBe(1); // no second guardian created
 });
 
+test('the match warning says when the existing guardian can already sign in', function () {
+    $existing = Guardian::factory()->create(['phone' => '0712345678', 'phone_e164' => '+255712345678']);
+    $actor = managerUser();
+    $body = ['full_name' => 'Jane Doe', 'phone' => '0712345678', 'preferred_channel' => 'sms'];
+
+    $this->actingAs($actor)->post('/guardians', $body);
+    expect(session('guardian_match')['can_sign_in'])->toBeFalse();
+
+    $existing->update(['user_id' => User::factory()->create()->id]);
+    $this->actingAs($actor)->post('/guardians', $body);
+    expect(session('guardian_match')['can_sign_in'])->toBeTrue();
+});
+
 // ── R11b: confirm_match_id bypasses duplicate check ──────────────────────────
 
 test('store with confirm_match_id creates guardian despite matching phone', function () {
