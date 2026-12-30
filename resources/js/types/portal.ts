@@ -43,4 +43,24 @@ export interface PortalAttendanceDay {
     status: 'present' | 'late' | 'absent' | 'excused';
 }
 
-export type PortalTab = '' | 'report-cards' | 'results' | 'attendance' | 'exams' | 'fees' | 'notices';
+export type PortalTab = '' | 'report-cards' | 'results' | 'attendance' | 'homework' | 'exams' | 'fees' | 'notices';
+
+export interface PortalHomeworkFile {
+    uuid: string;
+    name: string;
+    ext: string;
+    size: number;
+}
+
+export interface PortalHomeworkPost {
+    uuid: string;
+    kind: 'homework' | 'worksheet';
+    title: string;
+    instructions: string | null;
+    subject: string;
+    due_date: string | null;
+    /** Display only: overdue is before today, soon is within 2 days. */
+    state: 'none' | 'overdue' | 'soon' | 'open';
+    updated_on: string;
+    files: PortalHomeworkFile[];
+}
