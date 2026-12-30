@@ -298,7 +298,9 @@ class AppShellTest extends TestCase
         $user = User::factory()->create();
         $user->assignRole('parent');
 
-        $response = $this->actingAs($user)->get('/dashboard');
+        // A parent-only account is sent to the portal on purpose (7a-2).
+        $this->actingAs($user)->get('/dashboard')->assertRedirect(route('portal.home'));
+        $response = $this->actingAs($user)->get(route('portal.home'));
 
         $response->assertInertia(fn ($page) => $page
             ->where('auth.abilities', fn ($a) => ! collect($a)->contains('staff.view'))

@@ -47,7 +47,7 @@ it('opens an account by code with a phone number written another way, and the pa
     $code = issueCode($world->guardian, $admin);
 
     $this->post(route('portal.activate.store'), ['identifier' => '0712 000 111', 'code' => strtolower($code), 'password' => 'Secret123x', 'password_confirmation' => 'Secret123x'])
-        ->assertRedirect(route('parent.report-cards.index'));
+        ->assertRedirect(route('portal.home'));
 
     $user = User::where('login_phone', '+255712000111')->firstOrFail();
     expect($user->hasRole('parent'))->toBeTrue()->and($user->isPortalOnly())->toBeTrue()
@@ -160,8 +160,8 @@ it('confines a parent-only account to the portal routes', function () {
     $parent = User::factory()->create();
     $parent->assignRole('parent');
 
-    $this->actingAs($parent)->get(route('dashboard'))->assertOk();
-    $this->actingAs($parent)->get('/')->assertRedirect(route('parent.report-cards.index'));
+    $this->actingAs($parent)->get(route('dashboard'))->assertRedirect(route('portal.home'));
+    $this->actingAs($parent)->get('/')->assertRedirect(route('portal.home'));
     $this->actingAs($parent)->get(route('parent.report-cards.index'))->assertOk();
     $this->actingAs($parent)->get(route('password.edit'))->assertOk();
     $this->actingAs($parent)->get(route('students.index'))->assertForbidden();

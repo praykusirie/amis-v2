@@ -5,6 +5,7 @@ use App\Modules\Attendance\AttendanceServiceProvider;
 use App\Modules\Core\CoreServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Imports\ImportsServiceProvider;
+use App\Modules\Portal\PortalServiceProvider;
 use App\Modules\Reporting\ReportingServiceProvider;
 use App\Providers\AppServiceProvider;
 
@@ -16,4 +17,5 @@ return [
     IdentityServiceProvider::class,
     ImportsServiceProvider::class,
     ReportingServiceProvider::class,
+    PortalServiceProvider::class,
 ];
