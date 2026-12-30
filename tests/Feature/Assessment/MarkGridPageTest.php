@@ -4,7 +4,9 @@ namespace Tests\Feature\Assessment;
 
 use App\Models\User;
 use App\Modules\Assessment\Models\LevelTermScheme;
+use App\Modules\Assessment\Models\SchemeComponent;
 use App\Modules\Assessment\Models\YearGroupSchemeDefault;
+use App\Modules\Assessment\Support\MarkInput;
 use App\Modules\Core\Models\Enrollment;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Student;
@@ -85,6 +87,20 @@ class MarkGridPageTest extends TestCase
         $this->assertSame([80, 1], [$row['cells'][$this->componentId('cl1')]['value'], $row['cells'][$this->componentId('cl1')]['version']]);
         $this->assertSame([70, 'B'], [$row['result']['final'], $row['result']['grade']]);
         $this->assertSame($links, LevelTermScheme::count());
+    }
+
+    public function test_every_column_says_the_range_the_server_enforces_and_the_weight_the_scheme_gives(): void
+    {
+        $this->enrolStudent($this->class);
+        $grid = $this->grid($this->teacher);
+        $weights = SchemeComponent::whereIn('key', array_column($grid['columns'], 'key'))
+            ->orderBy('id')->get()->unique('key')->pluck('weight', 'key');
+
+        foreach ($grid['columns'] as $column) {
+            $this->assertSame(MarkInput::MAX, $column['max']);
+            $this->assertEquals((float) $weights[$column['key']], (float) $column['weight']);
+        }
+        $this->assertSame(100, $grid['columns'][0]['max']);
     }
 
     public function test_before_any_mark_the_columns_come_from_the_default_and_no_link_is_made(): void

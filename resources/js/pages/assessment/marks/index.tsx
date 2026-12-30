@@ -1,4 +1,5 @@
 import { indicators } from '@/components/assessment/cell-indicators';
+import { GridSummaryBar } from '@/components/assessment/grid-summary-bar';
 import { GridViewChips } from '@/components/assessment/grid-view-chips';
 import { RowProgress } from '@/components/assessment/row-progress';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -7,7 +8,6 @@ import { SelectField } from '@/components/form/select-field';
 import { useUnsavedChanges } from '@/components/form/use-unsaved-changes';
 import { PageHeader } from '@/components/page-header';
 import { TableSkeleton } from '@/components/skeletons';
-import { StatCard } from '@/components/stat-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,13 +16,13 @@ import { useOwnVisit } from '@/hooks/use-own-visit';
 import AppLayout from '@/layouts/app-layout';
 import { downloadCsv } from '@/lib/csv';
 import { formatDateTime } from '@/lib/dates';
-import { completion } from '@/lib/grid-progress';
+import { completion, isRowComplete } from '@/lib/grid-progress';
 import { postMarks, type MarksResponse } from '@/lib/marks-api';
 import { cellKey, cellsToSend, gridReducer, hasUnsaved, initGrid, pendingKeys, type GridState, type ServerCell } from '@/lib/marks-grid';
 import { type BreadcrumbItem } from '@/types';
 import { type MarkResult, type MarksPageProps } from '@/types/assessment';
 import { Head } from '@inertiajs/react';
-import { CircleAlert, ClipboardList, Download, Lock, Save, Users } from 'lucide-react';
+import { CircleAlert, Download, Lock } from 'lucide-react';
 import { useEffect, useReducer, useRef, useState, type KeyboardEvent } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Marks entry', href: '/assessment/marks' }];
@@ -182,6 +182,12 @@ function Sheet({ props }: { props: MarksPageProps }) {
     }
 
     function move(e: KeyboardEvent<HTMLInputElement>, row: number, col: number, key: string) {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            dispatch({ type: 'revert', key });
+
+            return;
+        }
         if (e.key !== 'Enter' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') {
             return;
         }
@@ -206,6 +212,7 @@ function Sheet({ props }: { props: MarksPageProps }) {
     const selectedName = selected ? `${names[Number(selected.split(':')[0])]}, ${labels[Number(selected.split(':')[1])]}` : '';
 
     const totalCells = grid.students.length * columns.length;
+    const complete = (studentId: number) => isRowComplete(state.cells, studentId, columnIds);
 
     function exportClass() {
         downloadCsv(
@@ -221,21 +228,17 @@ function Sheet({ props }: { props: MarksPageProps }) {
             ]),
         );
     }
-    const saveLabel = state.inFlight ? 'Saving…' : unsaved ? 'Not saved yet' : 'All saved';
 
     return (
         <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-3">
-                <StatCard label="Students" value={grid.students.length} icon={Users} hint="In this class" />
-                <StatCard
-                    label="Marks entered"
-                    value={`${filled.length} / ${totalCells}`}
-                    icon={ClipboardList}
-                    tone="info"
-                    hint={totalCells - filled.length === 0 ? 'Every cell has a mark' : `${totalCells - filled.length} still to enter`}
-                />
-                <StatCard label="Saving" value={saveLabel} icon={Save} tone={unsaved ? 'warning' : 'success'} hint="Marks save by themselves" />
-            </div>
+            <GridSummaryBar
+                students={grid.students.length}
+                entered={filled.length}
+                total={totalCells}
+                noun="marks"
+                saving={state.inFlight !== null}
+                unsaved={unsaved}
+            />
             {(grid.message || readOnly) && (
                 <Alert>
                     <Lock className="size-4" aria-hidden />
@@ -275,9 +278,6 @@ function Sheet({ props }: { props: MarksPageProps }) {
                     >
                         Clear grid
                     </Button>
-                    <p className="text-muted-foreground text-sm" role="status" aria-live="polite">
-                        {state.inFlight ? 'Saving…' : unsaved ? 'Not saved yet' : 'All saved'}
-                    </p>
                 </div>
             )}
 
@@ -287,6 +287,45 @@ function Sheet({ props }: { props: MarksPageProps }) {
                     <Download className="me-2 size-4" aria-hidden /> Export class
                 </Button>
             </div>
+
+            {attention.length > 0 && (
+                <ul className="space-y-2" aria-live="polite">
+                    {attention.map(([key, cell]) => {
+                        const [studentId, componentId] = key.split(':').map(Number);
+                        const who = `${names[studentId]}, ${labels[componentId]}`;
+
+                        return (
+                            <li key={key} className="rounded-md border p-3 text-sm">
+                                {cell.status === 'conflict' && cell.theirs ? (
+                                    <>
+                                        <p>
+                                            <strong>{who}:</strong> {cell.theirs.by ?? 'Someone'} saved {cell.theirs.value ?? 'a cleared mark'}
+                                            {cell.theirs.at ? ` at ${formatDateTime(cell.theirs.at)}` : ''}. You typed {cell.draft}.
+                                        </p>
+                                        <div className="mt-2 flex gap-2">
+                                            <Button size="sm" className="max-md:h-11" onClick={() => dispatch({ type: 'keepMine', key })}>
+                                                Keep mine
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                className="max-md:h-11"
+                                                onClick={() => dispatch({ type: 'takeTheirs', key })}
+                                            >
+                                                Take theirs
+                                            </Button>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <p className="text-destructive">
+                                        <strong>{who}:</strong> {cell.message}
+                                    </p>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
 
             <div className="bg-card relative overflow-x-auto rounded-xl border">
                 <table className="w-full min-w-max border-collapse text-sm">
@@ -298,6 +337,12 @@ function Sheet({ props }: { props: MarksPageProps }) {
                             {columns.map((c) => (
                                 <th key={c.id} scope="col" className="px-2 py-2 text-center font-medium">
                                     {c.label}
+                                    {c.max !== undefined && (
+                                        <span className="text-muted-foreground block text-xs font-normal">
+                                            0 to {c.max}
+                                            {c.weight ? ` · counts ${c.weight}%` : ''}
+                                        </span>
+                                    )}
                                     {!c.open && <span className="text-muted-foreground block text-xs font-normal">Closed</span>}
                                 </th>
                             ))}
@@ -359,55 +404,18 @@ function Sheet({ props }: { props: MarksPageProps }) {
                                 })}
                                 {grid.parts.map((p) => (
                                     <td key={p.key} className="text-muted-foreground px-2 py-1 text-center tabular-nums">
-                                        {results[s.id]?.parts?.[p.key] ?? '–'}
+                                        {complete(s.id) ? (results[s.id]?.parts?.[p.key] ?? '–') : '–'}
                                     </td>
                                 ))}
-                                <td className="px-2 py-1 text-center font-medium tabular-nums">{results[s.id]?.final ?? '–'}</td>
-                                <td className="px-2 py-1 text-center font-medium">{results[s.id]?.grade ?? '–'}</td>
+                                <td className="px-2 py-1 text-center font-medium tabular-nums">
+                                    {complete(s.id) ? (results[s.id]?.final ?? '–') : '–'}
+                                </td>
+                                <td className="px-2 py-1 text-center font-medium">{complete(s.id) ? (results[s.id]?.grade ?? '–') : '–'}</td>
                             </tr>
                         ))}
                     </tbody>
                 </table>
             </div>
-
-            {attention.length > 0 && (
-                <ul className="space-y-2" aria-live="polite">
-                    {attention.map(([key, cell]) => {
-                        const [studentId, componentId] = key.split(':').map(Number);
-                        const who = `${names[studentId]}, ${labels[componentId]}`;
-
-                        return (
-                            <li key={key} className="rounded-md border p-3 text-sm">
-                                {cell.status === 'conflict' && cell.theirs ? (
-                                    <>
-                                        <p>
-                                            <strong>{who}:</strong> {cell.theirs.by ?? 'Someone'} saved {cell.theirs.value ?? 'a cleared mark'}
-                                            {cell.theirs.at ? ` at ${formatDateTime(cell.theirs.at)}` : ''}. You typed {cell.draft}.
-                                        </p>
-                                        <div className="mt-2 flex gap-2">
-                                            <Button size="sm" className="max-md:h-11" onClick={() => dispatch({ type: 'keepMine', key })}>
-                                                Keep mine
-                                            </Button>
-                                            <Button
-                                                size="sm"
-                                                variant="outline"
-                                                className="max-md:h-11"
-                                                onClick={() => dispatch({ type: 'takeTheirs', key })}
-                                            >
-                                                Take theirs
-                                            </Button>
-                                        </div>
-                                    </>
-                                ) : (
-                                    <p className="text-destructive">
-                                        <strong>{who}:</strong> {cell.message}
-                                    </p>
-                                )}
-                            </li>
-                        );
-                    })}
-                </ul>
-            )}
 
             <ConfirmDialog
                 open={confirm !== null}

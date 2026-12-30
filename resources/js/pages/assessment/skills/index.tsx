@@ -1,4 +1,5 @@
 import { indicators } from '@/components/assessment/cell-indicators';
+import { GridSummaryBar } from '@/components/assessment/grid-summary-bar';
 import { GridViewChips } from '@/components/assessment/grid-view-chips';
 import { LockedChip } from '@/components/assessment/locked-chip';
 import { RatingPills } from '@/components/assessment/rating-pills';
@@ -8,7 +9,6 @@ import { SelectField } from '@/components/form/select-field';
 import { useUnsavedChanges } from '@/components/form/use-unsaved-changes';
 import { PageHeader } from '@/components/page-header';
 import { TableSkeleton } from '@/components/skeletons';
-import { StatCard } from '@/components/stat-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useGridView } from '@/hooks/use-grid-view';
@@ -22,7 +22,7 @@ import { cellKey, cellsToSend, hasUnsaved, initRatings, pendingKeys, ratingsRedu
 import { type BreadcrumbItem } from '@/types';
 import { type SkillPageProps } from '@/types/assessment';
 import { Head } from '@inertiajs/react';
-import { CircleAlert, ClipboardList, Download, Lock, Save, Users } from 'lucide-react';
+import { CircleAlert, Download, Lock } from 'lucide-react';
 import { useEffect, useReducer, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Skill ratings', href: '/assessment/skills' }];
@@ -181,21 +181,17 @@ function Sheet({ props }: { props: SkillPageProps }) {
             ]),
         );
     }
-    const saveLabel = state.inFlight ? 'Saving…' : unsaved ? 'Not saved yet' : 'All saved';
 
     return (
         <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-3">
-                <StatCard label="Students" value={grid.students.length} icon={Users} hint="In this class" />
-                <StatCard
-                    label="Skills rated"
-                    value={`${filled.length} / ${totalCells}`}
-                    icon={ClipboardList}
-                    tone="info"
-                    hint={totalCells - filled.length === 0 ? 'Everything is filled in' : `${totalCells - filled.length} still to enter`}
-                />
-                <StatCard label="Saving" value={saveLabel} icon={Save} tone={unsaved ? 'warning' : 'success'} hint="Changes save by themselves" />
-            </div>
+            <GridSummaryBar
+                students={grid.students.length}
+                entered={filled.length}
+                total={totalCells}
+                noun="ratings"
+                saving={state.inFlight !== null}
+                unsaved={unsaved}
+            />
             {(grid.message || readOnly) && (
                 <Alert>
                     <Lock className="size-4" aria-hidden />
@@ -248,9 +244,6 @@ function Sheet({ props }: { props: SkillPageProps }) {
                     >
                         Clear grid
                     </Button>
-                    <p className="text-muted-foreground text-sm" role="status" aria-live="polite">
-                        {state.inFlight ? 'Saving…' : unsaved ? 'Not saved yet' : 'All saved'}
-                    </p>
                 </div>
             )}
 

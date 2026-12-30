@@ -48,6 +48,7 @@ export type FailureKind = 'locked' | 'offline' | 'signin' | 'refused' | 'forbidd
 export type GridAction =
     | { type: 'edit'; key: string; draft: string }
     | { type: 'commit'; key: string }
+    | { type: 'revert'; key: string }
     | { type: 'sendStart'; keys: string[] }
     | { type: 'sendResult'; results: ServerCell[] }
     | { type: 'sendFailed'; kind: FailureKind; message: string }
@@ -144,6 +145,15 @@ export function gridReducer(state: GridState, action: GridAction): GridState {
                 status: BUSY.includes(cell.status) ? 'editing' : same ? 'idle' : 'editing',
                 message: undefined,
             });
+        }
+        case 'revert': {
+            // Esc: put back what was last saved. Nothing is sent; a cell that is saving or in conflict is left alone.
+            const cell = state.cells[action.key];
+            if (!cell || state.locked || !['editing', 'dirty', 'error'].includes(cell.status)) {
+                return state;
+            }
+
+            return patch(state, action.key, { draft: display(cell.stored), status: 'idle', message: undefined });
         }
         case 'commit': {
             const cell = state.cells[action.key];

@@ -9,6 +9,13 @@ export function completion(cells: StoredCells, studentId: number, columnIds: num
     return { filled, total: columnIds.length };
 }
 
+/** Calculated columns (parts, average, grade) mean something only when every mark of the row is in. */
+export function isRowComplete(cells: StoredCells, studentId: number, columnIds: number[]): boolean {
+    const { filled, total } = completion(cells, studentId, columnIds);
+
+    return total > 0 && filled === total;
+}
+
 /**
  * The students a chip shows, decided when the chip is chosen. Null means everyone.
  * Fixing the list at that moment keeps a row from vanishing under the cursor while it is being filled in.

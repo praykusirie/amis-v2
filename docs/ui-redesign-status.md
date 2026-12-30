@@ -126,3 +126,9 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 - Speed on the fake demo school, no cache: 39 to 68 ms and 73 to 78 queries for admin, heads and deputies (limit 1.5 s). The page loads the numbers deferred with a skeleton.
 - Finding, unchanged: a deputy's Students list scope (all three secondary sections, `User::scopedSections`) is wider than their attendance and marks band; the dashboard shows each number in the scope of its own page and the tests document this.
 - `TodoList` moved to `components/dashboard/todo-list.tsx` and is shared with the teacher dashboard.
+
+## 2026-12-30: marks entry inputs, PR A (display only)
+- Study and concept: inputs findings in the project files (owner chose all items, built one PR at a time, each tested by the owner; Enter keeps going down the column).
+- PR A: one summary bar (`components/assessment/grid-summary-bar.tsx`) replaces the three number cards on marks, CPA and skills; marks column headers say "0 to 100 · counts 25%" (`max` from the one `MarkInput::MAX` constant the server enforces, `weight` from the scheme; the 25/25/50 are weights, not the entry range); the error text sits above the grid; Esc puts back the last saved mark (reducer action `revert`, sends nothing); calculated columns show a dash until every mark of the row is in (`isRowComplete`).
+- Not changed: saving, versions, the locked-pupil chip and 423 message, MarkAccess, scheme data, keyboard flow.
+- Next: PR B (density switch, lighter cell look), PR C (phone cards), PR D (left and right arrows), each after the owner has tested the one before.

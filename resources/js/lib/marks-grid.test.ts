@@ -295,3 +295,32 @@ describe('absent cells', () => {
         expect(state.cells[A]).toMatchObject({ absent: true, draft: '70' });
     });
 });
+
+describe('Esc puts back the saved mark', () => {
+    it('restores the stored value and sends nothing', () => {
+        const state = run(start(), ...typed(A, '55'), { type: 'revert', key: A });
+
+        expect(state.cells[A].draft).toBe('80');
+        expect(state.cells[A].status).toBe('idle');
+        expect(pendingKeys(state)).toEqual([]);
+        expect(hasUnsaved(state)).toBe(false);
+    });
+
+    it('clears a rejected typed value too, and an empty saved cell goes back to empty', () => {
+        const bad = run(start(), ...typed(B, '150'), { type: 'commit', key: B });
+        expect(bad.cells[B].status).toBe('error');
+
+        const state = gridReducer(bad, { type: 'revert', key: B });
+        expect(state.cells[B].draft).toBe('');
+        expect(state.cells[B].status).toBe('idle');
+        expect(state.cells[B].message).toBeUndefined();
+    });
+
+    it('does not touch a cell that is saving or in conflict, or a locked grid', () => {
+        const saving = run(start(), ...typed(A, '55'), { type: 'commit', key: A }, { type: 'sendStart', keys: [A] });
+        expect(gridReducer(saving, { type: 'revert', key: A })).toBe(saving);
+
+        const locked = start(false);
+        expect(gridReducer(locked, { type: 'revert', key: A })).toBe(locked);
+    });
+});
