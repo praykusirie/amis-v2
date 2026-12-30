@@ -34,7 +34,8 @@ class EnsurePortalOnlyUser
         }
 
         $name = (string) $route->getName();
-        if (in_array($name, ['home', 'dashboard'], true)) {
+        // The dashboard stays reachable (it shows a parent nothing staff-only); the bare address goes to the portal.
+        if ($name === 'home') {
             return redirect()->route(self::LANDING);
         }
         // `settings` is an unnamed redirect to the profile page.
@@ -42,7 +43,6 @@ class EnsurePortalOnlyUser
             return $next($request);
         }
 
-        // A staff page that a parent guesses should look absent (404); a write is plainly refused (403).
-        abort($request->isMethodSafe() ? 404 : 403);
+        abort(403);
     }
 }
