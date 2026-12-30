@@ -247,7 +247,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'super_admin', 'admin',
             'head_of_primary', 'head_of_secondary',
             'deputy_lower_secondary', 'deputy_upper_secondary',
-            'accountant', 'admission_officer', // activates parent accounts (7a-1); guardians.manage is already theirs
+            'admission_officer', // activates parent accounts (7a-1); guardians.manage is already theirs. The accountant does not (owner, 2026-12-30)
         ],
 
         // ── Messaging ────────────────────────────────────────────────────────────

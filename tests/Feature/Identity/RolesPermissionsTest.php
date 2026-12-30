@@ -298,7 +298,6 @@ class RolesPermissionsTest extends TestCase
                 'classes.view',
                 'guardians.view',
                 'level_terms.view',
-                'parents.manage',
                 'sections.view',
                 'sms.send',
                 'students.view',

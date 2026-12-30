@@ -29,6 +29,16 @@ function issueCode(Guardian $guardian, User $actor): string
     return app(IssuePortalInviteAction::class)->execute($guardian, 'code', $actor)['secret'];
 }
 
+it('lists the guardians of the pupils the viewer may see, with their child count', function () {
+    [$world, $admin] = portalWorld();
+
+    $page = $this->actingAs($admin)->get(route('portal-access.index'))->assertOk()->viewData('page')['props'];
+
+    expect($page['guardians']['data'])->toHaveCount(1)
+        ->and($page['guardians']['data'][0]['children'])->toBe(1)
+        ->and($page['counts']['all'])->toBe(1);
+});
+
 it('issues a code that is shown once and stored only as a keyed hash', function () {
     [$world, $admin] = portalWorld();
 
