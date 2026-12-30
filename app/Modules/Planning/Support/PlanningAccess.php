@@ -99,14 +99,24 @@ final class PlanningAccess
     /** @param  SchoolClass  $class  with yearGroup.section loaded */
     private function leadsLevel(SchoolClass $class): bool
     {
-        return EntryKinds::level($class->yearGroup->section->code) === 'primary' ? $this->headPrimary : $this->headSecondary;
+        return $this->headsLevelOf($class->yearGroup->section->code);
+    }
+
+    private function headsLevelOf(string $sectionCode): bool
+    {
+        return EntryKinds::level($sectionCode) === 'primary' ? $this->headPrimary : $this->headSecondary;
     }
 
     /** @param  SchoolClass  $class  with yearGroup.section loaded */
     private function inLeaderScope(SchoolClass $class): bool
     {
-        return $this->leadsLevel($class)
-            || (EntryKinds::level($class->yearGroup->section->code) === 'secondary'
-                && ($this->deputyAll || in_array($class->yearGroup->section->code, $this->bandSections, true)));
+        return $this->leadsSection($class->yearGroup->section->code);
+    }
+
+    /** Admin, the head of the section's level, or a deputy whose band holds it. */
+    public function leadsSection(string $sectionCode): bool
+    {
+        return $this->headsLevelOf($sectionCode)
+            || (EntryKinds::level($sectionCode) === 'secondary' && ($this->deputyAll || in_array($sectionCode, $this->bandSections, true)));
     }
 }
