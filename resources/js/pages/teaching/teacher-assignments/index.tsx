@@ -176,14 +176,14 @@ export default function TeacherAssignmentsIndex({ schoolClass, assignments, teac
                                             <InputError message={errors.academic_year_id} />
                                         </div>
 
-                                        <Button type="submit" disabled={processing || data.subject_ids.length === 0} className="max-md:h-11">
-                                            {processing ? (
-                                                'Assigning…'
-                                            ) : (
-                                                <>
-                                                    <UserPlus aria-hidden /> Assign teacher
-                                                </>
-                                            )}
+                                        <Button
+                                            type="submit"
+                                            loading={processing}
+                                            loadingText="Assigning…"
+                                            disabled={data.subject_ids.length === 0}
+                                            className="max-md:h-11"
+                                        >
+                                            <UserPlus aria-hidden /> Assign teacher
                                         </Button>
                                     </form>
                                 </AssignDialog>

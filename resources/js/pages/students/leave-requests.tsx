@@ -134,8 +134,8 @@ function ReviewDialog({ request, onClose }: { request: StudentLeaveRequest | nul
                             Cancel
                         </Button>
                         {decision && (
-                            <Button type="submit" disabled={form.processing} className="max-md:h-11">
-                                {form.processing ? 'Saving…' : decision === 'approve' ? 'Approve withdrawal' : 'Reject withdrawal'}
+                            <Button type="submit" loading={form.processing} loadingText="Saving…" className="max-md:h-11">
+                                {decision === 'approve' ? 'Approve withdrawal' : 'Reject withdrawal'}
                             </Button>
                         )}
                     </DialogFooter>

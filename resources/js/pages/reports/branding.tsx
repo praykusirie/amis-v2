@@ -142,8 +142,8 @@ export default function Branding({ can_manage, settings, setting_labels, slots, 
                                     </FormField>
                                 ))}
                                 <div>
-                                    <Button type="submit" disabled={form.processing} className="max-md:h-11">
-                                        {form.processing ? <InlineSpinner label="Saving" /> : 'Save names and motto'}
+                                    <Button type="submit" loading={form.processing} loadingText="Saving…" className="max-md:h-11">
+                                        Save names and motto
                                     </Button>
                                 </div>
                             </form>

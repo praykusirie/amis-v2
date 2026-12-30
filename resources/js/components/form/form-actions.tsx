@@ -1,4 +1,3 @@
-import { InlineSpinner } from '@/components/inline-spinner';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
@@ -32,14 +31,8 @@ export function FormActions({ processing, submitLabel, processingLabel, cancelHr
                 sticky && 'bg-background sticky bottom-0 z-10 -mx-4 border-t px-4 py-3 sm:-mx-6 sm:px-6',
             )}
         >
-            <Button type="submit" disabled={processing || !!disabledReason} className="max-md:h-11">
-                {processing ? (
-                    <InlineSpinner label={processingLabel} />
-                ) : (
-                    <>
-                        <Save aria-hidden /> {submitLabel}
-                    </>
-                )}
+            <Button type="submit" loading={processing} loadingText={processingLabel} disabled={!!disabledReason} className="max-md:h-11">
+                <Save aria-hidden /> {submitLabel}
             </Button>
             {cancelHref ? (
                 <Button variant="outline" asChild className="max-md:h-11">

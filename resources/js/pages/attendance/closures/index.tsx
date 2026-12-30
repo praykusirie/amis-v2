@@ -1,7 +1,6 @@
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { TextField } from '@/components/form/text-field';
-import { InlineSpinner } from '@/components/inline-spinner';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -70,8 +69,8 @@ export default function ClosuresIndex({ closures, can_manage }: { closures: Clos
                                         onChange={(v) => form.setData('reason', v)}
                                     />
                                 </div>
-                                <Button type="submit" className="max-md:h-11 sm:w-fit" disabled={form.processing}>
-                                    {form.processing ? <InlineSpinner label="Adding…" /> : 'Add closure'}
+                                <Button type="submit" className="max-md:h-11 sm:w-fit" loading={form.processing} loadingText="Adding…">
+                                    Add closure
                                 </Button>
                             </form>
                         </CardContent>

@@ -2,7 +2,6 @@ import { FormActions } from '@/components/form/form-actions';
 import { FormPage, FormSection } from '@/components/form/form-page';
 import { SelectField } from '@/components/form/select-field';
 import { TextField } from '@/components/form/text-field';
-import { InlineSpinner } from '@/components/inline-spinner';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { type BreadcrumbItem, type SchoolClass, type Student } from '@/types';
@@ -69,8 +68,15 @@ export default function StudentEdit({ student, classes }: Props) {
                     error={moveForm.errors.class_id}
                 />
             </FormSection>
-            <Button type="submit" variant="outline" disabled={moveForm.processing || form.isDirty} className="max-md:h-11">
-                {moveForm.processing ? <InlineSpinner label="Moving…" /> : 'Move student'}
+            <Button
+                type="submit"
+                variant="outline"
+                loading={moveForm.processing}
+                loadingText="Moving…"
+                disabled={form.isDirty}
+                className="max-md:h-11"
+            >
+                Move student
             </Button>
             {form.isDirty && <p className="text-muted-foreground text-sm">Save or discard your changes above before moving the student.</p>}
         </form>

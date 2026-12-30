@@ -2,7 +2,6 @@ import { CheckField } from '@/components/form/check-field';
 import { SelectField } from '@/components/form/select-field';
 import ReasonField from '@/components/identity/reason-field';
 import { FileDropZone } from '@/components/imports/file-drop-zone';
-import { InlineSpinner } from '@/components/inline-spinner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useForm, usePage } from '@inertiajs/react';
@@ -184,10 +183,12 @@ export function ImportDialog({ kind, open, onOpenChange, classes = [] }: ImportD
                         <Button
                             type="submit"
                             className="max-md:h-11"
-                            disabled={processing || !data.file}
+                            loading={processing}
+                            loadingText="Uploading…"
+                            disabled={!data.file}
                             aria-describedby={!data.file ? 'import-file-why' : undefined}
                         >
-                            {processing ? <InlineSpinner label="Uploading…" /> : 'Upload and validate'}
+                            Upload and validate
                         </Button>
                         <Button type="button" variant="outline" className="max-md:h-11" onClick={() => handleOpenChange(false)}>
                             Cancel

@@ -1,6 +1,5 @@
 import { SelectField } from '@/components/form/select-field';
 import { TextField } from '@/components/form/text-field';
-import { InlineSpinner } from '@/components/inline-spinner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useForm } from '@inertiajs/react';
@@ -71,8 +70,8 @@ export function LevelTermDialog({ kind, levelTermId, name, period, onClose }: Pr
                         <Button type="button" variant="outline" onClick={onClose} disabled={form.processing} className="max-md:h-11">
                             Cancel
                         </Button>
-                        <Button type="submit" disabled={form.processing} className="max-md:h-11">
-                            {form.processing ? <InlineSpinner label={`${submitLabel}…`} /> : submitLabel}
+                        <Button type="submit" loading={form.processing} loadingText={`${submitLabel}…`} className="max-md:h-11">
+                            {submitLabel}
                         </Button>
                     </DialogFooter>
                 </form>

@@ -1,5 +1,4 @@
 import { Head, useForm } from '@inertiajs/react';
-import { LoaderCircle } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
 import InputError from '@/components/input-error';
@@ -48,8 +47,7 @@ export default function TwoFactorChallenge() {
                         <InputError message={errors.code} />
                     </div>
 
-                    <Button type="submit" className="w-full" tabIndex={2} disabled={processing}>
-                        {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
+                    <Button type="submit" className="w-full" tabIndex={2} loading={processing} loadingText="Verifying…">
                         Verify
                     </Button>
                 </div>
