@@ -3,13 +3,17 @@ import { StatusPill } from '@/components/status-pill';
 import PortalLayout from '@/layouts/portal-layout';
 import { type PortalChild, type PortalSwitcherChild } from '@/types/portal';
 import { Head, Link } from '@inertiajs/react';
-import { ChevronRight, FileText, GraduationCap } from 'lucide-react';
+import { CalendarCheck, CalendarDays, ChevronRight, FileText, GraduationCap, Megaphone, Wallet } from 'lucide-react';
 
 /** One child's overview: who they are and where to go. No marks and no attendance here. */
 export default function PortalChildPage({ child, switcher, cards }: { child: PortalChild; switcher: PortalSwitcherChild[]; cards: number }) {
     const links = [
         { href: `/portal/children/${child.id}/report-cards`, label: 'Report cards', icon: FileText },
         { href: `/portal/children/${child.id}/results`, label: 'Results', icon: GraduationCap },
+        { href: `/portal/children/${child.id}/attendance`, label: 'Attendance', icon: CalendarCheck },
+        { href: `/portal/children/${child.id}/exams`, label: 'Exam timetable', icon: CalendarDays },
+        { href: `/portal/children/${child.id}/fees`, label: 'Fees', icon: Wallet },
+        { href: `/portal/children/${child.id}/notices`, label: 'Notices', icon: Megaphone },
     ];
     return (
         <PortalLayout switcher={switcher} childId={child.id} tab="">

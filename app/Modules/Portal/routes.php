@@ -1,6 +1,8 @@
 <?php
 
+use App\Modules\Portal\Http\Controllers\PortalAttendanceController;
 use App\Modules\Portal\Http\Controllers\PortalChildController;
+use App\Modules\Portal\Http\Controllers\PortalEmptyController;
 use App\Modules\Portal\Http\Controllers\PortalHomeController;
 use App\Modules\Portal\Http\Controllers\PortalPhotoController;
 use App\Modules\Portal\Http\Controllers\PortalResultsController;
@@ -13,5 +15,9 @@ Route::middleware(['web', 'auth', PortalResponse::class])->prefix('portal')->nam
     Route::get('children/{id}', [PortalChildController::class, 'show'])->name('child');
     Route::get('children/{id}/report-cards', [PortalChildController::class, 'reports'])->name('child.reports');
     Route::get('children/{id}/results', PortalResultsController::class)->name('child.results');
+    Route::get('children/{id}/attendance', PortalAttendanceController::class)->name('child.attendance');
+    Route::get('children/{id}/exams', [PortalEmptyController::class, 'exams'])->name('child.exams');
+    Route::get('children/{id}/fees', [PortalEmptyController::class, 'fees'])->name('child.fees');
+    Route::get('children/{id}/notices', [PortalEmptyController::class, 'notices'])->name('child.notices');
     Route::get('children/{id}/photo', PortalPhotoController::class)->name('child.photo');
 });
