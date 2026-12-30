@@ -280,6 +280,20 @@ export const navigation: AppNavGroup[] = [
         title: 'Academics',
         items: [
             {
+                title: 'Classes',
+                routeName: 'classes.index',
+                icon: School,
+                permission: 'classes.view',
+                keywords: ['streams', 'classroom'],
+            },
+            {
+                title: 'Academic Years',
+                routeName: 'academic-years.index',
+                icon: CalendarDays,
+                permission: 'academic_years.view',
+                keywords: ['terms', 'calendar', 'year'],
+            },
+            {
                 title: 'Subjects',
                 routeName: 'subjects.index',
                 icon: BookMarked,
@@ -339,20 +353,6 @@ export const navigation: AppNavGroup[] = [
                 icon: BookOpen,
                 permission: 'year_groups.view',
                 keywords: ['grade', 'level', 'form'],
-            },
-            {
-                title: 'Classes',
-                routeName: 'classes.index',
-                icon: School,
-                permission: 'classes.view',
-                keywords: ['streams', 'classroom'],
-            },
-            {
-                title: 'Academic Years',
-                routeName: 'academic-years.index',
-                icon: CalendarDays,
-                permission: 'academic_years.view',
-                keywords: ['terms', 'calendar', 'year'],
             },
         ],
     },

@@ -11,7 +11,8 @@ use App\Modules\Core\Models\TeacherAssignment;
 /**
  * Who may enter or view the marks of one class and subject in one academic year. The policy
  * and the grid lists both ask here, so they cannot disagree. Loads once per user and year.
- * Secondary: leaders, year band, homeroom and assignments. Primary: leaders and assignments only;
+ * Secondary: leaders, year band and assignments may enter; a homeroom teacher enters only the subjects assigned to them and
+ * may VIEW every subject's marks of their own class (they need them for the comments). Primary: leaders and assignments only;
  * homeroom and assistant teachers gain absence marking, not subjects.
  */
 class MarkAccess
@@ -86,14 +87,13 @@ class MarkAccess
         return $this->permitted && (
             $this->everywhere
             || in_array($class->yearGroup->section->code, $this->bandSections, true)
-            || isset($this->homeroom[$class->id])
             || isset($this->assigned["{$class->id}:{$subject->id}"])
         );
     }
 
     /**
-     * Whether the user may enter marks for at least one subject of the class. The sidebar asks this to decide whether Marks Entry
-     * is worth showing; every page and save still asks canEnter / canView. The homeroom rule lives only in canEnter and here.
+     * Whether the user may enter marks for at least one subject of the class. Every page and save still asks canEnter / canView.
+     * The homeroom rule (view all subjects of the own class, enter only assigned ones) lives only in canEnter, canView and here.
      *
      * @param  SchoolClass  $class  with yearGroup.section loaded
      */
@@ -108,8 +108,18 @@ class MarkAccess
 
         return $this->everywhere
             || in_array($class->yearGroup->section->code, $this->bandSections, true)
-            || isset($this->homeroom[$class->id])
             || isset($this->assignedClasses[$class->id]);
+    }
+
+    /** Whether the Marks screen has anything to show for the class: entering, or the read-only overview of a homeroom class or a deputy's other classes. @param  SchoolClass  $class  with yearGroup.section loaded */
+    public function viewsAnythingIn(SchoolClass $class): bool
+    {
+        if (! $this->permitted) {
+            return false;
+        }
+
+        return $this->entersAnythingIn($class)
+            || (EntryKinds::level($class->yearGroup->section->code) === 'secondary' && ($this->viewsSecondary || isset($this->homeroom[$class->id])));
     }
 
     /** Primary numeric marks and CPA ratings: the primary leaders, or the assigned class and subject pair. @param  SchoolClass  $class  with yearGroup.section loaded */
@@ -123,7 +133,8 @@ class MarkAccess
     public function canView(SchoolClass $class, Subject $subject): bool
     {
         return $this->canEnter($class, $subject)
-            || ($this->viewsSecondary && EntryKinds::level($class->yearGroup->section->code) === 'secondary');
+            || ($this->permitted && EntryKinds::level($class->yearGroup->section->code) === 'secondary'
+                && ($this->viewsSecondary || isset($this->homeroom[$class->id])));
     }
 
     /** Early Years skill ratings: the homeroom or assistant of the class, and the primary leaders. Subject assignments give nothing here. @param  SchoolClass  $class  with yearGroup.section loaded */

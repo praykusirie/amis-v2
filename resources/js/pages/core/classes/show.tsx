@@ -34,7 +34,6 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
 
 export default function ClassShow({ schoolClass, academicYear, staff, subjects, stats, can }: Props) {
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'School Setup', href: '/school-setup' },
         { title: 'Classes', href: '/classes' },
         { title: schoolClass.display_name, href: `/classes/${schoolClass.id}` },
     ];

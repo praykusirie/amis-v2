@@ -37,6 +37,9 @@ class AllowedNavigation
         if (! $leader) {
             array_push($denied, 'classes.index', 'reports.teaching');
         }
+        if (! $user->can('parents.manage')) {
+            $denied[] = 'portal-access.index';
+        }
         if (! $user->can('reports.templates.manage')) {
             $denied[] = 'reports.branding.index';
         }
@@ -50,10 +53,11 @@ class AllowedNavigation
         $primaryLeader = $user->hasRole(['super_admin', 'admin', 'head_of_primary']);
         $secondaryLeader = $user->hasRole(['super_admin', 'admin', 'head_of_secondary', 'deputy_lower_secondary', 'deputy_upper_secondary']);
 
-        $marksIn = fn (string $level): bool => $access !== null && $linked->contains(fn (SchoolClass $c) => EntryKinds::level($c->yearGroup->section->code) === $level
-            && in_array('numeric', EntryKinds::for($c->yearGroup->section->code), true) && $access->entersAnythingIn($c));
+        $marksIn = fn (string $level, bool $viewing = false): bool => $access !== null && $linked->contains(fn (SchoolClass $c) => EntryKinds::level($c->yearGroup->section->code) === $level
+            && in_array('numeric', EntryKinds::for($c->yearGroup->section->code), true) && ($viewing ? $access->viewsAnythingIn($c) : $access->entersAnythingIn($c)));
 
-        if (! $primaryLeader && ! $secondaryLeader && ! $marksIn('primary') && ! $marksIn('secondary')) {
+        // A homeroom teacher sees Marks for the read-only overview of their class even with no subject of their own.
+        if (! $primaryLeader && ! $secondaryLeader && ! $marksIn('primary', true) && ! $marksIn('secondary', true)) {
             $denied[] = 'assessment.marks.index';
         }
         if (! $secondaryLeader && ! $marksIn('secondary')) {

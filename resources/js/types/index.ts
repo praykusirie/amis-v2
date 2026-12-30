@@ -28,6 +28,8 @@ export interface SharedData {
     name: string;
     quote?: { message: string; author: string };
     auth: Auth;
+    /** Menu entries the server says have nothing for this person (route names); the menu only, never the security. */
+    navigation?: { denied: string[] };
     flash: { message: string | null; status: string | null; error: string | null; approval?: Record<string, unknown> | null; portal_invite?: { code: string; expires_at: string } | null };
     [key: string]: unknown;
 }

@@ -153,7 +153,9 @@ All in `resources/js/components/` unless noted.
 - `quick-chips.tsx` (`QuickChips`): the "Quick" status chips with live counts; selected chip is a pale brand tint.
 - `filter-bar.tsx` (`FilterBar`): filter selects with "Clear filters" and a result count, for lists without search; `toolbar.tsx` when there is a search box.
 - `filter-popover.tsx` (`FilterPopover`), `column-menu.tsx`, `sort-menu.tsx`, `view-toggle.tsx`: Filters panel with Apply and Reset, Columns show/hide, Sort, table or card view.
+- `assessment/rating-pills.tsx` (`RatingPills`, `RatingPillsLegend`; helpers in `lib/rating-pills.ts`): one-tap level pills for rating scales (CPA, skills) instead of a dropdown. Shown lowest to highest, short label plus full name, 44 px, radio group with arrow keys, pale tints plus a mark (never solid red, never colour alone). Display order only: the saved id is always the option's own id.
 - `data-table/data-table.tsx` (`DataTable`, pass `flush` inside a `ListCard`): every table. `data-table/icon-row-actions.tsx` (`IconRowActions`): view and edit icon buttons with tooltips plus a "More" menu, Delete last. `data-table/row-actions.tsx` (`RowActions`): the same from a list of labelled actions.
+- `dashboard/teacher-dashboard.tsx` (`TeacherDashboard`): the role dashboard pattern: greeting card with role chips and quick actions the role may use, `StatCard` strip, "My classes" cards with progress bars, a To do list and a ring. Every number is computed server side by the same rules as the grid it links to (`Core\Support\TeacherDashboard`); a missing number shows a dash, never 0%. Load it deferred with a skeleton. New role dashboards (admin and heads, parent) copy this shape.
 - `status-pill.tsx` (`StatusPill`): pale status chip with icon and text.
 - `progress-ring.tsx` (`ProgressRing`): a real percentage, e.g. attendance or results.
 - `empty-state.tsx`, `skeletons.tsx`, `confirm-dialog.tsx`, `action-error.tsx`: empty, loading, confirm and error states.
