@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Modules\Identity\Support\PortalIdentifier;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -42,7 +43,7 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('portal-activation', fn (Request $r) => [
             Limit::perMinute(10)->by($r->ip()),
-            Limit::perHour(30)->by(Str::lower((string) $r->input('identifier', '')).'|'.$r->ip()),
+            Limit::perHour(30)->by(Str::lower(PortalIdentifier::parse((string) $r->input('identifier', ''))['value'] ?? (string) $r->input('identifier', '')).'|'.$r->ip()),
         ]);
 
         // When a person last signed in (password or 2FA path), for the activation list.
