@@ -196,6 +196,7 @@ return [
         'teacher-assignments.index' => $any('teaching_load.manage'),
         'teacher-assignments.show' => $any('teaching_load.manage'),
         'teacher-assignments.store' => $any('teaching_load.manage', ['body' => ['user_id' => '@homeroom.id', 'subject_id' => '@subject.id', 'academic_year_id' => '@academicYear.id']]),
+        'teacher-assignments.bulk' => $any('teaching_load.manage', ['body' => ['user_id' => '@homeroom.id', 'academic_year_id' => '@academicYear.id', 'pairs' => [['class_id' => '@schoolClass.id', 'subject_id' => '@subject.id']]]]),
         'teacher-assignments.destroy' => $any('teaching_load.manage'),
         'student-subjects.index' => $any('students.subjects.manage'),
         'student-subjects.show' => $any('students.subjects.manage'),

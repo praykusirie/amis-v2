@@ -4,6 +4,7 @@ namespace App\Modules\Core\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Core\Actions\AssignStudentSubjectAction;
+use App\Modules\Core\Actions\AssignStudentSubjectBulkAction;
 use App\Modules\Core\Actions\RemoveStudentSubjectAction;
 use App\Modules\Core\Http\Requests\AssignStudentSubjectRequest;
 use App\Modules\Core\Models\AcademicYear;
@@ -93,11 +94,23 @@ class StudentSubjectController extends Controller
         AssignStudentSubjectRequest $request,
         SchoolClass $schoolClass,
         AssignStudentSubjectAction $action,
+        AssignStudentSubjectBulkAction $bulk,
     ): RedirectResponse {
         $data = $request->validated();
         $student = Student::findOrFail($data['student_id']);
-        $subject = Subject::findOrFail($data['subject_id']);
         $academicYear = AcademicYear::findOrFail($data['academic_year_id']);
+
+        if (! empty($data['subject_ids'])) {
+            try {
+                $result = $bulk->execute($request->user(), $student, $schoolClass, $academicYear, $data['subject_ids']);
+            } catch (\InvalidArgumentException $e) {
+                return redirect()->back()->withErrors(['assignment' => $e->getMessage()]);
+            }
+
+            return redirect()->back()->with('message', "{$result['created']} added, {$result['existed']} already existed.");
+        }
+
+        $subject = Subject::findOrFail($data['subject_id']);
 
         try {
             $action->execute($request->user(), $student, $subject, $schoolClass, $academicYear);

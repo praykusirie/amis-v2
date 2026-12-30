@@ -5,7 +5,9 @@ namespace App\Modules\Core\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Core\Actions\AssignTeacherAction;
+use App\Modules\Core\Actions\AssignTeacherBulkAction;
 use App\Modules\Core\Actions\RemoveTeacherAssignmentAction;
+use App\Modules\Core\Http\Requests\AssignTeacherBulkRequest;
 use App\Modules\Core\Http\Requests\AssignTeacherRequest;
 use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\SchoolClass;
@@ -95,6 +97,25 @@ class TeacherAssignmentController extends Controller
         }
 
         return redirect()->back()->with('message', 'Teacher assigned.');
+    }
+
+    /** One teacher, many class and subject pairs in one save; see AssignTeacherBulkAction for the rules. */
+    public function storeBulk(AssignTeacherBulkRequest $request, AssignTeacherBulkAction $action): RedirectResponse
+    {
+        $data = $request->validated();
+
+        try {
+            $result = $action->execute(
+                $request->user(),
+                User::findOrFail($data['user_id']),
+                AcademicYear::findOrFail($data['academic_year_id']),
+                $data['pairs'],
+            );
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->withErrors(['assignment' => $e->getMessage()]);
+        }
+
+        return redirect()->back()->with('message', "{$result['created']} added, {$result['existed']} already existed.");
     }
 
     public function destroy(

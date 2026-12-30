@@ -60,7 +60,12 @@ class AssignStudentSubjectAction
         });
     }
 
-    private function validate(
+    /**
+     * The rules for one pupil and one optional subject in a class; the bulk action asks the same question per subject.
+     *
+     * @throws \InvalidArgumentException
+     */
+    public function validate(
         User $actor,
         Student $student,
         Subject $subject,
