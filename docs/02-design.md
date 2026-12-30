@@ -138,6 +138,7 @@ Role defaults (from spec):
 - `assistant_teacher`: same minus students.photo, planning, and without deputy.all_classes.
 - `subject_teacher`: students.view + results.save + planning.view/manage + examinations.submit.
 - `exam_reviewer`: examinations.review.
+- `head_of_primary` also has examinations.review (primary papers, own sections). Heads and deputies have examinations.windows.manage (their own sections).
 - `print_coordinator`: examinations.print + examinations.edit_copies.
 - `admission_officer`: admission.view/manage + students.view/add/edit/photo + attendance.daily.view.
 - `accountant`: accounts.manage + parents.manage + students.view + sms.send.
@@ -204,9 +205,9 @@ A permission-matrix test (task 2.3) covers every role × ability.
 Tables (from v1): `examination_windows`, `examination_submissions`, `examination_excuse_requests`.
 Additions: `document_type` (exam|worksheet), `needed_by` date, print batches.
 States: submitted → approved | rejected → printed. Rejected → resubmitted as new row with `revision_of`.
-1. Admin opens a window (opens_at, closes_at); teachers see a countdown.
+1. A head (own level), a deputy (own band) or an admin opens a window per section; teachers see a countdown.
 2. Teacher uploads PDF (class, subject, type, copies, instructions).
-3. Exam reviewer approves or rejects with a comment.
+3. Exam reviewer approves or rejects with a comment. Exams only: a worksheet goes straight to the print queue.
 4. Print coordinator queue sorted by needed_by; batch; adjust copies (permission); mark printed with copies.
 5. Notifications to the teacher on each change. Excuse requests when a teacher cannot submit.
 Confidential: private storage, every download logged, never visible to students/parents.

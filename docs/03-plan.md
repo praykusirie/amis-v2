@@ -109,6 +109,12 @@ Rebuild from the v1 database: examination_windows; submissions (including printi
 print_batch, copies_printed, print_count); excuse requests. Additions: document_type (exam|worksheet),
 needed_by date. Good resubmission flow: rejected → resubmit as new row with revision_of.
 Print queue sorted by needed_by; batch; adjust copies; mark printed with copies. Download logging.
+Plan and owner decisions: docs/phase-6-plan.md.
+
+- [ ] 6a Submission windows, exam submission, download and download log.
+- [ ] 6b Review, resubmission, excuse requests.
+- [ ] 6c Worksheet upload, print queue, batches, mark printed and reprint, coordinator home.
+- [ ] 6d Homework "Request printing", teacher and reviewer home cards.
 
 ## Phase 7 – Parent portal (1.5 weeks)
 Child switcher, reports, attendance, homework, exam timetable, notices; mobile first.

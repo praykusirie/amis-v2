@@ -231,3 +231,6 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 
 ## 2026-12-31: sticky header on the daily entry grids
 - Marks, CPA and Absences grids now keep their header row in view like the lists: grid fits, header sticks under the top bar; grid too wide for the screen (many columns, narrow window), it scrolls in its own box with the header stuck inside. Display only: saving, locks, keys (Enter down, arrows, Esc undo), density and phone cards unchanged. Skills and comments are cards, not tables.
+
+## 2026-12-31: exam papers and submission windows (Phase 6a)
+- New pages use the shared list, form and status patterns: Exam papers (number cards, open windows with countdown, quick chips, table), Submit a paper, one paper, Exam windows. No new shared component.

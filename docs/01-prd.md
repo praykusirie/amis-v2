@@ -19,7 +19,7 @@ One secure, fast web system for every section, used by staff and parents on phon
 | Homeroom / Form Teacher | Attendance, comments, class report review |
 | Assistant Teacher | Help homeroom with attendance and ratings |
 | Subject Teacher | Marks, plans, homework, exam papers |
-| Exam Reviewer | Approve or reject exam papers and worksheets |
+| Exam Reviewer | Approve or reject exam papers |
 | Print Coordinator | Print approved papers and record copies |
 | Admission Officer | Admissions register, student information |
 | Accountant | Fees, invoices, payments |
@@ -52,7 +52,8 @@ Each requirement has acceptance criteria (AC). "Must" = v2 launch, "Should" = so
 
 ### 4.5 Exam and worksheet printing (Must)
 - Submission windows with countdown; teacher uploads PDF with copies and instructions; reviewer approves
-  or rejects with comment; print coordinator queue; revisions; excuse requests; worksheets without window.
+  or rejects with comment; print coordinator queue; revisions; excuse requests. Worksheets sent for
+  printing need no window and no reviewer: they go straight to the print coordinator.
 - AC: a rejected paper can be resubmitted and keeps its history.
 - AC: students and parents can never access exam papers; every download is logged.
 - AC: teachers get a notice on approve, reject and printed.
