@@ -1,3 +1,4 @@
+import { LeadersDashboard } from '@/components/dashboard/leaders-dashboard';
 import { TeacherDashboard } from '@/components/dashboard/teacher-dashboard';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
@@ -7,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { type HomeCard } from '@/types/attendance';
-import { type TeacherDashboardData } from '@/types/dashboard';
+import { type LeadersDashboardData, type TeacherDashboardData } from '@/types/dashboard';
 import { Deferred, Head, Link } from '@inertiajs/react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -20,10 +21,12 @@ const breadcrumbs: BreadcrumbItem[] = [
 export default function Dashboard({
     kind,
     teacher,
+    leader,
     attendance_cards,
 }: {
-    kind?: 'teacher' | 'plain';
+    kind?: 'teacher' | 'leader' | 'plain';
     teacher?: TeacherDashboardData;
+    leader?: LeadersDashboardData;
     attendance_cards?: HomeCard[];
 }) {
     return (
@@ -32,9 +35,19 @@ export default function Dashboard({
             <div className="px-4 py-6 sm:px-6">
                 <PageHeader
                     title="Dashboard"
-                    description={kind === 'teacher' ? 'Your classes, your work and what to do next.' : 'Your school at a glance.'}
+                    description={
+                        kind === 'teacher'
+                            ? 'Your classes, your work and what to do next.'
+                            : kind === 'leader'
+                              ? 'Your school today and what needs a decision.'
+                              : 'Your school at a glance.'
+                    }
                 />
-                {kind === 'teacher' ? (
+                {kind === 'leader' ? (
+                    <Deferred data="leader" fallback={<TeacherSkeleton />}>
+                        {leader ? <LeadersDashboard data={leader} /> : null}
+                    </Deferred>
+                ) : kind === 'teacher' ? (
                     <Deferred data="teacher" fallback={<TeacherSkeleton />}>
                         {teacher ? <TeacherDashboard data={teacher} /> : null}
                     </Deferred>

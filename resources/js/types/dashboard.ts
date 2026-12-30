@@ -33,3 +33,27 @@ export interface TeacherDashboardData {
     actions: { key: string; label: string; href: string }[];
     roles: string[];
 }
+
+export interface LeadersPresent {
+    pct: number | null;
+    present: number;
+    students: number;
+    not_recorded: number;
+    state: string;
+    message: string | null;
+}
+
+export interface LeadersDashboardData {
+    scope: string;
+    cards: {
+        present: LeadersPresent | null;
+        unrecorded: number | null;
+        cards_waiting: number | null;
+        withdrawals: number | null;
+    };
+    sections: { code: string; name: string; students: number }[];
+    week: { date: string; pct: number | null }[];
+    todo: TeacherTodo[];
+    actions: { key: string; label: string; href: string }[];
+    roles: string[];
+}

@@ -4,17 +4,25 @@ namespace App\Modules\Core\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Attendance\Support\HomeCards;
+use App\Modules\Core\Support\LeadersDashboard;
 use App\Modules\Core\Support\TeacherDashboard;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** The home page. A teacher gets their own work; leaders and office roles keep the attendance cards until their own dashboards exist. */
+/** The home page. Leaders and teachers get their own dashboards; office roles and parents keep the plain page until theirs exist. */
 class DashboardController extends Controller
 {
     public function __invoke(Request $request): Response
     {
         $user = $request->user();
+
+        if (LeadersDashboard::applies($user)) {
+            return Inertia::render('dashboard', [
+                'kind' => 'leader',
+                'leader' => Inertia::defer(fn () => app(LeadersDashboard::class)->for($user), 'leader'),
+            ]);
+        }
 
         if (TeacherDashboard::applies($user)) {
             return Inertia::render('dashboard', [
