@@ -200,3 +200,24 @@
         min-height: 2.75rem;
     }
 }
+
+/* Crest loader: the torch flame sways (cycle 0.9 s, well under three flashes a second). */
+@keyframes crest-sway {
+    0%,
+    100% {
+        transform: rotate(-3deg) scaleY(1);
+    }
+    50% {
+        transform: rotate(3deg) scaleY(1.05);
+    }
+}
+
+.crest-flame {
+    animation: crest-sway 0.9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .crest-flame {
+        animation: none;
+    }
+}
