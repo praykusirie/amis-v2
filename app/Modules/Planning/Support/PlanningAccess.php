@@ -90,6 +90,12 @@ final class PlanningAccess
         return $this->approve && $this->inLeaderScope($class);
     }
 
+    /** True for anyone who may decide in at least one class (admin, a head, a deputy with a band). The overview page asks this; each pair still asks canDecide. */
+    public function decidesAnywhere(): bool
+    {
+        return $this->approve && ($this->headPrimary || $this->headSecondary || $this->deputyAll || $this->bandSections !== []);
+    }
+
     /** @param  SchoolClass  $class  with yearGroup.section loaded */
     private function leadsLevel(SchoolClass $class): bool
     {

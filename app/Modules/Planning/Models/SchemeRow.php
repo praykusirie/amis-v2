@@ -45,8 +45,8 @@ class SchemeRow extends Model
     /** The text a teacher writes. The only columns a save may touch besides the two free dates and the row type. */
     public const TEXT_FIELDS = ['topic', 'subtopic', 'objective', 'activities', 'resources', 'assessment_notes', 'reflection'];
 
-    /** Rows that count toward "missing" and coverage; breaks and holidays never do. */
-    public const COUNTED_TYPES = ['teaching', 'assessment'];
+    /** Rows that count toward "missing" and coverage. Assessment, break and holiday rows never do. */
+    public const COUNTED_TYPES = ['teaching'];
 
     protected $fillable = [
         'academic_year_id', 'term_id', 'class_id', 'subject_id', 'week_no', 'day_no', 'week_start', 'week_end', 'row_type',

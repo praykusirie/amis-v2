@@ -235,6 +235,7 @@ return [
 
         // Planning (8a-1): the list needs planning.view; every scheme route is scoped by class and subject, not a role (PlanningAccess)
         'planning.index' => $any('planning.view'),
+        'planning.overview' => ['kind' => 'exempt', 'reason' => 'planning.approve plus a leader scope (head, deputy band, admin); each pair needs canDecide for its class; covered by PlanningOverviewTest'],
         'planning.schemes.show' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (view), not a role; covered by Planning/SchemeAccessTest'],
         'planning.schemes.setup' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (write), not a role; covered by Planning/SchemeAccessTest'],
         'planning.schemes.submit' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (write), not a role; covered by Planning/SchemeAccessTest'],
