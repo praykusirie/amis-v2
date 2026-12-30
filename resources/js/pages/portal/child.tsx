@@ -3,14 +3,25 @@ import { StatusPill } from '@/components/status-pill';
 import PortalLayout from '@/layouts/portal-layout';
 import { type PortalChild, type PortalSwitcherChild } from '@/types/portal';
 import { Head, Link } from '@inertiajs/react';
-import { CalendarCheck, CalendarDays, ChevronRight, FileText, GraduationCap, Megaphone, Wallet } from 'lucide-react';
+import { BookOpen, CalendarCheck, CalendarDays, ChevronRight, FileText, GraduationCap, Megaphone, Wallet } from 'lucide-react';
 
 /** One child's overview: who they are and where to go. No marks and no attendance here. */
-export default function PortalChildPage({ child, switcher, cards }: { child: PortalChild; switcher: PortalSwitcherChild[]; cards: number }) {
+export default function PortalChildPage({
+    child,
+    switcher,
+    cards,
+    homework,
+}: {
+    child: PortalChild;
+    switcher: PortalSwitcherChild[];
+    cards: number;
+    homework: { open: number; next_due: string | null };
+}) {
     const links = [
         { href: `/portal/children/${child.id}/report-cards`, label: 'Report cards', icon: FileText },
         { href: `/portal/children/${child.id}/results`, label: 'Results', icon: GraduationCap },
         { href: `/portal/children/${child.id}/attendance`, label: 'Attendance', icon: CalendarCheck },
+        { href: `/portal/children/${child.id}/homework`, label: 'Homework', icon: BookOpen },
         { href: `/portal/children/${child.id}/exams`, label: 'Exam timetable', icon: CalendarDays },
         { href: `/portal/children/${child.id}/fees`, label: 'Fees', icon: Wallet },
         { href: `/portal/children/${child.id}/notices`, label: 'Notices', icon: Megaphone },
@@ -23,6 +34,12 @@ export default function PortalChildPage({ child, switcher, cards }: { child: Por
                 <div className="min-w-0">
                     <h1 className="truncate text-2xl font-bold tracking-tight">{child.name}</h1>
                     <p className="text-muted-foreground text-sm">{[child.class, child.section].filter(Boolean).join(' · ') || 'Class not set'}</p>
+                    {homework.open > 0 && (
+                        <p className="text-muted-foreground mt-2 text-sm">
+                            {homework.open === 1 ? '1 open homework item' : `${homework.open} open homework items`}
+                            {homework.next_due ? `, next due ${formatDay(homework.next_due)}` : ''}
+                        </p>
+                    )}
                     {cards > 0 && (
                         <div className="mt-2">
                             <StatusPill variant="success">{cards === 1 ? '1 report card' : `${cards} report cards`}</StatusPill>

@@ -7,19 +7,32 @@ import { cn } from '@/lib/utils';
 import { type SharedData } from '@/types';
 import { type PortalSwitcherChild, type PortalTab } from '@/types/portal';
 import { Link, usePage } from '@inertiajs/react';
-import { CalendarCheck, ChevronDown, FileText, GraduationCap, Home, LogOut, Settings, User as UserIcon, type LucideIcon } from 'lucide-react';
+import {
+    BookOpen,
+    CalendarCheck,
+    ChevronDown,
+    FileText,
+    GraduationCap,
+    Home,
+    LogOut,
+    Settings,
+    User as UserIcon,
+    type LucideIcon,
+} from 'lucide-react';
 import { type ReactNode } from 'react';
 
 type Tab = PortalTab;
 
-const TABS: { key: Tab; label: string; icon: LucideIcon }[] = [
-    { key: '', label: 'Overview', icon: Home },
-    { key: 'report-cards', label: 'Report cards', icon: FileText },
-    { key: 'results', label: 'Results', icon: GraduationCap },
-    { key: 'attendance', label: 'Attendance', icon: CalendarCheck },
+/** `short` is the phone label: five 44 px targets at 375 px, so a long label is shortened rather than the target shrunk. */
+const TABS: { key: Tab; label: string; short: string; icon: LucideIcon }[] = [
+    { key: '', label: 'Overview', short: 'Overview', icon: Home },
+    { key: 'report-cards', label: 'Report cards', short: 'Reports', icon: FileText },
+    { key: 'results', label: 'Results', short: 'Results', icon: GraduationCap },
+    { key: 'attendance', label: 'Attendance', short: 'Attendance', icon: CalendarCheck },
+    { key: 'homework', label: 'Homework', short: 'Homework', icon: BookOpen },
 ];
 
-/** Behind one "More" entry on desktop; on the phone they are reached from the overview, so the bottom bar keeps four targets. */
+/** Behind one "More" entry on desktop; on the phone they are reached from the overview, so the bottom bar keeps five targets. */
 const MORE: { key: Tab; label: string }[] = [
     { key: 'exams', label: 'Exam timetable' },
     { key: 'fees', label: 'Fees' },
@@ -132,10 +145,13 @@ export default function PortalLayout({ children, switcher, childId, tab = '' }: 
                         <Link
                             key={t.label}
                             href={href(t.key)}
-                            className={cn(tabClass(t.key === tab), 'min-h-14 flex-1 flex-col justify-center gap-0.5 rounded-none text-xs')}
+                            className={cn(
+                                tabClass(t.key === tab),
+                                'min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-none px-0.5 text-xs',
+                            )}
                             aria-current={t.key === tab ? 'page' : undefined}
                         >
-                            <t.icon aria-hidden className="size-5" /> {t.label}
+                            <t.icon aria-hidden className="size-5" /> {t.short}
                         </Link>
                     ))}
                 </nav>
