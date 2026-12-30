@@ -32,6 +32,11 @@ export default function TeacherAssignmentsOverview({ classes, sections, filters,
                     manageLabel="Manage assignments"
                     viewLabel="View assignments"
                     canManage={canManage}
+                    count={{
+                        field: 'teacher_assignments_count',
+                        header: 'Assignments',
+                        card: { label: 'Without teachers', hint: 'Classes with no teacher assigned this academic year', kind: 'none' },
+                    }}
                     headerAction={
                         canManage || canImport ? (
                             <div className="flex flex-wrap gap-2">

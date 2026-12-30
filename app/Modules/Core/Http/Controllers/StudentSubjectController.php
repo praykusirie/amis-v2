@@ -31,7 +31,12 @@ class StudentSubjectController extends Controller
         $this->authorize('viewAny', StudentSubject::class);
 
         $user = $request->user();
-        $query = SchoolClass::with('yearGroup.section')->orderBy('year_group_id')->inSection($request->integer('section_id'));
+        // Enrolments this academic year, counted in the same query as the list; with no current year every class shows 0.
+        $currentYearId = AcademicYear::where('is_current', true)->value('id');
+        $query = SchoolClass::with('yearGroup.section')
+            ->withCount(['studentSubjects' => fn ($q) => $q->where('academic_year_id', $currentYearId)])
+            ->orderBy('year_group_id')
+            ->inSection($request->integer('section_id'));
 
         if (! $user->hasRole(['super_admin', 'admin'])) {
             $sectionIds = $user->scopedSections()->pluck('sections.id');

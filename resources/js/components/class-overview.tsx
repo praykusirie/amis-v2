@@ -6,11 +6,19 @@ import { PageHeader } from '@/components/page-header';
 import { SectionFilter } from '@/components/section-filter';
 import { StatCard } from '@/components/stat-card';
 import { useTableQuery } from '@/hooks/use-table-query';
+import { countOf, overviewFigure, type CountField } from '@/lib/overview-counts';
 import { type SchoolClass, type Section } from '@/types';
 import { Link } from '@inertiajs/react';
-import { Layers, School } from 'lucide-react';
+import { ClipboardList, Layers, School, TriangleAlert } from 'lucide-react';
 
-export type OverviewClass = SchoolClass & { class_staff_count?: number };
+export type OverviewClass = SchoolClass & Partial<Record<CountField, number>>;
+
+/** A count per class: its column, and a third number card ("none" = classes with nothing yet, "total" = the sum). */
+export interface OverviewCount {
+    field: CountField;
+    header: string;
+    card: { label: string; hint: string; kind: 'none' | 'total' };
+}
 
 interface Props {
     title: string;
@@ -28,8 +36,8 @@ interface Props {
     canManage: boolean;
     /** Extra button(s) shown at the right of the page title. */
     headerAction?: React.ReactNode;
-    /** Columns between Section and the action (counts etc.). */
-    extraColumns?: Column<OverviewClass>[];
+    /** The count each class shows, with its number card. */
+    count?: OverviewCount;
     emptyDescription: string;
 }
 
@@ -46,7 +54,7 @@ export function ClassOverview({
     viewLabel,
     canManage,
     headerAction,
-    extraColumns = [],
+    count,
     emptyDescription,
 }: Props) {
     const { busy, visit } = useTableQuery(path, { section_id: filters.section_id });
@@ -63,7 +71,7 @@ export function ClassOverview({
             ),
         },
         { id: 'section', header: 'Section', cell: (c) => c.year_group?.section?.name ?? '—' },
-        ...extraColumns,
+        ...(count ? [{ id: 'count', header: count.header, align: 'right' as const, cell: (c: OverviewClass) => countOf(c, count.field) }] : []),
     ];
 
     const label = canManage ? manageLabel : viewLabel;
@@ -72,7 +80,7 @@ export function ClassOverview({
         <>
             <PageHeader title={title} description={description} action={headerAction} />
 
-            <div className="mb-6 grid gap-4 sm:grid-cols-2">
+            <div className={`mb-6 grid gap-4 ${count ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
                 <StatCard
                     label="Classes"
                     value={classes.length}
@@ -87,6 +95,15 @@ export function ClassOverview({
                     tone="info"
                     hint="With classes shown here"
                 />
+                {count && (
+                    <StatCard
+                        label={count.card.label}
+                        value={overviewFigure(classes, count.field, count.card.kind)}
+                        icon={count.card.kind === 'none' ? TriangleAlert : ClipboardList}
+                        tone={count.card.kind === 'none' ? 'warning' : 'success'}
+                        hint={count.card.hint}
+                    />
+                )}
             </div>
 
             <ListCard
@@ -116,7 +133,10 @@ export function ClassOverview({
                             <Link href={manageHref(c)} className="font-medium hover:underline">
                                 {c.display_name}
                             </Link>
-                            <p className="text-muted-foreground text-sm">{c.year_group?.section?.name ?? '—'}</p>
+                            <p className="text-muted-foreground text-sm">
+                                {c.year_group?.section?.name ?? '—'}
+                                {count ? ` · ${countOf(c, count.field)} ${count.header.toLowerCase()}` : ''}
+                            </p>
                         </div>
                     )}
                     empty={
