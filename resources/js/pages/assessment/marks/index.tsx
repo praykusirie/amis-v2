@@ -333,9 +333,12 @@ function Sheet({ props }: { props: MarksPageProps }) {
                 </ul>
             )}
 
-            <div data-density={density} className="group/grid bg-card relative overflow-x-auto rounded-xl border">
-                <table className="w-full min-w-max border-collapse text-sm">
-                    <thead>
+            <div
+                data-density={density}
+                className="group/grid bg-card relative overflow-x-auto rounded-xl border max-md:border-0 max-md:bg-transparent"
+            >
+                <table className="w-full min-w-max border-collapse text-sm max-md:block max-md:min-w-0">
+                    <thead className="max-md:hidden">
                         <tr className="bg-muted/50">
                             <th scope="col" className="bg-muted sticky left-0 z-10 min-w-36 px-3 py-2 text-left font-medium">
                                 Student
@@ -365,10 +368,16 @@ function Sheet({ props }: { props: MarksPageProps }) {
                             </th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="max-md:block">
                         {shown.map((s, row) => (
-                            <tr key={s.id} className="border-t">
-                                <th scope="row" className="bg-background sticky left-0 z-10 px-3 py-1 text-left font-normal">
+                            <tr
+                                key={s.id}
+                                className="max-md:bg-card border-t max-md:mb-3 max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:rounded-xl max-md:border max-md:p-3"
+                            >
+                                <th
+                                    scope="row"
+                                    className="bg-background sticky left-0 z-10 px-3 py-1 text-left font-normal max-md:static max-md:col-span-2 max-md:block max-md:bg-transparent max-md:px-0"
+                                >
                                     <span className="block">{s.name}</span>
                                     <span className="text-muted-foreground text-xs">{s.admission_number}</span>
                                     <span className="group-data-[density=compact]/grid:md:hidden">
@@ -381,7 +390,11 @@ function Sheet({ props }: { props: MarksPageProps }) {
                                     const ind = indicators[cell.status];
 
                                     return (
-                                        <td key={c.id} className="px-1 py-1 text-center">
+                                        <td
+                                            key={c.id}
+                                            className="px-1 py-1 text-center max-md:col-span-2 max-md:flex max-md:items-center max-md:justify-between max-md:px-0"
+                                        >
+                                            <span className="text-sm md:hidden">{c.label}</span>
                                             <div className="flex items-center justify-center gap-1">
                                                 <Input
                                                     ref={(el) => {
@@ -411,14 +424,22 @@ function Sheet({ props }: { props: MarksPageProps }) {
                                     );
                                 })}
                                 {grid.parts.map((p) => (
-                                    <td key={p.key} className="text-muted-foreground px-2 py-1 text-center tabular-nums">
+                                    <td
+                                        key={p.key}
+                                        className="text-muted-foreground px-2 py-1 text-center tabular-nums max-md:flex max-md:justify-between max-md:px-0"
+                                    >
+                                        <span className="md:hidden">{p.label}</span>
                                         {complete(s.id) ? (results[s.id]?.parts?.[p.key] ?? '–') : '–'}
                                     </td>
                                 ))}
-                                <td className="px-2 py-1 text-center font-medium tabular-nums">
+                                <td className="px-2 py-1 text-center font-medium tabular-nums max-md:flex max-md:justify-between max-md:px-0">
+                                    <span className="md:hidden">Average</span>
                                     {complete(s.id) ? (results[s.id]?.final ?? '–') : '–'}
                                 </td>
-                                <td className="px-2 py-1 text-center font-medium">{complete(s.id) ? (results[s.id]?.grade ?? '–') : '–'}</td>
+                                <td className="px-2 py-1 text-center font-medium max-md:flex max-md:justify-between max-md:px-0">
+                                    <span className="md:hidden">Grade</span>
+                                    {complete(s.id) ? (results[s.id]?.grade ?? '–') : '–'}
+                                </td>
                             </tr>
                         ))}
                     </tbody>
