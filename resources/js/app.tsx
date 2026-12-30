@@ -10,10 +10,11 @@ declare global {
     const route: typeof routeFn;
 }
 
-const appName = import.meta.env.VITE_APP_NAME || 'AMIS';
+/** What people see in the browser tab. The server-side APP_NAME (emails, PDFs) is not touched. */
+const appName = 'myAMIS';
 
 createInertiaApp({
-    title: (title) => `${title} – ${appName}`,
+    title: (title) => (title ? `${title} · ${appName}` : appName),
     resolve: (name) => resolvePageComponent(`./pages/${name}.tsx`, import.meta.glob('./pages/**/*.tsx')),
     setup({ el, App, props }) {
         const root = createRoot(el);
