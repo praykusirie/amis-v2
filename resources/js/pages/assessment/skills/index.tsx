@@ -1,6 +1,7 @@
 import { indicators } from '@/components/assessment/cell-indicators';
 import { GridSummaryBar } from '@/components/assessment/grid-summary-bar';
 import { GridViewChips } from '@/components/assessment/grid-view-chips';
+import { JumpToPupil } from '@/components/assessment/jump-to-pupil';
 import { LockedChip } from '@/components/assessment/locked-chip';
 import { RatingPills } from '@/components/assessment/rating-pills';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -11,6 +12,7 @@ import { PageHeader } from '@/components/page-header';
 import { TableSkeleton } from '@/components/skeletons';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useGridView } from '@/hooks/use-grid-view';
 import { useOwnVisit } from '@/hooks/use-own-visit';
 import AppLayout from '@/layouts/app-layout';
@@ -22,7 +24,7 @@ import { cellKey, cellsToSend, hasUnsaved, initRatings, pendingKeys, ratingsRedu
 import { type BreadcrumbItem } from '@/types';
 import { type SkillPageProps } from '@/types/assessment';
 import { Head } from '@inertiajs/react';
-import { CircleAlert, Download, Lock } from 'lucide-react';
+import { CircleAlert, Download, Lock, MoreHorizontal } from 'lucide-react';
 import { useEffect, useReducer, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Skill ratings', href: '/assessment/skills' }];
@@ -40,7 +42,14 @@ const emptyTitle: Record<string, string> = {
 export default function SkillsIndex(props: SkillPageProps) {
     const { term, classes, classes_note, grid, selection } = props;
     const { loading, get } = useOwnVisit();
-    const go = (classId: string) => get('/assessment/skills', classId ? { class_id: classId } : {}, { preserveScroll: true });
+    // Phones: once a grid is showing, the class folds into one line with a Change button.
+    const [changing, setChanging] = useState(false);
+    const go = (classId: string) => {
+        setChanging(false);
+
+        return get('/assessment/skills', classId ? { class_id: classId } : {}, { preserveScroll: true });
+    };
+    const folded = grid.state === 'ready' && term !== null && !changing && !classes_note;
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -53,7 +62,16 @@ export default function SkillsIndex(props: SkillPageProps) {
 
                 {classes_note && <EmptyState title="No classes to choose from" description={classes_note} />}
 
-                <div className={`mb-4 grid gap-3 sm:grid-cols-2 ${classes_note ? 'hidden' : ''}`}>
+                {folded && (
+                    <div className="bg-card mb-3 flex items-center gap-2 rounded-xl border py-2 pr-2 pl-3 md:hidden">
+                        <p className="min-w-0 flex-1 truncate text-sm font-semibold">{classes.find((c) => c.id === selection.class_id)?.name}</p>
+                        <Button variant="outline" className="h-11 shrink-0" onClick={() => setChanging(true)}>
+                            Change
+                        </Button>
+                    </div>
+                )}
+
+                <div className={`mb-4 grid gap-3 sm:grid-cols-2 ${classes_note ? 'hidden' : ''} ${folded ? 'max-md:hidden' : ''}`}>
                     <SelectField
                         id="class_id"
                         label="Class"
@@ -165,6 +183,16 @@ function Sheet({ props }: { props: SkillPageProps }) {
     const selectedName = selected ? `${names[Number(selected.split(':')[0])]}, ${labels[Number(selected.split(':')[1])]}` : '';
 
     const totalCells = grid.students.length * competencies.length;
+    const shown = grid.students.filter((s) => gv.shows(s.id));
+
+    function jumpTo(studentId: number) {
+        const card = document.getElementById(`pupil-${studentId}`);
+        if (card instanceof HTMLDetailsElement) {
+            card.open = true;
+        }
+        card?.scrollIntoView({ block: 'start' });
+        card?.querySelector<HTMLButtonElement>('button[role="radio"][tabindex="0"]:not([disabled])')?.focus({ preventScroll: true });
+    }
 
     function exportClass() {
         downloadCsv(
@@ -184,14 +212,47 @@ function Sheet({ props }: { props: SkillPageProps }) {
 
     return (
         <div className="space-y-4">
-            <GridSummaryBar
-                students={grid.students.length}
-                entered={filled.length}
-                total={totalCells}
-                noun="ratings"
-                saving={state.inFlight !== null}
-                unsaved={unsaved}
-            />
+            {shown.length > 8 && (
+                <JumpToPupil pupils={shown.map((s) => ({ id: s.id, name: s.name, admission_number: s.admission_number }))} onPick={jumpTo} />
+            )}
+            <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                    <GridSummaryBar
+                        students={grid.students.length}
+                        entered={filled.length}
+                        total={totalCells}
+                        noun="ratings"
+                        saving={state.inFlight !== null}
+                        unsaved={unsaved}
+                    />
+                </div>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" className="size-11 shrink-0 md:hidden" aria-label="More actions">
+                            <MoreHorizontal className="size-4" aria-hidden />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        {grid.editable && (
+                            <DropdownMenuItem className="min-h-11" disabled={!canClearCell} onSelect={() => setConfirm('cell')}>
+                                Clear this rating
+                            </DropdownMenuItem>
+                        )}
+                        {grid.editable && (
+                            <DropdownMenuItem
+                                className="min-h-11"
+                                disabled={readOnly || busy || filled.length === 0}
+                                onSelect={() => setConfirm('grid')}
+                            >
+                                Clear grid
+                            </DropdownMenuItem>
+                        )}
+                        <DropdownMenuItem className="min-h-11" onSelect={exportClass}>
+                            Export class
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
             {(grid.message || readOnly) && (
                 <Alert>
                     <Lock className="size-4" aria-hidden />
@@ -218,7 +279,30 @@ function Sheet({ props }: { props: SkillPageProps }) {
                 </Alert>
             )}
 
-            <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4" aria-label="Levels">
+            <details className="bg-card rounded-xl border md:hidden">
+                <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-sm">
+                    <span className="text-muted-foreground">Levels</span>
+                    {pillsFor(grid.options).map(({ option: o, short }) => (
+                        <span key={o.id} className="bg-muted inline-flex rounded-full border px-2 text-xs font-semibold">
+                            {short}
+                        </span>
+                    ))}
+                    <span className="text-muted-foreground ml-auto text-xs">What they mean</span>
+                </summary>
+                <dl className="grid gap-2 border-t p-2 text-sm" aria-label="Level descriptions">
+                    {pillsFor(grid.options).map(({ option: o, short }) => (
+                        <div key={o.id} className="rounded-md border p-2">
+                            <dt className="font-medium">
+                                <span className="bg-muted me-1.5 inline-flex rounded-full border px-2 text-xs font-semibold">{short}</span>
+                                {o.label}
+                                {o.legend && <span className="text-muted-foreground font-normal"> ({o.legend})</span>}
+                            </dt>
+                            {o.description && <dd className="text-muted-foreground text-xs">{o.description}</dd>}
+                        </div>
+                    ))}
+                </dl>
+            </details>
+            <dl className="grid gap-2 text-sm max-md:hidden sm:grid-cols-2 lg:grid-cols-4" aria-label="Levels">
                 {pillsFor(grid.options).map(({ option: o, short }) => (
                     <div key={o.id} className="rounded-md border p-2">
                         <dt className="font-medium">
@@ -232,7 +316,7 @@ function Sheet({ props }: { props: SkillPageProps }) {
             </dl>
 
             {grid.editable && (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 max-md:hidden">
                     <Button variant="outline" className="max-md:h-11" disabled={!canClearCell} onClick={() => setConfirm('cell')}>
                         Clear this rating
                     </Button>
@@ -248,75 +332,74 @@ function Sheet({ props }: { props: SkillPageProps }) {
             )}
 
             <div className="flex flex-wrap items-center gap-3">
-                <GridViewChips view={gv.view} onChange={gv.select} counts={gv.counts} missingLabel="Missing ratings" />
-                <Button variant="outline" className="max-md:h-11 sm:ml-auto" onClick={exportClass}>
+                <div className="min-w-0 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:[&_button]:shrink-0 max-md:[&_button]:whitespace-nowrap max-md:[&>div]:flex-nowrap max-md:[&>div>span]:hidden">
+                    <GridViewChips view={gv.view} onChange={gv.select} counts={gv.counts} missingLabel="Missing ratings" />
+                </div>
+                <Button variant="outline" className="max-md:hidden sm:ml-auto" onClick={exportClass}>
                     <Download className="me-2 size-4" aria-hidden /> Export class
                 </Button>
             </div>
 
             <div className="space-y-3">
-                {grid.students
-                    .filter((s) => gv.shows(s.id))
-                    .map((s, i) => {
-                        const rated = competencies.filter((c) => state.cells[cellKey(s.id, c.id)]?.stored !== null).length;
+                {shown.map((s, i) => {
+                    const rated = competencies.filter((c) => state.cells[cellKey(s.id, c.id)]?.stored !== null).length;
 
-                        return (
-                            <details key={s.id} open={i === 0} className="bg-card rounded-xl border">
-                                <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 px-3 py-2">
-                                    <span className="font-medium">{s.name}</span>
-                                    <span className="text-muted-foreground text-xs">{s.admission_number}</span>
-                                    {s.locked && <LockedChip />}
-                                    <span className="text-muted-foreground ml-auto text-xs">
-                                        {rated} of {competencies.length} rated
-                                    </span>
-                                </summary>
-                                {s.hidden_count > 0 && (
-                                    <p className="text-muted-foreground border-t px-3 py-2 text-xs">
-                                        {s.hidden_count} {s.hidden_count === 1 ? 'rating' : 'ratings'} from another scheme this term are kept, not
-                                        shown.
-                                    </p>
-                                )}
-                                {grid.categories.map((cat) => (
-                                    <section key={cat.id} className="border-t" aria-label={cat.name}>
-                                        <h3 className="bg-muted/50 px-3 py-1.5 text-xs font-semibold tracking-wide uppercase">{cat.name}</h3>
-                                        <ul>
-                                            {cat.competencies.map((c) => {
-                                                const key = cellKey(s.id, c.id);
-                                                const cell = state.cells[key];
-                                                const ind = indicators[cell.status];
+                    return (
+                        <details key={s.id} id={`pupil-${s.id}`} open={i === 0} className="bg-card scroll-mt-36 rounded-xl border">
+                            <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 px-3 py-2">
+                                <span className="font-medium">{s.name}</span>
+                                <span className="text-muted-foreground text-xs">{s.admission_number}</span>
+                                {s.locked && <LockedChip />}
+                                <span className="text-muted-foreground ml-auto text-xs">
+                                    {rated} of {competencies.length} rated
+                                </span>
+                            </summary>
+                            {s.hidden_count > 0 && (
+                                <p className="text-muted-foreground border-t px-3 py-2 text-xs">
+                                    {s.hidden_count} {s.hidden_count === 1 ? 'rating' : 'ratings'} from another scheme this term are kept, not shown.
+                                </p>
+                            )}
+                            {grid.categories.map((cat) => (
+                                <section key={cat.id} className="border-t" aria-label={cat.name}>
+                                    <h3 className="bg-muted/50 px-3 py-1.5 text-xs font-semibold tracking-wide uppercase">{cat.name}</h3>
+                                    <ul>
+                                        {cat.competencies.map((c) => {
+                                            const key = cellKey(s.id, c.id);
+                                            const cell = state.cells[key];
+                                            const ind = indicators[cell.status];
 
-                                                return (
-                                                    <li
-                                                        key={c.id}
-                                                        className="flex flex-col gap-1 border-t px-3 py-1.5 sm:flex-row sm:items-center sm:gap-3"
-                                                    >
-                                                        <span className="flex-1 text-sm" title={c.name}>
-                                                            {c.label}
+                                            return (
+                                                <li
+                                                    key={c.id}
+                                                    className="flex flex-col gap-1 border-t px-3 py-1.5 sm:flex-row sm:items-center sm:gap-3"
+                                                >
+                                                    <span className="flex-1 text-sm" title={c.name}>
+                                                        {c.label}
+                                                    </span>
+                                                    <div className="flex items-center gap-1">
+                                                        <RatingPills
+                                                            options={grid.options}
+                                                            value={cell.option}
+                                                            disabled={readOnly || s.locked === true}
+                                                            invalid={cell.status === 'error' || cell.status === 'conflict'}
+                                                            label={`${s.name}, ${c.label}`}
+                                                            onChoose={(option) => dispatch({ type: 'choose', key, option })}
+                                                            onFocus={() => setSelected(key)}
+                                                        />
+                                                        <span className={`inline-flex w-5 justify-center ${ind?.tone ?? ''}`} title={ind?.label}>
+                                                            {ind?.icon}
+                                                            <span className="sr-only">{ind?.label}</span>
                                                         </span>
-                                                        <div className="flex items-center gap-1">
-                                                            <RatingPills
-                                                                options={grid.options}
-                                                                value={cell.option}
-                                                                disabled={readOnly || s.locked === true}
-                                                                invalid={cell.status === 'error' || cell.status === 'conflict'}
-                                                                label={`${s.name}, ${c.label}`}
-                                                                onChoose={(option) => dispatch({ type: 'choose', key, option })}
-                                                                onFocus={() => setSelected(key)}
-                                                            />
-                                                            <span className={`inline-flex w-5 justify-center ${ind?.tone ?? ''}`} title={ind?.label}>
-                                                                {ind?.icon}
-                                                                <span className="sr-only">{ind?.label}</span>
-                                                            </span>
-                                                        </div>
-                                                    </li>
-                                                );
-                                            })}
-                                        </ul>
-                                    </section>
-                                ))}
-                            </details>
-                        );
-                    })}
+                                                    </div>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                </section>
+                            ))}
+                        </details>
+                    );
+                })}
             </div>
 
             {attention.length > 0 && (
