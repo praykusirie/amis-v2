@@ -284,7 +284,7 @@ class TeacherDashboardTest extends TestCase
 
     // ── Who gets which dashboard ──────────────────────────────────────────────
 
-    public function test_the_page_serves_the_teacher_block_only_to_teachers(): void
+    public function test_the_page_serves_the_teacher_block_only_to_teachers_and_leaders_get_their_own(): void
     {
         $teacher = $this->makeUser('subject_teacher', 'igcse');
         $this->assignTeacher($teacher, $this->y10, $this->physics);
@@ -292,7 +292,7 @@ class TeacherDashboardTest extends TestCase
         $this->actingAs($teacher)->get('/dashboard')->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->where('kind', 'teacher')->missing('attendance_cards'));
 
         foreach (['admin', 'head_of_secondary', 'deputy_upper_secondary'] as $role) {
-            $this->actingAs($this->makeUser($role, 'igcse'))->get('/dashboard')->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->where('kind', 'plain')->missing('teacher'));
+            $this->actingAs($this->makeUser($role, 'igcse'))->get('/dashboard')->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->where('kind', 'leader')->missing('teacher'));
         }
     }
 
