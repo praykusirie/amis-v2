@@ -17,6 +17,10 @@ class ImportPolicy
 
     public function view(User $user, Import $import): bool
     {
+        if ($import->type === 'scheme') {
+            return false;
+        }
+
         if ($user->hasRole(['admin', 'super_admin'])) {
             return true;
         }
@@ -29,6 +33,7 @@ class ImportPolicy
         return match ($type) {
             'staff' => $user->can('staff.manage'),
             'teaching_load' => $user->can('teaching_load.manage'),
+            'scheme' => false,
             default => $user->can('students.add') && $user->can('guardians.manage'),
         };
     }

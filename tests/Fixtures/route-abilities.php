@@ -241,6 +241,13 @@ return [
         'planning.schemes.approve' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (decide), not a role; covered by Planning/SchemeAccessTest'],
         'planning.schemes.reject' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (decide), not a role; covered by Planning/SchemeAccessTest'],
         'planning.schemes.copy' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (write), not a role; covered by Planning/SchemeAccessTest'],
+        'planning.import.template' => ['kind' => 'exempt', 'reason' => 'a header-only CSV with the teachers\' own column labels, no data; any planning.view user'],
+        'planning.import.create' => ['kind' => 'exempt', 'reason' => 'the pair of the class, subject and term decides (writePair, not a role); covered by SchemeImportTest'],
+        'planning.import.store' => ['kind' => 'exempt', 'reason' => 'writePair on the posted pair, then the uploader owns the import; covered by SchemeImportTest'],
+        'planning.import.show' => ['kind' => 'exempt', 'reason' => 'the uploader\'s own scheme import only (any other id is 404) plus writePair; covered by SchemeImportTest'],
+        'planning.import.map' => ['kind' => 'exempt', 'reason' => 'the uploader\'s own scheme import only plus writePair; covered by SchemeImportTest'],
+        'planning.import.commit' => ['kind' => 'exempt', 'reason' => 'the uploader\'s own scheme import only plus writePair; covered by SchemeImportTest'],
+        'planning.import.cancel' => ['kind' => 'exempt', 'reason' => 'the uploader\'s own scheme import only plus writePair; covered by SchemeImportTest'],
         'planning.rows.update' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (write), not a role; covered by Planning/SchemeAccessTest'],
         'planning.rows.reopen' => ['kind' => 'exempt', 'reason' => 'class, subject and section scope (decide), not a role; covered by Planning/SchemeAccessTest'],
 
