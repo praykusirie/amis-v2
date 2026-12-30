@@ -1,4 +1,5 @@
 import { indicators } from '@/components/assessment/cell-indicators';
+import { GridDensityToggle } from '@/components/assessment/grid-density-toggle';
 import { GridSummaryBar } from '@/components/assessment/grid-summary-bar';
 import { GridViewChips } from '@/components/assessment/grid-view-chips';
 import { RowProgress } from '@/components/assessment/row-progress';
@@ -16,6 +17,7 @@ import { useOwnVisit } from '@/hooks/use-own-visit';
 import AppLayout from '@/layouts/app-layout';
 import { downloadCsv } from '@/lib/csv';
 import { formatDateTime } from '@/lib/dates';
+import { useGridDensity } from '@/lib/grid-density';
 import { completion, isRowComplete } from '@/lib/grid-progress';
 import { postMarks, type MarksResponse } from '@/lib/marks-api';
 import { cellKey, cellsToSend, gridReducer, hasUnsaved, initGrid, pendingKeys, type GridState, type ServerCell } from '@/lib/marks-grid';
@@ -127,6 +129,7 @@ function Sheet({ props }: { props: MarksPageProps }) {
         columnIds,
     );
     const shown = grid.students.filter((s) => gv.shows(s.id));
+    const [density, setDensity] = useGridDensity();
 
     const target = { level_term_id: term?.id, class_id: selection.class_id, subject_id: selection.subject_id };
     const merge = (data: MarksResponse) => setResults((r) => ({ ...r, ...Object.fromEntries(data.rows.map((row) => [row.student_id, row])) }));
@@ -283,9 +286,12 @@ function Sheet({ props }: { props: MarksPageProps }) {
 
             <div className="flex flex-wrap items-center gap-3">
                 <GridViewChips view={gv.view} onChange={gv.select} counts={gv.counts} missingLabel="Missing marks" />
-                <Button variant="outline" className="max-md:h-11 sm:ml-auto" onClick={exportClass}>
-                    <Download className="me-2 size-4" aria-hidden /> Export class
-                </Button>
+                <div className="flex items-center gap-2 sm:ml-auto">
+                    <GridDensityToggle value={density} onChange={setDensity} />
+                    <Button variant="outline" className="max-md:h-11" onClick={exportClass}>
+                        <Download className="me-2 size-4" aria-hidden /> Export class
+                    </Button>
+                </div>
             </div>
 
             {attention.length > 0 && (
@@ -327,7 +333,7 @@ function Sheet({ props }: { props: MarksPageProps }) {
                 </ul>
             )}
 
-            <div className="bg-card relative overflow-x-auto rounded-xl border">
+            <div data-density={density} className="group/grid bg-card relative overflow-x-auto rounded-xl border">
                 <table className="w-full min-w-max border-collapse text-sm">
                     <thead>
                         <tr className="bg-muted/50">
@@ -365,7 +371,9 @@ function Sheet({ props }: { props: MarksPageProps }) {
                                 <th scope="row" className="bg-background sticky left-0 z-10 px-3 py-1 text-left font-normal">
                                     <span className="block">{s.name}</span>
                                     <span className="text-muted-foreground text-xs">{s.admission_number}</span>
-                                    <RowProgress {...completion(state.cells, s.id, columnIds)} />
+                                    <span className="group-data-[density=compact]/grid:md:hidden">
+                                        <RowProgress {...completion(state.cells, s.id, columnIds)} />
+                                    </span>
                                 </th>
                                 {columns.map((c, col) => {
                                     const key = cellKey(s.id, c.id);
@@ -384,7 +392,7 @@ function Sheet({ props }: { props: MarksPageProps }) {
                                                     autoComplete="off"
                                                     aria-label={`${s.name}, ${c.label}${cell.absent ? ', absent' : ''}`}
                                                     aria-invalid={cell.status === 'error' || cell.status === 'conflict'}
-                                                    className="h-11 w-16 text-center"
+                                                    className="bg-muted/40 hover:border-input focus-visible:bg-background h-11 w-16 border-transparent text-center shadow-none group-data-[density=compact]/grid:md:h-8 group-data-[density=compact]/grid:md:w-14"
                                                     value={cell.draft}
                                                     readOnly={readOnly || !c.open}
                                                     placeholder={cell.absent ? 'ABS' : undefined}
