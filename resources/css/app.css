@@ -221,3 +221,25 @@
         animation: none;
     }
 }
+
+/* Start screen: the crest rises a little as the torch lights (1.8 s in all, nothing flashes). */
+@keyframes start-ignite {
+    0% {
+        opacity: 0;
+        transform: translateY(8px) scale(0.92);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.start-ignite {
+    animation: start-ignite 0.7s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .start-ignite {
+        animation: none;
+    }
+}
