@@ -1,6 +1,7 @@
 import { ChildAvatar } from '@/components/portal/child-avatar';
 import { StatusPill } from '@/components/status-pill';
 import PortalLayout from '@/layouts/portal-layout';
+import { formatDay } from '@/lib/portal-dates';
 import { type PortalChild, type PortalSwitcherChild } from '@/types/portal';
 import { Head, Link } from '@inertiajs/react';
 import { BookOpen, CalendarCheck, CalendarDays, ChevronRight, FileText, GraduationCap, Megaphone, Wallet } from 'lucide-react';
