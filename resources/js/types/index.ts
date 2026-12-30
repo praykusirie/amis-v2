@@ -5,6 +5,8 @@ export interface Auth {
     abilities: string[];
     /** True when this account is linked to a guardian record: only the parent menu entry reads it. */
     is_guardian?: boolean;
+    /** True for a parent-only account: it gets the portal frame and no staff links. */
+    portal_only?: boolean;
 }
 
 export interface BreadcrumbItem {
@@ -30,6 +32,8 @@ export interface SharedData {
     auth: Auth;
     /** Menu entries the server says have nothing for this person (route names); the menu only, never the security. */
     navigation?: { denied: string[] };
+    /** Portal pages only: the school name for the header. */
+    portalSchool?: string | null;
     flash: {
         message: string | null;
         status: string | null;
