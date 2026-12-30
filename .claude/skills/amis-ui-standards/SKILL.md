@@ -172,3 +172,6 @@ Pattern built in 4c (`components/reports/class-run.tsx`); reuse it for the next 
 
 ## 21. Sign-in pages
 All sign-in style pages render inside `layouts/auth/auth-simple-layout.tsx` (form left, rounded school photo with a short note on the right on large screens, a photo banner above the form on phones). Use `AuthLayout` and do not build a page with its own outer layout. Passwords use `components/password-input.tsx`. Photos: only the school building photo in `resources/images/school-building.jpg`; no pupils or staff without the school's approval.
+
+## 22. Showing results to staff
+Never show an overall average, rank or comment for a pupil: no report card layout prints one. Staff-facing result cards read through `Assessment\Support\StudentLatestResults` (released, not withdrawn, latest version, subject + mark + grade only, section scope from `ResultSnapshotPolicy::staffSectionIds`). Parents only ever read through `ParentResults`.
