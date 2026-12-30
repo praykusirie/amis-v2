@@ -49,9 +49,10 @@ sms.manage,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,den
 files.download,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,yes,yes,,USER+V1,
 deputy.all_classes,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,yes,,USER+V1,
 examinations.submit,allow,allow,deny,deny,deny,deny,allow,allow,allow,deny,deny,deny,deny,deny,,,,,DESIGN5,
-examinations.review,allow,allow,deny,deny,deny,deny,deny,deny,deny,allow,deny,deny,deny,deny,,yes,,,USER,
+examinations.review,allow,allow,allow,deny,deny,deny,deny,deny,deny,allow,deny,deny,deny,deny,,yes,,,USER,
 examinations.print,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,allow,deny,deny,deny,,yes,,,USER,
 examinations.edit_copies,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,allow,deny,deny,deny,,yes,,,USER,
+examinations.windows.manage,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,,,,USER,
 sections.view,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,deny,,,,,none,"head_of_primary head_of_secondary deputy_lower_secondary deputy_upper_secondary homeroom_teacher assistant_teacher subject_teacher exam_reviewer print_coordinator admission_officer accountant"
 sections.manage,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,yes,,,DESIGN5,
 academic_years.view,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,allow,deny,,,,,none,"head_of_primary head_of_secondary deputy_lower_secondary deputy_upper_secondary homeroom_teacher assistant_teacher subject_teacher exam_reviewer print_coordinator admission_officer accountant"

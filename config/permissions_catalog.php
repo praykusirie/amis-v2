@@ -103,6 +103,7 @@ return [
             'examinations.review' => 'Review exam papers',
             'examinations.print' => 'Print exam papers',
             'examinations.edit_copies' => 'Edit print copy numbers',
+            'examinations.windows.manage' => 'Manage exam submission windows',
         ],
         'Finance' => [
             'accounts.manage' => 'Manage fees and invoices',
@@ -189,6 +190,7 @@ return [
         'examinations.review' => 'Review uploaded exam papers and approve or reject them.',
         'examinations.print' => 'Print approved exam papers.',
         'examinations.edit_copies' => 'Change how many copies of an exam paper are printed.',
+        'examinations.windows.manage' => 'Open, edit and close exam submission windows for your own sections.',
         'accounts.manage' => 'Manage fees and invoices.',
         'parents.manage' => 'Manage parent portal accounts.',
         'sms.send' => 'Send SMS messages to parents and staff.',

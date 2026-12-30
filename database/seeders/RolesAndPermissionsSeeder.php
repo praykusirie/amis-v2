@@ -272,7 +272,12 @@ class RolesAndPermissionsSeeder extends Seeder
             'super_admin', 'admin',
             'homeroom_teacher', 'assistant_teacher', 'subject_teacher',
         ],
-        'examinations.review' => ['super_admin', 'admin', 'exam_reviewer'],
+        'examinations.review' => ['super_admin', 'admin', 'head_of_primary', 'exam_reviewer'],
+        'examinations.windows.manage' => [
+            'super_admin', 'admin',
+            'head_of_primary', 'head_of_secondary',
+            'deputy_lower_secondary', 'deputy_upper_secondary',
+        ],
         'examinations.print' => ['super_admin', 'admin', 'print_coordinator'],
         'examinations.edit_copies' => ['super_admin', 'admin', 'print_coordinator'],
 
