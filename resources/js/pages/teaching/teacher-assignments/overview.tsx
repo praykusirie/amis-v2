@@ -1,5 +1,6 @@
 import { ClassOverview, type OverviewClass } from '@/components/class-overview';
 import { ImportButton } from '@/components/imports/import-dialog';
+import { AssignByTeacher, type AssignByTeacherData } from '@/components/teaching/assign-by-teacher';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Section } from '@/types';
 import { Head } from '@inertiajs/react';
@@ -10,11 +11,12 @@ interface Props {
     filters: { section_id: number | null };
     canManage: boolean;
     canImport: boolean;
+    assignByTeacher: AssignByTeacherData | null;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Teacher Assignments', href: '/teacher-assignments' }];
 
-export default function TeacherAssignmentsOverview({ classes, sections, filters, canManage, canImport }: Props) {
+export default function TeacherAssignmentsOverview({ classes, sections, filters, canManage, canImport, assignByTeacher }: Props) {
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Teacher assignments" />
@@ -30,7 +32,14 @@ export default function TeacherAssignmentsOverview({ classes, sections, filters,
                     manageLabel="Manage assignments"
                     viewLabel="View assignments"
                     canManage={canManage}
-                    headerAction={canImport ? <ImportButton kind="teaching_load" /> : undefined}
+                    headerAction={
+                        canManage || canImport ? (
+                            <div className="flex flex-wrap gap-2">
+                                {assignByTeacher && <AssignByTeacher data={assignByTeacher} />}
+                                {canImport && <ImportButton kind="teaching_load" />}
+                            </div>
+                        ) : undefined
+                    }
                     emptyDescription="Classes appear here once they have been added."
                 />
             </div>

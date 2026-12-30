@@ -101,6 +101,7 @@ Route::middleware(['web', 'auth'])->group(function () {
 
     // Teacher assignments: overview + per-class management
     Route::get('teacher-assignments', [TeacherAssignmentController::class, 'overview'])->name('teacher-assignments.index');
+    Route::post('teacher-assignments/bulk', [TeacherAssignmentController::class, 'storeBulk'])->name('teacher-assignments.bulk');
     Route::get('classes/{schoolClass}/teacher-assignments', [TeacherAssignmentController::class, 'index'])->name('teacher-assignments.show');
     Route::post('classes/{schoolClass}/teacher-assignments', [TeacherAssignmentController::class, 'store'])->name('teacher-assignments.store');
     Route::delete('classes/{schoolClass}/teacher-assignments/{teacherAssignment}', [TeacherAssignmentController::class, 'destroy'])->name('teacher-assignments.destroy');

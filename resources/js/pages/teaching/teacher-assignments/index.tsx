@@ -11,6 +11,7 @@ import { StatCard } from '@/components/stat-card';
 import { AssignDialog } from '@/components/teaching/assign-dialog';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { MultiSelect } from '@/components/ui/multi-select';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTableQuery } from '@/hooks/use-table-query';
 import AppLayout from '@/layouts/app-layout';
@@ -36,7 +37,7 @@ interface SubjectOption {
 
 interface ClassWithSection extends Omit<SchoolClass, 'year_group'> {
     display_name: string;
-    year_group: { id: number; name: string; section: { name: string } };
+    year_group: { id: number; name: string; section_id: number; section: { name: string } };
 }
 
 type AssignmentRow = TeacherAssignment & { user: User; subject: Subject; academic_year: AcademicYear };
@@ -64,15 +65,24 @@ export default function TeacherAssignmentsIndex({ schoolClass, assignments, teac
     const [assignOpen, setAssignOpen] = useState(false);
     const kpis = assignmentKpis(assignments);
 
-    const { data, setData, post, errors, processing, reset } = useForm({
+    const { data, setData, post, errors, processing, reset, transform } = useForm({
         user_id: '',
-        subject_id: '',
+        subject_ids: [] as number[],
         academic_year_id: filters.academic_year_id ?? '',
     });
+    const formErrors = errors as Record<string, string | undefined>;
+    const classSubjects = subjects
+        .filter((s) => s.section_id === schoolClass.year_group.section_id)
+        .map((s) => ({ id: s.id, label: s.code ? `${s.name} (${s.code})` : s.name }));
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
-        post(path, {
+        transform((d) => ({
+            user_id: d.user_id,
+            academic_year_id: d.academic_year_id,
+            pairs: d.subject_ids.map((subjectId) => ({ class_id: schoolClass.id, subject_id: subjectId })),
+        }));
+        post('/teacher-assignments/bulk', {
             preserveScroll: true,
             onSuccess: () => {
                 reset();
@@ -135,21 +145,18 @@ export default function TeacherAssignmentsIndex({ schoolClass, assignments, teac
                                         </div>
 
                                         <div className="space-y-1">
-                                            <Label htmlFor="ta_subject_id">Subject</Label>
-                                            <Select value={data.subject_id} onValueChange={(v) => setData('subject_id', v)}>
-                                                <SelectTrigger id="ta_subject_id" className="max-md:h-11">
-                                                    <SelectValue placeholder="Select subject" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {subjects.map((s) => (
-                                                        <SelectItem key={s.id} value={String(s.id)}>
-                                                            {s.name}
-                                                            {s.code ? ` (${s.code})` : ''}
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                            <InputError message={errors.subject_id} />
+                                            <Label htmlFor="ta_subject_id">Subjects</Label>
+                                            <MultiSelect
+                                                id="ta_subject_id"
+                                                label="Subjects"
+                                                options={classSubjects}
+                                                value={data.subject_ids}
+                                                onChange={(ids) => setData('subject_ids', ids)}
+                                                placeholder="Select subjects"
+                                                searchPlaceholder="Search subjects"
+                                                invalid={!!formErrors.pairs}
+                                            />
+                                            <InputError message={formErrors.pairs} />
                                         </div>
 
                                         <div className="space-y-1">
@@ -169,7 +176,7 @@ export default function TeacherAssignmentsIndex({ schoolClass, assignments, teac
                                             <InputError message={errors.academic_year_id} />
                                         </div>
 
-                                        <Button type="submit" disabled={processing} className="max-md:h-11">
+                                        <Button type="submit" disabled={processing || data.subject_ids.length === 0} className="max-md:h-11">
                                             {processing ? (
                                                 'Assigning…'
                                             ) : (

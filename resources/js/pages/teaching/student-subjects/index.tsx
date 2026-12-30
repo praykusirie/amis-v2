@@ -11,6 +11,7 @@ import { StatCard } from '@/components/stat-card';
 import { AssignDialog } from '@/components/teaching/assign-dialog';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { MultiSelect } from '@/components/ui/multi-select';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTableQuery } from '@/hooks/use-table-query';
 import AppLayout from '@/layouts/app-layout';
@@ -67,9 +68,24 @@ export default function StudentSubjectsIndex({ schoolClass, students, optionalSu
 
     const { data, setData, post, errors, processing, reset } = useForm({
         student_id: '',
-        subject_id: '',
+        subject_ids: [] as number[],
         academic_year_id: yearId ?? '',
     });
+    // The server answers on subject_id (none chosen) or subject_ids (too many, or a bad id).
+    const formErrors = errors as Record<string, string | undefined>;
+    const takenIds = new Set(
+        assignments
+            .filter(
+                (a) => String(a.student_id) === data.student_id && (!data.academic_year_id || String(a.academic_year_id) === data.academic_year_id),
+            )
+            .map((a) => a.subject_id),
+    );
+    const subjectOptions = optionalSubjects.map((s) => ({
+        id: s.id,
+        label: s.code ? `${s.name} (${s.code})` : s.name,
+        locked: takenIds.has(s.id),
+        note: takenIds.has(s.id) ? 'Already enrolled' : undefined,
+    }));
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
@@ -137,21 +153,18 @@ export default function StudentSubjectsIndex({ schoolClass, students, optionalSu
                                         </div>
 
                                         <div className="space-y-1">
-                                            <Label htmlFor="ss_subject_id">Subject</Label>
-                                            <Select value={data.subject_id} onValueChange={(v) => setData('subject_id', v)}>
-                                                <SelectTrigger id="ss_subject_id" className="max-md:h-11">
-                                                    <SelectValue placeholder="Select subject" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {optionalSubjects.map((s) => (
-                                                        <SelectItem key={s.id} value={String(s.id)}>
-                                                            {s.name}
-                                                            {s.code ? ` (${s.code})` : ''}
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                            <InputError message={errors.subject_id} />
+                                            <Label htmlFor="ss_subject_id">Subjects</Label>
+                                            <MultiSelect
+                                                id="ss_subject_id"
+                                                label="Subjects"
+                                                options={subjectOptions}
+                                                value={data.subject_ids}
+                                                onChange={(ids) => setData('subject_ids', ids)}
+                                                placeholder="Select subjects"
+                                                searchPlaceholder="Search subjects"
+                                                invalid={!!formErrors.subject_id || !!formErrors.subject_ids}
+                                            />
+                                            <InputError message={formErrors.subject_id ?? formErrors.subject_ids} />
                                         </div>
 
                                         <div className="space-y-1">
@@ -171,7 +184,7 @@ export default function StudentSubjectsIndex({ schoolClass, students, optionalSu
                                             <InputError message={errors.academic_year_id} />
                                         </div>
 
-                                        <Button type="submit" disabled={processing} className="max-md:h-11">
+                                        <Button type="submit" disabled={processing || data.subject_ids.length === 0} className="max-md:h-11">
                                             {processing ? 'Enrolling…' : 'Enrol student'}
                                         </Button>
                                     </form>

@@ -9,6 +9,7 @@ use App\Modules\Core\Models\Subject;
 use App\Modules\Core\Models\TeacherAssignment;
 use App\Modules\Core\Services\AuditService;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -59,6 +60,17 @@ class AssignTeacherAction
 
     private function validate(User $actor, User $teacher, SchoolClass $class, Subject $subject): void
     {
+        $this->validateTeacher($teacher);
+        $this->validatePair($actor, $class, $subject);
+    }
+
+    /**
+     * The teacher account must be active and hold a staff-type role.
+     *
+     * @throws \InvalidArgumentException
+     */
+    public function validateTeacher(User $teacher): void
+    {
         if (! $teacher->is_active) {
             throw new \InvalidArgumentException('The teacher account is not active.');
         }
@@ -66,7 +78,18 @@ class AssignTeacherAction
         if (! $teacher->roles()->whereNotIn('name', ['parent'])->exists()) {
             throw new \InvalidArgumentException('The user does not hold a staff-type role.');
         }
+    }
 
+    /**
+     * One class and subject: they must be in the same section, and the actor must be allowed in that section.
+     * The bulk action calls this for every pair, so a pair is judged exactly as a single assignment is.
+     *
+     * @param  Collection<int, int>|null  $actorSectionIds  the actor's section ids when the caller already has them
+     *
+     * @throws \InvalidArgumentException
+     */
+    public function validatePair(User $actor, SchoolClass $class, Subject $subject, ?Collection $actorSectionIds = null): void
+    {
         // Subject's section must equal class's section.
         $class->loadMissing('yearGroup');
         $classSectionId = $class->yearGroup?->section_id;
@@ -80,7 +103,7 @@ class AssignTeacherAction
             return;
         }
 
-        $userSectionIds = $actor->scopedSections()->pluck('sections.id');
+        $userSectionIds = $actorSectionIds ?? $actor->scopedSections()->pluck('sections.id');
 
         if ($userSectionIds->isEmpty() || ! $userSectionIds->contains($classSectionId)) {
             throw new \InvalidArgumentException('You do not have access to this class section.');
