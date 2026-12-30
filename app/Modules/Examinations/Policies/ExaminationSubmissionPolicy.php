@@ -36,7 +36,7 @@ class ExaminationSubmissionPolicy
         return $this->view($user, $paper);
     }
 
-    /** The submitter. Whether it is still open to change is a state check, made under a lock in the action. */
+    /** The submitter (super_admin passes every policy, and the change is audited). Whether it is still open to change is a state check, made under a lock in the action. */
     public function changeCopies(User $user, ExaminationSubmission $paper): bool
     {
         return $user->is_active && $paper->submitted_by === $user->id && $user->can('examinations.submit');

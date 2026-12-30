@@ -63,10 +63,18 @@ class DownloadTest extends TestCase
 
         $response->assertHeader('Content-Type', 'application/pdf')->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('private', (string) $response->headers->get('Cache-Control'));
         $this->assertStringContainsString('attachment', (string) $response->headers->get('Content-Disposition'));
         $row = DB::table('audit_events')->where('action', 'examinations.downloaded')->first();
         $this->assertSame([$this->teacher->id, (string) $this->paper->id], [(int) $row->actor_id, $row->entity_id]);
         $this->assertStringNotContainsString('Paper one', (string) json_encode($row));
+    }
+
+    public function test_a_submitter_who_no_longer_submits_papers_loses_them(): void
+    {
+        $this->teacher->syncRoles(['accountant']);
+
+        $this->mayOpen($this->teacher->fresh(), 403);
     }
 
     public function test_reviewers_and_coordinators_see_only_their_sections(): void

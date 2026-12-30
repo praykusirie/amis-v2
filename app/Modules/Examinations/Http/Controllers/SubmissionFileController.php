@@ -22,8 +22,10 @@ class SubmissionFileController extends Controller
 
         AuditService::log($request->user(), 'examinations.downloaded', 'examination_submission', $paper->id, null, ['status' => $paper->status]);
 
-        return response()->download(Storage::disk('private')->path($paper->file_path), $paper->original_filename, [
-            'Content-Type' => $paper->file_mime, 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'no-store, private',
+        $response = response()->download(Storage::disk('private')->path($paper->file_path), $paper->original_filename, [
+            'Content-Type' => $paper->file_mime, 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'no-store',
         ]);
+
+        return $response->setPrivate();
     }
 }

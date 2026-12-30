@@ -2,11 +2,10 @@
 
 namespace App\Modules\Examinations\Events;
 
-use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /** For Phase 11 notifications. Nothing listens yet and nothing is sent. */
-class ExamSubmitted implements ShouldDispatchAfterCommit
+class ExamSubmitted
 {
     use Dispatchable;
 

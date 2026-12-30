@@ -27,7 +27,7 @@ class SaveWindowAction
             'title' => trim($data['title']),
             'opens_at' => Carbon::parse($data['opens_at'], ExaminationWindow::TZ)->utc(),
             'closes_at' => Carbon::parse($data['closes_at'], ExaminationWindow::TZ)->utc(),
-            'status' => $data['status'] ?? 'open',
+            'status' => $data['status'] ?? $window->status ?? 'open',
             'updated_by' => $actor->id,
         ];
 

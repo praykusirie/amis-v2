@@ -74,6 +74,7 @@ class WindowsTest extends TestCase
         $this->actingAs($head)->get(route('exams.windows.edit', $window))->assertNotFound();
         $this->actingAs($head)->put(route('exams.windows.update', $window), $this->body('primary'))->assertNotFound();
         $this->actingAs($head)->post(route('exams.windows.close', $window))->assertNotFound();
+        $this->actingAs($head)->put(route('exams.windows.update', $window), [])->assertNotFound();
         $this->actingAs($head)->get(route('exams.windows.index'))->assertOk()
             ->assertInertia(fn (AssertableInertia $p) => $p->component('examinations/windows')->where('windows', []));
         $this->assertSame('open', $window->refresh()->status);
@@ -129,6 +130,9 @@ class WindowsTest extends TestCase
         $this->actingAs($head)->post(route('exams.windows.close', $window))->assertRedirect();
 
         $this->assertSame(['Renamed', 'closed'], [$window->refresh()->title, $window->status]);
+        // Saving without a status keeps it closed.
+        $this->actingAs($head)->put(route('exams.windows.update', $window), $this->body('igcse'))->assertSessionHasNoErrors();
+        $this->assertSame('closed', $window->refresh()->status);
         $this->assertFalse($window->accepting());
     }
 }

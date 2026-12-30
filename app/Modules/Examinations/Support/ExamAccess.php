@@ -47,7 +47,8 @@ final class ExamAccess
         if (! $user->is_active) {
             return false;
         }
-        if ($paper->submitted_by === $user->id || self::isAdmin($user)) {
+        // Someone who no longer submits papers (changed job, permission revoked) loses their old ones too.
+        if (($paper->submitted_by === $user->id && $user->can('examinations.submit')) || self::isAdmin($user)) {
             return true;
         }
         $reviews = $paper->document_type === 'exam' && $user->can('examinations.review');

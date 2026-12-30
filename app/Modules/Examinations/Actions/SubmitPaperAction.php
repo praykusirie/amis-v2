@@ -33,7 +33,7 @@ class SubmitPaperAction
         $class = SchoolClass::with('yearGroup.section')->findOrFail($data['class_id']);
         $subject = Subject::findOrFail($data['subject_id']);
         Gate::forUser($actor)->authorize('submit', [ExaminationSubmission::class, $class, $subject]);
-        if ($subject->section_id !== $class->yearGroup->section_id || ! $subject->is_active) {
+        if (! $class->is_active || $subject->section_id !== $class->yearGroup->section_id || ! $subject->is_active) {
             throw new ExamException('That subject is not taught in this class.', 'subject_id');
         }
         if (($problem = AttachmentChecker::problem($file, ExamSettings::maxBytes(), ExamSettings::examTypes())) !== null) {
@@ -44,13 +44,16 @@ class SubmitPaperAction
         $ext = strtolower($file->getClientOriginalExtension());
         $path = null;
         try {
-            return DB::transaction(function () use ($actor, $data, $file, $class, $subject, $uuid, $ext, &$path): ExaminationSubmission {
+            $paper = DB::transaction(function () use ($actor, $data, $file, $class, $subject, $uuid, $ext, &$path): ExaminationSubmission {
                 $window = ExaminationWindow::whereKey($data['window_id'])->lockForUpdate()->first();
                 if ($window === null || $window->section_id !== $class->yearGroup->section_id || ! $window->accepting()) {
                     throw new ExamException('This submission window is not open for this class.', 'window_id');
                 }
                 $path = "exams/{$window->academic_year_id}/{$uuid}/".Str::uuid().".{$ext}";
-                Storage::disk('private')->put($path, (string) file_get_contents((string) $file->getRealPath()));
+                // The disk does not throw, so a failed write must be checked or a paper with no file would be saved.
+                if (! Storage::disk('private')->put($path, (string) file_get_contents((string) $file->getRealPath()))) {
+                    throw new ExamException('The file could not be saved. Try again.', 'file');
+                }
                 $paper = ExaminationSubmission::create([
                     'uuid' => $uuid, 'window_id' => $window->id, 'academic_year_id' => $window->academic_year_id, 'term_id' => $window->term_id,
                     'class_id' => $class->id, 'subject_id' => $subject->id, 'document_type' => 'exam', 'title' => trim($data['title']),
@@ -62,7 +65,6 @@ class SubmitPaperAction
                 AuditService::log($actor, 'examinations.submitted', 'examination_submission', $paper->id, null, [
                     'window_id' => $window->id, 'class_id' => $class->id, 'subject_id' => $subject->id, 'copies' => $paper->copies_required,
                 ]);
-                ExamSubmitted::dispatch($paper->id);
 
                 return $paper;
             });
@@ -72,5 +74,9 @@ class SubmitPaperAction
             }
             throw $e;
         }
+        // Outside the try: a failing listener must never delete the file of a saved paper.
+        ExamSubmitted::dispatch($paper->id);
+
+        return $paper;
     }
 }

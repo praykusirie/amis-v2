@@ -4,13 +4,19 @@ namespace App\Modules\Examinations\Http\Requests;
 
 use App\Modules\Examinations\Models\ExaminationWindow;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
-/** The section scope (404) is decided by the policy, in the controller and again in the Action. */
+/** A new window's section scope (404) is decided by the policy in the Action. */
 class SaveWindowRequest extends FormRequest
 {
     public function authorize(): bool
     {
+        // On an edit, scope is judged before validation, so another section's window is a 404 whatever is posted.
+        if (($window = $this->route('window')) !== null) {
+            Gate::authorize('update', $window);
+        }
+
         return $this->user()?->can('viewAny', ExaminationWindow::class) ?? false;
     }
 

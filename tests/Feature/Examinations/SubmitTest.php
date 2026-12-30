@@ -12,12 +12,14 @@ use App\Modules\Examinations\Exceptions\ExamException;
 use App\Modules\Examinations\Models\ExaminationSubmission;
 use App\Modules\Examinations\Models\ExaminationWindow;
 use App\Modules\Examinations\Support\ExamSettings;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
 use Tests\Support\ExamWorld;
 use Tests\Support\HomeworkWorld;
 use Tests\Support\MarksWorld;
@@ -232,5 +234,56 @@ class SubmitTest extends TestCase
         $this->actingAs($this->teacher)->put(route('exams.copies', $paper), ['copies_required' => 2])->assertSessionHasErrors('copies_required');
         $this->assertSame(45, $paper->refresh()->copies_required);
         $this->actingAs($this->makeUser('assistant_teacher', 'igcse'))->put(route('exams.copies', $paper), ['copies_required' => 2])->assertForbidden();
+    }
+
+    public function test_a_failed_write_or_a_failed_save_leaves_neither_a_row_nor_a_file(): void
+    {
+        ExaminationSubmission::creating(fn () => throw new \RuntimeException('database down'));
+        $this->send()->assertStatus(500);
+        $this->assertNothingStored();
+        ExaminationSubmission::flushEventListeners();
+
+        $disk = \Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('put')->once()->andReturnFalse();
+        $disk->shouldReceive('delete');
+        Storage::set('private', $disk);
+        $this->send()->assertSessionHasErrors('file');
+        $this->assertSame(0, ExaminationSubmission::count());
+    }
+
+    public function test_a_failing_listener_does_not_delete_the_file_of_a_saved_paper(): void
+    {
+        Event::listen(ExamSubmitted::class, fn () => throw new \RuntimeException('mail down'));
+
+        $this->send()->assertStatus(500);
+
+        Storage::disk('private')->assertExists(ExaminationSubmission::firstOrFail()->file_path);
+    }
+
+    public function test_an_inactive_class_is_refused_and_not_offered(): void
+    {
+        $this->y10->update(['is_active' => false]);
+
+        $this->send()->assertSessionHasErrors('subject_id');
+        $this->actingAs($this->teacher)->get(route('exams.create'))->assertInertia(fn (AssertableInertia $p) => $p->where('pairs', []));
+        $this->assertNothingStored();
+    }
+
+    public function test_a_teacher_sees_the_countdown_of_open_windows_of_their_own_sections_only(): void
+    {
+        $this->windowFor('primary');
+
+        $this->actingAs($this->teacher)->get(route('exams.index'))->assertInertia(fn (AssertableInertia $p) => $p
+            ->has('windows', 1)->where('windows.0.id', $this->window->id)->where('windows.0.countdown', fn (string $c) => str_starts_with($c, 'Closes in ')));
+    }
+
+    public function test_a_head_needs_a_teaching_role_as_well_as_the_assignment(): void
+    {
+        $head = $this->makeUser('head_of_secondary', 'igcse');
+        $this->assignTeacher($head, $this->y10, $this->physics);
+        $this->send(as: $head)->assertForbidden();
+
+        $head->assignRole('subject_teacher');
+        $this->send(as: $head->fresh())->assertSessionHasNoErrors();
     }
 }

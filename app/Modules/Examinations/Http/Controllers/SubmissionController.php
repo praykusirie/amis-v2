@@ -134,12 +134,12 @@ class SubmissionController extends Controller
         if (ExamAccess::isAdmin($user)) {
             $subjects = Subject::where('is_active', true)->get()->groupBy('section_id');
 
-            return SchoolClass::with('yearGroup')->get()->flatMap(fn (SchoolClass $c) => $subjects->get($c->yearGroup->section_id, collect())->map(fn (Subject $s) => $pair($c, $s)))
+            return SchoolClass::with('yearGroup')->where('is_active', true)->get()->flatMap(fn (SchoolClass $c) => $subjects->get($c->yearGroup->section_id, collect())->map(fn (Subject $s) => $pair($c, $s)))
                 ->sortBy('label')->values();
         }
 
         return TeacherAssignment::where('user_id', $user->id)->whereHas('academicYear', fn ($q) => $q->where('is_current', true))
-            ->with(['schoolClass.yearGroup', 'subject'])->get()->filter(fn (TeacherAssignment $a) => $a->subject->is_active)
+            ->with(['schoolClass.yearGroup', 'subject'])->get()->filter(fn (TeacherAssignment $a) => $a->subject->is_active && $a->schoolClass->is_active)
             ->map(fn (TeacherAssignment $a) => $pair($a->schoolClass, $a->subject))->sortBy('label')->values();
     }
 }
