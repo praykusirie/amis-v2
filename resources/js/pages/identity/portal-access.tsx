@@ -58,7 +58,10 @@ export default function PortalAccessIndex({ guardians, counts, filters }: Props)
             <Head title="Parent portal access" />
 
             <div className="px-4 py-6 sm:px-6">
-                <PageHeader title="Parent portal access" description="Who can sign in to the parent portal, who is invited, and who still needs an invitation." />
+                <PageHeader
+                    title="Parent portal access"
+                    description="Who can sign in to the parent portal, who is invited, and who still needs an invitation."
+                />
 
                 <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <StatCard label="Guardians" value={counts.all} icon={Users} tone="info" hint="With a current pupil, in your scope" />

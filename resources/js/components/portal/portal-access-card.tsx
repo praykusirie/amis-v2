@@ -48,7 +48,9 @@ export function PortalAccessCard({ guardianId, portal, error }: { guardianId: nu
         <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-3">
                 <StatusPill variant={variant}>{label}</StatusPill>
-                {portal.last_login && <span className="text-muted-foreground text-sm">Last signed in {new Date(portal.last_login).toLocaleDateString()}</span>}
+                {portal.last_login && (
+                    <span className="text-muted-foreground text-sm">Last signed in {new Date(portal.last_login).toLocaleDateString()}</span>
+                )}
             </div>
 
             {error && (
@@ -121,7 +123,8 @@ export function PortalAccessCard({ guardianId, portal, error }: { guardianId: nu
                         <DialogTitle>Activation code</DialogTitle>
                         <DialogDescription>
                             Give this code to the parent. It is shown only once and works for one account opening until{' '}
-                            {visible ? new Date(visible.expires_at).toLocaleString() : ''}. They enter it, with their phone number or email, at /portal/activate.
+                            {visible ? new Date(visible.expires_at).toLocaleString() : ''}. They enter it, with their phone number or email, at
+                            /portal/activate.
                         </DialogDescription>
                     </DialogHeader>
                     <p className="bg-muted rounded-xl border px-4 py-3 text-center font-mono text-2xl tracking-widest" aria-live="polite">
@@ -136,10 +139,7 @@ export function PortalAccessCard({ guardianId, portal, error }: { guardianId: nu
                             <Printer className="size-4" aria-hidden />
                             Print
                         </Button>
-                        <Button
-                            type="button"
-                            onClick={() => setShown(null)}
-                        >
+                        <Button type="button" onClick={() => setShown(null)}>
                             Done
                         </Button>
                     </DialogFooter>

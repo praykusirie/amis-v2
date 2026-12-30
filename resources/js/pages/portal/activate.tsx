@@ -41,7 +41,9 @@ export default function Activate({ token, valid }: Props) {
     return (
         <AuthLayout
             title="Open your parent account"
-            description={byLink ? 'Choose a password to finish.' : 'Enter the email or phone number the school holds and the code the school office gave you.'}
+            description={
+                byLink ? 'Choose a password to finish.' : 'Enter the email or phone number the school holds and the code the school office gave you.'
+            }
         >
             <Head title="Open your parent account" />
 
