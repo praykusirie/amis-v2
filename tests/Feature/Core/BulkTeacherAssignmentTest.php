@@ -148,6 +148,39 @@ class BulkTeacherAssignmentTest extends TestCase
         $this->assertSame(9, TeacherAssignment::count());
     }
 
+    public function test_the_assign_by_teacher_pop_up_lists_classes_of_both_sides_even_when_the_overview_is_filtered(): void
+    {
+        TeacherAssignment::create([
+            'user_id' => $this->w['teacher']->id,
+            'class_id' => $this->w['Year 7A']->id,
+            'subject_id' => $this->w['Mathematics']->id,
+            'academic_year_id' => $this->w['year']->id,
+        ]);
+
+        $this->actingAs($this->actor([], admin: true))
+            ->get('/teacher-assignments?section_id='.$this->w['primary']->id)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('teaching/teacher-assignments/overview')
+                ->has('classes', 6)
+                ->has('assignByTeacher.classes', 10)
+                ->where('assignByTeacher.academicYear.id', $this->w['year']->id)
+                ->has('assignByTeacher.subjects', 5)
+                ->has('assignByTeacher.existing', 1)
+                ->where('assignByTeacher.existing.0', [$this->w['teacher']->id, $this->w['Year 7A']->id, $this->w['Mathematics']->id]));
+    }
+
+    public function test_a_head_only_gets_the_classes_and_subjects_of_their_own_sections_in_the_pop_up(): void
+    {
+        $this->actingAs($this->actor(['primary']))
+            ->get('/teacher-assignments')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('assignByTeacher.classes', 6)
+                ->has('assignByTeacher.subjects', 3)
+                ->where('assignByTeacher.subjects.0.section_id', $this->w['primary']->id));
+    }
+
     public function test_head_of_primary_alone_cannot_save_a_secondary_pair_and_nothing_is_saved(): void
     {
         $response = $this->saveBulk($this->actor(['primary']), [...self::PRIMARY_CASE, ['Year 7A', 'Mathematics']]);

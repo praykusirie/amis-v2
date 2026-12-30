@@ -40,13 +40,55 @@ class TeacherAssignmentController extends Controller
             $query->whereIn('year_group_id', $yearGroupIds);
         }
 
+        $classes = $query->get();
+        $canManage = $user->can('teaching_load.manage');
+
         return Inertia::render('teaching/teacher-assignments/overview', [
             'sections' => Section::visibleTo($user)->orderBy('sort_order')->get(['id', 'name']),
             'filters' => ['section_id' => $request->integer('section_id') ?: null],
-            'classes' => $query->get(),
-            'canManage' => $user->can('teaching_load.manage'),
+            'classes' => $classes,
+            'canManage' => $canManage,
             'canImport' => $user->can('create', [Import::class, 'teaching_load']),
+            'assignByTeacher' => $canManage ? $this->assignByTeacherData($user) : null,
         ]);
+    }
+
+    /**
+     * What the "Assign by teacher" pop-up needs: every active staff account (a teacher may teach on both sides, so this is not
+     * narrowed to the actor's sections), the subjects the actor may use, and the pairs that already exist this year so they show as skipped.
+     *
+     * @return array<string, mixed>
+     */
+    private function assignByTeacherData(User $user): array
+    {
+        // Every class the actor may see, whatever section filter the overview is showing, so one save can span both sides.
+        $classQuery = SchoolClass::with('yearGroup.section')->orderBy('year_group_id');
+        if (! $user->hasRole(['super_admin', 'admin'])) {
+            $classQuery->whereIn('year_group_id', YearGroup::whereIn('section_id', $user->scopedSections()->pluck('sections.id'))->pluck('id'));
+        }
+        $classes = $classQuery->get();
+
+        $currentYear = AcademicYear::where('is_current', true)->first(['id', 'year_label']);
+
+        $subjectQuery = Subject::where('is_active', true)->orderBy('name');
+        if (! $user->hasRole(['super_admin', 'admin'])) {
+            $subjectQuery->whereIn('section_id', $user->scopedSections()->pluck('sections.id'));
+        }
+
+        return [
+            'classes' => $classes,
+            'academicYear' => $currentYear,
+            'teachers' => User::whereHas('roles', fn ($q) => $q->whereNotIn('name', ['parent']))
+                ->where('is_active', true)->orderBy('name')->get(['id', 'name', 'email']),
+            'subjects' => $subjectQuery->get(['id', 'name', 'section_id']),
+            'existing' => $currentYear
+                ? TeacherAssignment::where('academic_year_id', $currentYear->id)
+                    ->whereIn('class_id', $classes->pluck('id'))
+                    ->get(['user_id', 'class_id', 'subject_id'])
+                    ->map(fn (TeacherAssignment $a) => [$a->user_id, $a->class_id, $a->subject_id])
+                    ->values()
+                : [],
+        ];
     }
 
     public function index(Request $request, SchoolClass $schoolClass): Response
