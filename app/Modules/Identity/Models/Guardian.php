@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * @property int|null $children Set by withCount(['students as children' => ...]) on the portal access list.
+ * @property int|null $children_count Set by withCount(['students as children' => ...]) on the portal access list.
  * @property bool|null $invited Set by withExists(['invites as invited' => ...]) on the portal access list.
  */
 class Guardian extends Model

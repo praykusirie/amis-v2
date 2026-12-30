@@ -53,7 +53,7 @@ class PortalInviteController extends Controller
             ->through(fn (Guardian $g) => [
                 'id' => $g->id,
                 'name' => $g->full_name,
-                'children' => $g->children,
+                'children' => $g->children_count,
                 'has_contact' => $g->email !== null || $g->phone_e164 !== null,
                 'state' => $g->user_id !== null ? ($g->portalUser?->last_login_at === null ? 'never' : 'active') : ($g->invited ? 'invited' : 'none'),
                 'last_login' => $g->portalUser?->last_login_at?->toIso8601String(),
