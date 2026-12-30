@@ -15,7 +15,7 @@ import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { CalendarPlus, CheckCircle2, Clock, Copy, FilePen, Pencil, Send, Undo2, Upload } from 'lucide-react';
+import { BookOpen, CalendarPlus, CheckCircle2, Clock, Copy, FilePen, Pencil, Send, Undo2, Upload } from 'lucide-react';
 import { useState } from 'react';
 
 type Status = 'draft' | 'submitted' | 'approved' | 'rejected';
@@ -39,6 +39,7 @@ interface Row {
     version: number;
     closure: string | null;
     mine: boolean;
+    lessons: number;
 }
 
 interface Props {
@@ -117,6 +118,7 @@ export default function Scheme(props: Props) {
 
     const actions = (r: Row) => {
         const list = [];
+        if (r.row_type === 'teaching') list.push({ label: `Lesson plans (${r.lessons})`, icon: BookOpen, href: `/planning/rows/${r.id}/lessons` });
         if (can_write) list.push({ label: 'Edit row', icon: Pencil, onSelect: () => setEditing(r), primary: true });
         if (can_decide && r.status === 'submitted' && !r.mine) {
             list.push({ label: 'Approve', icon: CheckCircle2, onSelect: () => post('approve', { row_id: r.id }) });

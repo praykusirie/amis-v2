@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Planning\Http\Controllers\LessonPlanController;
 use App\Modules\Planning\Http\Controllers\PlanningController;
 use App\Modules\Planning\Http\Controllers\PlanningOverviewController;
 use App\Modules\Planning\Http\Controllers\SchemeController;
@@ -25,4 +26,11 @@ Route::middleware(['web', 'auth'])->prefix('planning')->name('planning.')->group
     Route::delete('import/{schemeImport}', [SchemeImportController::class, 'cancel'])->whereNumber('schemeImport')->name('import.cancel');
     Route::put('rows/{row}', [SchemeController::class, 'update'])->whereNumber('row')->middleware('throttle:120,1')->name('rows.update');
     Route::post('rows/{row}/reopen', [SchemeController::class, 'reopen'])->whereNumber('row')->middleware('throttle:30,1')->name('rows.reopen');
+    // Optional lesson plans: draft and submitted only. A plan the user may not see is a 404.
+    Route::get('rows/{row}/lessons', [LessonPlanController::class, 'index'])->whereNumber('row')->name('lessons.index');
+    Route::post('rows/{row}/lessons', [LessonPlanController::class, 'store'])->whereNumber('row')->middleware('throttle:30,1')->name('lessons.store');
+    Route::get('lessons/{plan}', [LessonPlanController::class, 'show'])->whereNumber('plan')->name('lessons.show');
+    Route::put('lessons/{plan}', [LessonPlanController::class, 'update'])->whereNumber('plan')->middleware('throttle:120,1')->name('lessons.update');
+    Route::post('lessons/{plan}/submit', [LessonPlanController::class, 'submit'])->whereNumber('plan')->middleware('throttle:30,1')->name('lessons.submit');
+    Route::post('lessons/{plan}/reopen', [LessonPlanController::class, 'reopen'])->whereNumber('plan')->middleware('throttle:30,1')->name('lessons.reopen');
 });
