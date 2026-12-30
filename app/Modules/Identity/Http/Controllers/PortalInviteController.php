@@ -43,7 +43,7 @@ class PortalInviteController extends Controller
         ];
 
         $rows = $scoped()->with(['portalUser:id,last_login_at'])
-            ->withCount(['students as children' => fn ($q) => $q->where('students.status', 'active')])
+            ->withCount(['students as children_count' => fn ($q) => $q->where('students.status', 'active')])
             ->withExists(['invites as invited' => $open])
             ->when($state === 'active', fn ($q) => $q->whereNotNull('user_id'))
             ->when($state === 'never', fn ($q) => $q->whereHas('portalUser', fn ($w) => $w->whereNull('last_login_at')))

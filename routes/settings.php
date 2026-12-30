@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\Settings\ProfileController;
+use App\Http\Controllers\Settings\SessionsController;
 use App\Http\Controllers\Settings\TwoFactorController;
 use App\Modules\Identity\Http\Controllers\StaffPhotoController;
 use Illuminate\Http\Request;
@@ -30,7 +31,10 @@ Route::middleware('auth')->group(function () {
         return Inertia::render('settings/appearance');
     })->name('appearance');
 
+    Route::get('settings/sessions', [SessionsController::class, 'index'])->name('settings.sessions.index');
+
     Route::middleware('password.confirm')->group(function () {
+        Route::delete('settings/sessions', [SessionsController::class, 'destroyOthers'])->middleware('throttle:6,1')->name('settings.sessions.destroy-others');
         Route::get('settings/two-factor', [TwoFactorController::class, 'show'])->name('two-factor.index');
         Route::post('settings/two-factor', [TwoFactorController::class, 'store'])->name('two-factor.enable');
         Route::post('settings/two-factor/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:6,1')->name('two-factor.confirm');

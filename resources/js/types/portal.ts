@@ -27,3 +27,20 @@ export interface PortalResultTerm {
     label: string;
     rows: PortalResultRow[];
 }
+
+export interface PortalAttendanceSummary {
+    present: number;
+    late: number;
+    absent: number;
+    excused: number;
+    total: number;
+    /** Null when nothing is recorded: never an invented 0%. */
+    rate: number | null;
+}
+
+export interface PortalAttendanceDay {
+    date: string;
+    status: 'present' | 'late' | 'absent' | 'excused';
+}
+
+export type PortalTab = '' | 'report-cards' | 'results' | 'attendance' | 'exams' | 'fees' | 'notices';

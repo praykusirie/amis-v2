@@ -3,9 +3,15 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { KeyRound, Palette, ShieldCheck, User, type LucideIcon } from 'lucide-react';
+import { KeyRound, Laptop, Palette, ShieldCheck, User, type LucideIcon } from 'lucide-react';
 
-const ICONS: Record<string, LucideIcon> = { Profile: User, Password: KeyRound, 'Two-Factor Auth': ShieldCheck, Appearance: Palette };
+const ICONS: Record<string, LucideIcon> = {
+    Profile: User,
+    Password: KeyRound,
+    'Two-Factor Auth': ShieldCheck,
+    Sessions: Laptop,
+    Appearance: Palette,
+};
 
 const sidebarNavItems: NavItem[] = [
     {
@@ -21,6 +27,11 @@ const sidebarNavItems: NavItem[] = [
     {
         title: 'Two-Factor Auth',
         url: '/settings/two-factor',
+        icon: null,
+    },
+    {
+        title: 'Sessions',
+        url: '/settings/sessions',
         icon: null,
     },
     {
