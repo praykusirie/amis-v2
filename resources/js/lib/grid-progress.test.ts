@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { completion, pickStudents } from './grid-progress';
+import { completion, isRowComplete, pickStudents } from './grid-progress';
 
 const cells = {
     '1:10': { stored: 5 },
@@ -21,5 +21,12 @@ describe('grid progress', () => {
         expect(pickStudents(cells, [1, 2, 3], [10, 11], 'all')).toBeNull();
         expect([...(pickStudents(cells, [1, 2, 3], [10, 11], 'missing') ?? [])]).toEqual([2, 3]);
         expect([...(pickStudents(cells, [1, 2, 3], [10, 11], 'complete') ?? [])]).toEqual([1]);
+    });
+
+    it('shows calculated columns only when every mark of the row is in', () => {
+        expect(isRowComplete(cells, 1, [10, 11])).toBe(true);
+        expect(isRowComplete(cells, 2, [10, 11])).toBe(false);
+        expect(isRowComplete(cells, 3, [10, 11])).toBe(false);
+        expect(isRowComplete(cells, 1, [])).toBe(false);
     });
 });

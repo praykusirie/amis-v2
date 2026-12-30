@@ -180,7 +180,7 @@ class MarkGrid
         $base = [
             'state' => $ids === [] ? 'no_students' : 'ready', 'message' => $ids === [] ? 'No students are on this class list for this subject.' : $message,
             'editable' => $editable && $ids !== [],
-            'columns' => $components->map(fn (SchemeComponent $c) => ['id' => $c->id, 'key' => $c->key, 'label' => $c->label, 'group' => $c->group_key, 'open' => $open[$c->id]])->values()->all(),
+            'columns' => $components->map(fn (SchemeComponent $c) => ['id' => $c->id, 'key' => $c->key, 'label' => $c->label, 'group' => $c->group_key, 'open' => $open[$c->id], 'max' => MarkInput::MAX, 'weight' => (float) $c->weight])->values()->all(),
             'parts' => $version->loadMissing('scheme')->scheme->result_type === ResultType::MEAN ? [] : $this->parts($components),
             'students' => [],
         ];

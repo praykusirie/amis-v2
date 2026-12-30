@@ -69,6 +69,10 @@ export interface MarkColumn {
     group: string | null;
     /** False when this column's period is closed to the user: shown, not editable. */
     open: boolean;
+    /** The highest mark a cell takes (the server's own limit). */
+    max?: number;
+    /** What this column counts for in the final mark, in percent. */
+    weight?: number;
 }
 
 export interface MarkResult {
