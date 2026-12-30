@@ -109,7 +109,7 @@ class SchemeActionsTest extends TestCase
 
         $this->actingAs($this->teacher)->put("/planning/rows/{$row->id}", $ok + ['objective' => str_repeat('a', 4001)])->assertSessionHasErrors('objective');
         $this->actingAs($this->teacher)->put("/planning/rows/{$row->id}", $ok + ['topic' => str_repeat('a', 256)])->assertSessionHasErrors('topic');
-        $this->actingAs($this->teacher)->put("/planning/rows/{$row->id}", $ok + ['row_type' => 'exam'])->assertSessionHasErrors('row_type');
+        $this->actingAs($this->teacher)->put("/planning/rows/{$row->id}", array_merge($ok, ['row_type' => 'exam']))->assertSessionHasErrors('row_type');
         $this->actingAs($this->teacher)->put("/planning/rows/{$row->id}", $ok + ['week_start' => '2027-01-08', 'week_end' => '2027-01-04'])->assertSessionHasErrors('week_end');
         $this->actingAs($this->teacher)->put("/planning/rows/{$row->id}", $ok + ['objective' => str_repeat('a', 4000)])->assertSessionHasNoErrors();
     }
@@ -120,7 +120,7 @@ class SchemeActionsTest extends TestCase
         $row = SchemeRow::firstOrFail();
         $this->actingAs($this->teacher)->put("/planning/rows/{$row->id}", ['version' => 1, 'row_type' => 'teaching', 'topic' => '<script>alert(1)</script>'])->assertSessionHasNoErrors();
 
-        $props = $this->actingAs($this->teacher)->get(rtrim($this->url(''), '/'))->viewData('page')['props'];
+        $props = $this->actingAs($this->teacher)->get(rtrim($this->url(''), '/').'?term='.$this->planTerm->id)->viewData('page')['props'];
         $this->assertSame('<script>alert(1)</script>', collect($props['rows'])->firstWhere('id', $row->id)['topic']);
     }
 
