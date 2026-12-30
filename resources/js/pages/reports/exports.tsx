@@ -1,10 +1,12 @@
 import { type Column, DataTable } from '@/components/data-table/data-table';
 import { ListCard } from '@/components/list-card';
+import { LongJobNotice } from '@/components/long-job-notice';
 import { PageHeader } from '@/components/page-header';
 import { StatusPill } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import { formatDateTime } from '@/lib/dates';
+import { exportsBusyLine } from '@/lib/long-job';
 import { type ReportExportItem } from '@/types/reports';
 import { Head, router } from '@inertiajs/react';
 import { useEffect } from 'react';
@@ -25,7 +27,8 @@ function Status({ e }: { e: ReportExportItem }) {
 }
 
 export default function ReportExports({ exports }: { exports: ReportExportItem[] }) {
-    const busy = exports.some((e) => e.status === 'queued' || e.status === 'running');
+    const preparing = exports.filter((e) => e.status === 'queued' || e.status === 'running').length;
+    const busy = preparing > 0;
 
     // Check again every few seconds while a file is still being made.
     useEffect(() => {
@@ -66,6 +69,13 @@ export default function ReportExports({ exports }: { exports: ReportExportItem[]
                     title="My exports"
                     description="Large exports and PDFs are prepared here. Files are kept for 7 days, and only you can download them."
                 />
+                {busy && (
+                    <div className="bg-card mb-4 rounded-xl border p-4">
+                        <LongJobNotice title="Your files are being prepared">
+                            <p className="text-muted-foreground text-sm">{exportsBusyLine(preparing)}</p>
+                        </LongJobNotice>
+                    </div>
+                )}
                 <ListCard>
                     <DataTable
                         flush

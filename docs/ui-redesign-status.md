@@ -221,3 +221,6 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 
 ## 2026-12-30: myAMIS step B4 (start screen)
 - Once after signing in, the staff layout shows the crest, "myAMIS" and "Welcome. Opening your school…" for 1.8 s, then fades. A click or key press skips it. Reduced motion: still crest, 1 s. Remembered per browser tab and person (sessionStorage), cleared by Log out; never on later page changes, reloads, the daily entry pages, the login page or the parent portal. Kill switch `START_SCREEN_ENABLED` in `lib/start-screen.ts`.
+
+## 2026-12-30: myAMIS step B5 (long jobs)
+- Import checking and committing screens (`ImportStatusPanel`) and a new banner on My exports show the crest breathing, what is happening, a real row count when the job has reported one, otherwise "This can take a minute." and that leaving the page is fine. Report card runs (`class-run.tsx`) and the Report cards page are left alone (Phase 4 area, and not touched while the email dispatch work builds on them).
