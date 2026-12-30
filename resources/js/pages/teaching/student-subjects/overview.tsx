@@ -28,6 +28,11 @@ export default function StudentSubjectsOverview({ classes, sections, filters, ca
                     manageLabel="Manage subjects"
                     viewLabel="View subjects"
                     canManage={canAssign}
+                    count={{
+                        field: 'student_subjects_count',
+                        header: 'Enrolments',
+                        card: { label: 'Enrolments', hint: 'Optional-subject enrolments this academic year', kind: 'total' },
+                    }}
                     emptyDescription="Classes appear here once they have been added."
                 />
             </div>

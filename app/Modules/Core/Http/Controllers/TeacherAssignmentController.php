@@ -32,7 +32,12 @@ class TeacherAssignmentController extends Controller
         $this->authorize('viewAny', TeacherAssignment::class);
 
         $user = $request->user();
-        $query = SchoolClass::with('yearGroup.section')->orderBy('year_group_id')->inSection($request->integer('section_id'));
+        // The count is for the current academic year, in one query for the whole list; with no current year every class shows 0.
+        $currentYearId = AcademicYear::where('is_current', true)->value('id');
+        $query = SchoolClass::with('yearGroup.section')
+            ->withCount(['teacherAssignments' => fn ($q) => $q->where('academic_year_id', $currentYearId)])
+            ->orderBy('year_group_id')
+            ->inSection($request->integer('section_id'));
 
         if (! $user->hasRole(['super_admin', 'admin'])) {
             $sectionIds = $user->scopedSections()->pluck('sections.id');

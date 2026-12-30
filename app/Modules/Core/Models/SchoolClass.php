@@ -53,6 +53,18 @@ class SchoolClass extends Model
         return $this->hasMany(ClassStaff::class, 'class_id');
     }
 
+    /** @return HasMany<TeacherAssignment, $this> */
+    public function teacherAssignments(): HasMany
+    {
+        return $this->hasMany(TeacherAssignment::class, 'class_id');
+    }
+
+    /** @return HasMany<StudentSubject, $this> */
+    public function studentSubjects(): HasMany
+    {
+        return $this->hasMany(StudentSubject::class, 'class_id');
+    }
+
     /**
      * Pages read display_name on every nested class. It is added whenever the year group is
      * loaded; it never lazy-loads it, so serializing a bare class cannot throw or query.

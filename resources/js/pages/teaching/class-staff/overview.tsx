@@ -28,7 +28,11 @@ export default function ClassStaffOverview({ classes, sections, filters, canAssi
                     manageLabel="Manage staff"
                     viewLabel="View staff"
                     canManage={canAssign}
-                    extraColumns={[{ id: 'staff', header: 'Staff assigned', align: 'right', cell: (c) => c.class_staff_count ?? 0 }]}
+                    count={{
+                        field: 'class_staff_count',
+                        header: 'Staff assigned',
+                        card: { label: 'Without staff', hint: 'Classes with no homeroom or assistant yet', kind: 'none' },
+                    }}
                     emptyDescription="Classes appear here once they have been added."
                 />
             </div>
