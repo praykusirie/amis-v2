@@ -16,6 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from '@/components/ui/input';
 import { useGridView } from '@/hooks/use-grid-view';
 import { useOwnVisit } from '@/hooks/use-own-visit';
+import { useTableFits } from '@/hooks/use-table-fits';
 import AppLayout from '@/layouts/app-layout';
 import { downloadCsv } from '@/lib/csv';
 import { formatDateTime } from '@/lib/dates';
@@ -24,6 +25,8 @@ import { horizontalMove } from '@/lib/grid-keys';
 import { completion, isRowComplete } from '@/lib/grid-progress';
 import { postMarks, type MarksResponse } from '@/lib/marks-api';
 import { cellKey, cellsToSend, gridReducer, hasUnsaved, initGrid, pendingKeys, type GridState, type ServerCell } from '@/lib/marks-grid';
+import { gridHeaderClass, tableBoxClass } from '@/lib/table-fit';
+import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 import { type MarkResult, type MarksPageProps } from '@/types/assessment';
 import { Head } from '@inertiajs/react';
@@ -148,6 +151,7 @@ function Sheet({ props }: { props: MarksPageProps }) {
     const [selected, setSelected] = useState<string | null>(null);
     const [confirm, setConfirm] = useState<'cell' | 'grid' | null>(null);
     const inputs = useRef<Record<string, HTMLInputElement | null>>({});
+    const [boxRef, fits] = useTableFits();
     const { dialog } = useUnsavedChanges(hasUnsaved(state));
     const columnIds = columns.map((c) => c.id);
     const gv = useGridView(
@@ -413,10 +417,11 @@ function Sheet({ props }: { props: MarksPageProps }) {
 
             <div
                 data-density={density}
-                className="group/grid bg-card relative overflow-x-auto rounded-xl border max-md:border-0 max-md:bg-transparent"
+                ref={boxRef}
+                className={cn('group/grid bg-card relative rounded-xl border max-md:border-0 max-md:bg-transparent', tableBoxClass(fits))}
             >
                 <table className="w-full min-w-max border-collapse text-sm max-md:block max-md:min-w-0">
-                    <thead className="max-md:hidden">
+                    <thead className={cn(gridHeaderClass(fits), 'max-md:hidden')}>
                         <tr className="bg-muted/50">
                             <th scope="col" className="bg-muted sticky left-0 z-10 min-w-36 px-3 py-2 text-left font-medium">
                                 Student

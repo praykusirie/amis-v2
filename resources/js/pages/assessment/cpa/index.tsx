@@ -16,12 +16,15 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useGridView } from '@/hooks/use-grid-view';
 import { useOwnVisit } from '@/hooks/use-own-visit';
+import { useTableFits } from '@/hooks/use-table-fits';
 import AppLayout from '@/layouts/app-layout';
 import { downloadCsv } from '@/lib/csv';
 import { formatDateTime } from '@/lib/dates';
 import { completion } from '@/lib/grid-progress';
 import { postRatings } from '@/lib/marks-api';
 import { cellKey, cellsToSend, hasUnsaved, initRatings, pendingKeys, ratingsReducer, type RatingsState, type ServerRating } from '@/lib/ratings-grid';
+import { gridHeaderClass, tableBoxClass } from '@/lib/table-fit';
+import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 import { type CpaPageProps } from '@/types/assessment';
 import { Head } from '@inertiajs/react';
@@ -114,6 +117,7 @@ export default function CpaIndex(props: CpaPageProps) {
 
 function Sheet({ props }: { props: CpaPageProps }) {
     const { grid, term, selection } = props;
+    const [boxRef, fits] = useTableFits();
     const [state, dispatch] = useReducer(ratingsReducer, undefined, (): RatingsState =>
         initRatings(
             grid.students.flatMap((s) =>
@@ -321,9 +325,9 @@ function Sheet({ props }: { props: CpaPageProps }) {
                 </Button>
             </div>
 
-            <div className="bg-card relative overflow-x-auto rounded-xl border">
+            <div ref={boxRef} className={cn('bg-card relative rounded-xl border', tableBoxClass(fits))}>
                 <table className="w-full min-w-max border-collapse text-sm">
-                    <thead>
+                    <thead className={gridHeaderClass(fits)}>
                         <tr className="bg-muted/50">
                             <th scope="col" className="bg-muted sticky left-0 z-10 min-w-32 px-3 py-2 text-left font-medium">
                                 Student

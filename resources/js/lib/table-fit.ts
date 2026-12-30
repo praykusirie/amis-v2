@@ -15,3 +15,11 @@ export function tableBoxClass(fits: boolean): string {
 export function tableHeaderStickyClass(fits: boolean): string {
     return fits ? 'sticky top-16 z-10' : 'sticky top-0 z-10';
 }
+
+/**
+ * Header row of the daily entry grids (marks, CPA, absences). Same two rules as other tables, one layer higher (z-20) because the
+ * pupil-name column in the body is also pinned to the left (z-10) and must slide under the header, never over it.
+ */
+export function gridHeaderClass(fits: boolean): string {
+    return `${fits ? 'sticky top-16' : 'sticky top-0'} z-20 bg-card shadow-[0_1px_0_var(--border)]`;
+}

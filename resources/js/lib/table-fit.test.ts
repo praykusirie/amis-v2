@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitsWidth, tableBoxClass, tableHeaderStickyClass } from './table-fit';
+import { fitsWidth, gridHeaderClass, tableBoxClass, tableHeaderStickyClass } from './table-fit';
 
 describe('fitsWidth', () => {
     it('fits when content is not wider than the box', () => {
@@ -34,5 +34,21 @@ describe('tableBoxClass and tableHeaderStickyClass', () => {
     it('both always keep the header above the rows', () => {
         expect(tableHeaderStickyClass(true)).toContain('z-10');
         expect(tableHeaderStickyClass(false)).toContain('z-10');
+    });
+});
+
+describe('gridHeaderClass', () => {
+    it('sticks under the top bar when the grid fits and to the top of its own box when it does not', () => {
+        expect(gridHeaderClass(true)).toContain('sticky top-16');
+        expect(gridHeaderClass(false)).toContain('sticky top-0');
+        expect(gridHeaderClass(false)).not.toContain('top-16');
+    });
+
+    it('sits above the pinned pupil-name column of the body and has its own solid background', () => {
+        for (const fits of [true, false]) {
+            expect(gridHeaderClass(fits)).toContain('z-20');
+            expect(gridHeaderClass(fits)).toContain('bg-card');
+            expect(gridHeaderClass(fits)).not.toContain('z-10');
+        }
     });
 });

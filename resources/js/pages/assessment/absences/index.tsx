@@ -3,8 +3,11 @@ import { SelectField } from '@/components/form/select-field';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { useTableFits } from '@/hooks/use-table-fits';
 import AppLayout from '@/layouts/app-layout';
 import { postMarks } from '@/lib/marks-api';
+import { gridHeaderClass, tableBoxClass } from '@/lib/table-fit';
+import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 import { type AbsencePageProps } from '@/types/assessment';
 import { Head, router } from '@inertiajs/react';
@@ -18,6 +21,7 @@ export default function AbsencesIndex(props: AbsencePageProps) {
 }
 
 function AbsencesPage({ term, classes, sheet, selection }: AbsencePageProps) {
+    const [boxRef, fits] = useTableFits();
     const [absent, setAbsent] = useState<Record<string, boolean>>(() =>
         Object.fromEntries((sheet?.students ?? []).flatMap((s) => Object.entries(s.absent).map(([c, v]) => [`${s.id}:${c}`, v]))),
     );
@@ -89,9 +93,9 @@ function AbsencesPage({ term, classes, sheet, selection }: AbsencePageProps) {
                 )}
 
                 {sheet && sheet.students.length > 0 && (
-                    <div className="bg-card relative overflow-x-auto rounded-xl border">
+                    <div ref={boxRef} className={cn('bg-card relative rounded-xl border', tableBoxClass(fits))}>
                         <table className="w-full min-w-max border-collapse text-sm">
-                            <thead>
+                            <thead className={gridHeaderClass(fits)}>
                                 <tr className="bg-muted/50">
                                     <th scope="col" className="bg-muted sticky left-0 z-10 min-w-36 px-3 py-2 text-left font-medium">
                                         Student
