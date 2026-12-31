@@ -139,6 +139,9 @@ class ClassStaffAssignmentTest extends TestCase
     public function test_assign_homeroom_refuses_second_homeroom_for_same_class(): void
     {
         $actor = $this->userWith('homeroom.assign', 'homeroom.manage', 'staff.roles.assign_limited');
+        // The ladder (delegated roles) needs a rank above the teachers: an admin.
+        $actor->assignRole(Role::firstOrCreate(['name' => 'admin']));
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
         $section = Section::factory()->create();
         $actor->sections()->attach($section->id);
 
@@ -164,6 +167,9 @@ class ClassStaffAssignmentTest extends TestCase
     public function test_assign_homeroom_refuses_teacher_who_is_already_homeroom_elsewhere(): void
     {
         $actor = $this->userWith('homeroom.assign', 'homeroom.manage', 'staff.roles.assign_limited');
+        // The ladder (delegated roles) needs a rank above the teachers: an admin.
+        $actor->assignRole(Role::firstOrCreate(['name' => 'admin']));
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
         $section = Section::factory()->create();
         $actor->sections()->attach($section->id);
 

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Modules\Identity\Support\RoleSettingsBackfill;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -383,7 +384,7 @@ class RolesAndPermissionsSeeder extends Seeder
     /**
      * All 14 canonical roles (order: seniority, then alphabetical within tier).
      */
-    private const ROLES = [
+    public const BUILT_IN_ROLES = [
         'super_admin',
         'admin',
         'head_of_primary',
@@ -415,7 +416,7 @@ class RolesAndPermissionsSeeder extends Seeder
 
         // ── 2. Create roles; track which ones are new ────────────────────────────
         $newRoles = [];
-        foreach (self::ROLES as $name) {
+        foreach (self::BUILT_IN_ROLES as $name) {
             [$role, $created] = $this->firstOrCreateRole($name);
             if ($created) {
                 $newRoles[$name] = $role;
@@ -440,6 +441,9 @@ class RolesAndPermissionsSeeder extends Seeder
                 $role->syncPermissions(Permission::whereIn('name', $permNames)->get());
             }
         }
+
+        // ── 5. Ladder settings (level, "managers may assign") for any role that has none yet ──
+        RoleSettingsBackfill::run();
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }

@@ -616,8 +616,7 @@ class RolesPermissionsTest extends TestCase
 
         $target = User::factory()->create();
 
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessageMatches('/super_admin/');
+        $this->expectException(AuthorizationException::class);
 
         (new AssignRoleAction)->execute($admin, $target, 'super_admin');
     }

@@ -95,7 +95,7 @@ class AccessEscalationTest extends TestCase
             ->assertForbidden();
         $this->post(route('identity.user-permissions.reset', $target), $this->body($target))->assertForbidden();
         $this->delete(route('identity.user-roles.remove', [$target, 'super_admin']), $this->body($target))
-            ->assertSessionHasErrors('role');
+            ->assertForbidden();
 
         $this->assertTrue($target->fresh()->hasRole('super_admin'));
     }
@@ -174,7 +174,7 @@ class AccessEscalationTest extends TestCase
 
         $this->actingAs($this->staff('admin'))
             ->post(route('identity.user-roles.assign', $target), [...$this->body($target), 'role' => 'Super_Admin'])
-            ->assertSessionHasErrors('role');
+            ->assertForbidden();
 
         $this->assertFalse($target->fresh()->hasRole('super_admin'));
     }
@@ -332,7 +332,7 @@ class AccessEscalationTest extends TestCase
     {
         $target = $this->staff('subject_teacher');
         $body = [...$this->body($target), 'role' => 'admin'];
-        $this->actingAs($this->staff('admin'));
+        $this->actingAs($this->staff('super_admin'));
 
         $this->post(route('identity.user-roles.assign', $target), $body)->assertRedirect(route('password.confirm'));
         $this->assertFalse($target->fresh()->hasRole('admin'));

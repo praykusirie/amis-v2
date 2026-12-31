@@ -5,6 +5,7 @@ namespace App\Modules\Identity\Actions;
 use App\Models\User;
 use App\Modules\Core\Services\AuditService;
 use App\Modules\Identity\Services\EffectivePermissionService;
+use App\Modules\Identity\Services\RoleLadder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -25,7 +26,7 @@ class AssignRoleAction
 
     /**
      * Assign a role to $target, performed by $actor.
-     * Who may do it is decided by UserPolicy::changeRole. Then:
+     * Who may do it is decided by UserPolicy::changeRole (the manager ladder, RoleLadder). Then:
      *  - only super_admin may assign super_admin or modify a super_admin.
      *  - exam_reviewer may only be added to a head or deputy.
      *  - head_of_secondary/deputies cannot be assigned if target has primary sections.
@@ -44,6 +45,8 @@ class AssignRoleAction
 
         DB::transaction(function () use ($actor, $target, $roleName, $reason, $version) {
             $locked = User::lockForUpdate()->findOrFail($target->id);
+            // The actor is read again here: a manager demoted or deactivated a moment ago must not finish the job.
+            $actor = User::findOrFail($actor->id);
 
             // The database matches names ignoring case, the guards below do not: refuse anything but the stored name.
             if (Role::findByName($roleName)->name !== $roleName) {
@@ -69,6 +72,7 @@ class AssignRoleAction
                     'role_added' => $roleName,
                     'target_name' => $locked->name,
                     'actor_roles' => $actor->getRoleNames()->all(),
+                    'via_flag' => ! $actor->hasAnyRole(['super_admin', 'admin']) && app(RoleLadder::class)->isFlagged($roleName),
                     'reason' => $reason,
                 ]),
             );

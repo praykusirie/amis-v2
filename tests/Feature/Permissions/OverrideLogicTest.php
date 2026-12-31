@@ -322,7 +322,7 @@ it('never lets the last active super_admin lose the role, and does not count a d
 });
 
 it('needs a fresh password confirmation to assign admin', function () {
-    $admin = ovUser('admin');
+    $admin = ovUser('super_admin');
     $teacher = ovUser('subject_teacher');
     $body = ['role' => 'admin', 'reason' => OV_REASON, 'version' => ovVersion($teacher)];
 
