@@ -78,7 +78,7 @@ class PermissionsCatalogTest extends TestCase
     {
         $holders = fn (string $name) => Permission::findByName($name)->roles->pluck('name')->sort()->values()->all();
 
-        $this->assertSame(['super_admin'], $holders('roles.manage'));
+        $this->assertSame(['admin', 'super_admin'], $holders('roles.manage'));
         $this->assertSame(['admin', 'super_admin'], $holders('permissions.user.manage'));
         $this->assertSame([
             'admin', 'deputy_lower_secondary', 'deputy_upper_secondary',

@@ -179,7 +179,7 @@ it('refuses a role toggle from anyone but super_admin', function (string $role) 
 
     $response->assertForbidden();
     expect(Role::findByName('subject_teacher')->permissions()->count())->toBe($before);
-})->with(['admin', 'head_of_primary', 'subject_teacher']);
+})->with(['head_of_primary', 'subject_teacher']);
 
 it('needs a recent password confirmation to revoke, reset or grant a sensitive permission', function () {
     $admin = ovUser('admin');

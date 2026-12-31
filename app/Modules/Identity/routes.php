@@ -5,6 +5,7 @@ use App\Modules\Identity\Http\Controllers\GuardianController;
 use App\Modules\Identity\Http\Controllers\GuardianStudentController;
 use App\Modules\Identity\Http\Controllers\PortalActivationController;
 use App\Modules\Identity\Http\Controllers\PortalInviteController;
+use App\Modules\Identity\Http\Controllers\RoleController;
 use App\Modules\Identity\Http\Controllers\RolePermissionController;
 use App\Modules\Identity\Http\Controllers\StaffController;
 use App\Modules\Identity\Http\Controllers\StaffPhotoController;
@@ -39,7 +40,14 @@ Route::middleware(['web', 'auth'])->group(function () {
     // Roles and permissions (task 2.2)
     Route::get('role-permissions', [RolePermissionController::class, 'index'])->name('identity.role-permissions.index');
     Route::patch('role-permissions/{role}', [RolePermissionController::class, 'update'])
-        ->middleware('password.confirm')->name('identity.role-permissions.update');
+        ->middleware(['password.confirm', 'throttle:role-admin'])->name('identity.role-permissions.update');
+
+    // Custom roles (delegated roles, P2): create, edit, delete. Password-confirmed and throttled.
+    Route::middleware(['password.confirm', 'throttle:role-admin'])->group(function () {
+        Route::post('roles', [RoleController::class, 'store'])->name('identity.roles.store');
+        Route::patch('roles/{role}', [RoleController::class, 'update'])->name('identity.roles.update');
+        Route::delete('roles/{role}', [RoleController::class, 'destroy'])->name('identity.roles.destroy');
+    });
 
     Route::post('staff/{staff}/roles', [UserRoleController::class, 'store'])->name('identity.user-roles.assign');
     Route::delete('staff/{staff}/roles/{role}', [UserRoleController::class, 'destroy'])->name('identity.user-roles.remove');

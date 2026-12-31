@@ -49,7 +49,9 @@ class AssignRoleAction
             $actor = User::findOrFail($actor->id);
 
             // The database matches names ignoring case, the guards below do not: refuse anything but the stored name.
-            if (Role::findByName($roleName)->name !== $roleName) {
+            // The role row is locked too, so a role cannot be deleted (DeleteRoleAction) while someone is being given it.
+            $role = Role::query()->where('name', $roleName)->lockForUpdate()->first() ?? Role::findByName($roleName);
+            if ($role->name !== $roleName) {
                 throw new \InvalidArgumentException("Unknown role '{$roleName}'.");
             }
 
@@ -58,7 +60,7 @@ class AssignRoleAction
             $this->assertRules($actor, $locked, $roleName);
 
             $before = $locked->getRoleNames()->all();
-            $locked->assignRole(Role::findByName($roleName));
+            $locked->assignRole($role);
             app(PermissionRegistrar::class)->forgetCachedPermissions();
 
             AuditService::log(

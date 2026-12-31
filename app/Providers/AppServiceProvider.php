@@ -41,6 +41,10 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(20)->by($r->ip()),
         ]);
 
+        // Role administration: 30 writes a minute per person, so a stuck script or a stolen session cannot churn roles.
+        RateLimiter::for('role-admin', fn (Request $r) => Limit::perMinute(30)->by('role-admin:'.($r->user()->id ?? $r->ip()))
+            ->response(fn (Request $r, array $headers) => response('You are changing things very fast. Wait a minute and try again.', 429, $headers)));
+
         RateLimiter::for('portal-activation', fn (Request $r) => [
             Limit::perMinute(10)->by($r->ip()),
             Limit::perHour(30)->by(Str::lower(PortalIdentifier::parse((string) $r->input('identifier', ''))['value'] ?? (string) $r->input('identifier', '')).'|'.$r->ip()),

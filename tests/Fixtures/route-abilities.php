@@ -316,5 +316,8 @@ return [
         'identity.user-permissions.reset' => $any('permissions.user.manage', ['confirm' => true, 'body' => ['reason' => 'Sweep check reason', 'version' => '#version.staff']]),
         'identity.role-permissions.index' => $any('roles.manage'),
         'identity.role-permissions.update' => $any('roles.manage', ['confirm' => true, 'body' => ['permissions' => ['planning.view'], 'reason' => 'Sweep check reason', 'version' => '#version.role']]),
+        'identity.roles.store' => $any('roles.manage', ['confirm' => true, 'body' => ['label' => 'Sweep role #uniq', 'level' => 'staff', 'permissions' => ['planning.view'], 'reason' => 'Sweep check reason']]),
+        'identity.roles.update' => $any('roles.manage', ['confirm' => true, 'body' => ['label' => 'Sweep role', 'level' => 'staff', 'permissions' => ['planning.view'], 'reason' => 'Sweep check reason', 'version' => '#version.role']]),
+        'identity.roles.destroy' => $any('roles.manage', ['confirm' => true, 'body' => ['reason' => 'Sweep check reason']]),
     ],
 ];

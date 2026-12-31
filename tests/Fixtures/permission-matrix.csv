@@ -65,7 +65,7 @@ stream_transfer.manage,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,
 rollover.manage,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,yes,,,DESIGN5,
 staff.view,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,,,,USER,
 staff.manage,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,,yes,,yes,USER,
-roles.manage,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,yes,,,yes,USER,
+roles.manage,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,yes,,,yes,USER,
 permissions.user.manage,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,deny,yes,,,yes,USER,
 staff.roles.assign_limited,allow,allow,allow,allow,allow,allow,deny,deny,deny,deny,deny,deny,deny,deny,,yes,,yes,USER,
 guardians.view,allow,allow,allow,allow,allow,allow,allow,allow,deny,deny,deny,allow,allow,deny,,,,,none,"head_of_primary head_of_secondary deputy_lower_secondary deputy_upper_secondary homeroom_teacher assistant_teacher admission_officer accountant"

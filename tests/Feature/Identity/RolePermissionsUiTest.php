@@ -60,7 +60,7 @@ class RolePermissionsUiTest extends TestCase
 
     public function test_non_super_admin_roles_cannot_view_or_update_role_permissions(): void
     {
-        foreach (['admin', 'head_of_primary', 'homeroom_teacher', 'parent'] as $roleName) {
+        foreach (['head_of_primary', 'homeroom_teacher', 'parent'] as $roleName) {
             $user = User::factory()->withConfirmedTwoFactor()->create();
             $user->assignRole($roleName);
 
