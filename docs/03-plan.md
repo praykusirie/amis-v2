@@ -111,7 +111,7 @@ needed_by date. Good resubmission flow: rejected → resubmit as new row with re
 Print queue sorted by needed_by; batch; adjust copies; mark printed with copies. Download logging.
 Plan and owner decisions: docs/phase-6-plan.md.
 
-- [ ] 6a Submission windows, exam submission, download and download log.
+- [x] 6a Submission windows, exam submission, download and download log.
 - [ ] 6b Review, resubmission, excuse requests.
 - [ ] 6c Worksheet upload, print queue, batches, mark printed and reprint, coordinator home.
 - [ ] 6d Homework "Request printing", teacher and reviewer home cards.
