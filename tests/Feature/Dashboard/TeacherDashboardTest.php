@@ -302,7 +302,9 @@ class TeacherDashboardTest extends TestCase
             if (! Role::where('name', $role)->exists()) {
                 continue;
             }
-            $this->actingAs($this->makeUser($role))->get('/dashboard')->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->where('kind', 'plain')->missing('teacher'));
+            $this->actingAs($this->makeUser($role))->get('/dashboard')->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->where('kind', 'plain')->missing('teacher')
+                // Only the print coordinator has print cards; the accountant has no exam access.
+                ->loadDeferredProps(fn (AssertableInertia $d) => $d->has('print_cards', $role === 'print_coordinator' ? 2 : 0)));
         }
     }
 

@@ -13,7 +13,7 @@ use App\Modules\Examinations\Models\ExaminationSubmission;
 use App\Modules\Examinations\Models\ExaminationWindow;
 use App\Modules\Examinations\Support\ExamAccess;
 use App\Modules\Examinations\Support\ExamSettings;
-use App\Modules\Homework\Actions\StoreHomeworkFiles;
+use App\Modules\Examinations\Support\PaperFile;
 use App\Modules\Homework\Support\AttachmentChecker;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -50,10 +50,9 @@ class SubmitPaperAction
         }
 
         $uuid = (string) Str::uuid();
-        $ext = strtolower($file->getClientOriginalExtension());
-        $path = null;
+        $stored = null;
         try {
-            $paper = DB::transaction(function () use ($actor, $data, $file, $rejected, $class, $subject, $uuid, $ext, &$path): ExaminationSubmission {
+            $paper = DB::transaction(function () use ($actor, $data, $file, $rejected, $class, $subject, $uuid, &$stored): ExaminationSubmission {
                 $window = ExaminationWindow::whereKey($data['window_id'])->lockForUpdate()->first();
                 // A past year's window takes nothing: not a paper, a resubmission or an old approval.
                 if ($window === null || $window->section_id !== $class->yearGroup->section_id || $window->academic_year_id !== ExamAccess::currentYearId()) {
@@ -61,16 +60,10 @@ class SubmitPaperAction
                 }
                 $parent = $rejected === null ? null : $this->replaceable($actor, $rejected);
                 $excuse = $window->accepting() ? null : $this->excuseFor($actor, $window, $class, $subject, $parent);
-                $path = "exams/{$window->academic_year_id}/{$uuid}/".Str::uuid().".{$ext}";
-                // The disk does not throw, so a failed write must be checked or a paper with no file would be saved.
-                if (! Storage::disk('private')->put($path, (string) file_get_contents((string) $file->getRealPath()))) {
-                    throw new ExamException('The file could not be saved. Try again.', 'file');
-                }
-                $paper = ExaminationSubmission::create([
+                $stored = PaperFile::store($file, $window->academic_year_id, $uuid);
+                $paper = ExaminationSubmission::create($stored + [
                     'uuid' => $uuid, 'window_id' => $window->id, 'revision_of' => $parent?->id, 'excuse_request_id' => $excuse?->id, 'academic_year_id' => $window->academic_year_id, 'term_id' => $window->term_id,
                     'class_id' => $class->id, 'subject_id' => $subject->id, 'document_type' => 'exam', 'title' => trim($data['title']),
-                    'file_path' => $path, 'original_filename' => StoreHomeworkFiles::displayName($file->getClientOriginalName(), $ext),
-                    'file_mime' => AttachmentChecker::mimeFor($ext), 'file_size' => (int) $file->getSize(),
                     'copies_required' => (int) $data['copies_required'], 'printing_instructions' => $data['printing_instructions'] ?? null,
                     'needed_by' => $data['needed_by'], 'status' => 'submitted', 'submitted_by' => $actor->id,
                 ]);
@@ -83,8 +76,8 @@ class SubmitPaperAction
                 return $paper;
             });
         } catch (Throwable $e) {
-            if ($path !== null) {
-                Storage::disk('private')->delete($path);
+            if ($stored !== null) {
+                Storage::disk('private')->delete($stored['file_path']);
             }
             throw $e;
         }

@@ -58,7 +58,7 @@ class AllowedNavigation
 
         // Exam papers: the permission alone is not enough, a teacher needs a class and subject.
         if (! $admin && $assigned->isEmpty()) {
-            $denied[] = 'exams.index';
+            array_push($denied, 'exams.index', 'exams.worksheets.index');
         }
 
         // A homeroom teacher sees Marks for the read-only overview of their class even with no subject of their own.

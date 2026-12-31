@@ -13,8 +13,9 @@ import { NeededBy, PaperStatusPill, type PaperRow } from './status';
 interface Props {
     paper: PaperRow & {
         instructions: string | null;
-        file_name: string;
+        file_name: string | null;
         size_kb: number;
+        /** Null, like the review fields, for a print coordinator. */
         submitted_by: string | null;
         comment: string | null;
         reviewed_by: string | null;
@@ -24,21 +25,18 @@ interface Props {
     };
     can_review: boolean;
     can_resubmit: boolean;
-    /** The person came as a reviewer, so "back" is their queue. */
-    from_review: boolean;
+    /** The list this person came from. */
+    back: { title: string; href: string };
     can_change_copies: boolean;
     max_copies: number;
     downloads: { name: string; at: string }[] | null;
 }
 
-export default function ExamShow({ paper, can_change_copies, can_review, can_resubmit, from_review, max_copies, downloads }: Props) {
+export default function ExamShow({ paper, can_change_copies, can_review, can_resubmit, back, max_copies, downloads }: Props) {
     const [decision, setDecision] = useState<Decision | null>(null);
     const errors = usePage().props.errors as Record<string, string>;
     const form = useForm({ copies_required: String(paper.copies) });
-    const breadcrumbs: BreadcrumbItem[] = [
-        from_review ? { title: 'Review papers', href: '/exams/review' } : { title: 'Exam papers', href: '/exams' },
-        { title: paper.title, href: '#' },
-    ];
+    const breadcrumbs: BreadcrumbItem[] = [back, { title: paper.title, href: '#' }];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -46,7 +44,7 @@ export default function ExamShow({ paper, can_change_copies, can_review, can_res
             <div className="px-4 py-6 sm:px-6">
                 <PageHeader
                     title={paper.title}
-                    description={`${paper.class}, ${paper.subject}. Sent by ${paper.submitted_by ?? 'a teacher'}.`}
+                    description={`${paper.class}, ${paper.subject}.${paper.submitted_by ? ` Sent by ${paper.submitted_by}.` : ''}`}
                     action={
                         <div className="flex flex-wrap gap-2">
                             <Button asChild variant="outline" className="max-md:h-11">
@@ -119,7 +117,7 @@ export default function ExamShow({ paper, can_change_copies, can_review, can_res
                     )}
                     <p className="flex items-center gap-2 text-sm">
                         <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
-                        <span className="min-w-0 truncate">{paper.file_name}</span>
+                        <span className="min-w-0 truncate">{paper.file_name ?? (paper.type === 'exam' ? 'Exam paper' : 'Worksheet')}</span>
                         <span className="text-muted-foreground shrink-0">{paper.size_kb} KB</span>
                     </p>
                     <div>

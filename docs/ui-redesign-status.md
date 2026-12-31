@@ -240,3 +240,6 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 
 ## 2026-12-31: exam review, resubmission and late requests (Phase 6b)
 - New pages use the shared list, form and status patterns: Review papers, Late requests; approve and reject use the shared dialog with a text box. No new shared component.
+
+## 2026-12-31: print queue and worksheets (Phase 6c)
+- Print queue, Print worksheets and Send a worksheet use the shared list, form, chip and dialog patterns. Row selection is a checkbox column local to the print queue. No new shared component.

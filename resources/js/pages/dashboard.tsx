@@ -23,11 +23,13 @@ export default function Dashboard({
     teacher,
     leader,
     attendance_cards,
+    print_cards,
 }: {
     kind?: 'teacher' | 'leader' | 'plain';
     teacher?: TeacherDashboardData;
     leader?: LeadersDashboardData;
     attendance_cards?: HomeCard[];
+    print_cards?: HomeCard[];
 }) {
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -52,8 +54,8 @@ export default function Dashboard({
                         {teacher ? <TeacherDashboard data={teacher} /> : null}
                     </Deferred>
                 ) : (
-                    <Deferred data="attendance_cards" fallback={<CardsSkeleton />}>
-                        <HomeCards cards={attendance_cards ?? []} />
+                    <Deferred data={['attendance_cards', 'print_cards']} fallback={<CardsSkeleton />}>
+                        <HomeCards cards={[...(attendance_cards ?? []), ...(print_cards ?? [])]} />
                     </Deferred>
                 )}
             </div>

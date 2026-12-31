@@ -38,6 +38,10 @@ use Illuminate\Support\Carbon;
  * @property string $status
  * @property int $submitted_by
  * @property int $print_count
+ * @property int|null $copies_printed
+ * @property string|null $print_batch
+ * @property int|null $printed_by
+ * @property Carbon|null $printed_at
  * @property Carbon $created_at
  */
 class ExaminationSubmission extends Model
@@ -89,6 +93,12 @@ class ExaminationSubmission extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function printer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'printed_by');
     }
 
     /** @return BelongsTo<User, $this> */

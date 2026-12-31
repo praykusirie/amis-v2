@@ -3,6 +3,7 @@
 namespace App\Modules\Examinations\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Modules\Core\Models\AuditEvent;
 use App\Modules\Examinations\Actions\ChangeCopiesAction;
 use App\Modules\Examinations\Actions\SubmitPaperAction;
@@ -32,7 +33,7 @@ class SubmissionController extends Controller
     {
         $this->authorize('viewAny', ExaminationSubmission::class);
         $user = $request->user();
-        $mine = ExaminationSubmission::query()->when(! ExamAccess::isAdmin($user), fn ($q) => $q->where('submitted_by', $user->id));
+        $mine = ExaminationSubmission::query()->where('document_type', 'exam')->when(! ExamAccess::isAdmin($user), fn ($q) => $q->where('submitted_by', $user->id));
         $status = in_array($request->query('status'), ExaminationSubmission::STATUSES, true) ? (string) $request->query('status') : null;
         $counts = collect(ExaminationSubmission::STATUSES)->mapWithKeys(fn (string $s) => [$s => (clone $mine)->where('status', $s)->count()]);
 
@@ -102,19 +103,25 @@ class SubmissionController extends Controller
         $next = ExaminationSubmission::where('revision_of', $paper->id)->value('uuid');
         $mine = $paper->submitted_by === $user->id;
 
+        // A print coordinator gets only what printing needs: no teacher, no review, no other versions.
+        $full = ExamAccess::seesReview($user, $paper);
+
         return Inertia::render('examinations/show', [
             'paper' => $this->row($paper) + [
-                'instructions' => $paper->printing_instructions, 'file_name' => $paper->original_filename,
-                'size_kb' => (int) ceil($paper->file_size / 1024), 'submitted_by' => $paper->submitter?->name,
-                'comment' => $paper->reviewer_comment, 'reviewed_by' => $paper->reviewer?->name,
-                'reviewed_at' => $paper->reviewed_at?->copy()->setTimezone(ExaminationWindow::TZ)->format('d M Y H:i'),
-                'replaces' => $paper->revision_of === null ? null : ExaminationSubmission::whereKey($paper->revision_of)->value('uuid'),
-                'replaced_by' => $next,
+                'instructions' => $paper->printing_instructions,
+                'file_name' => $full ? $paper->original_filename : null,
+                'size_kb' => (int) ceil($paper->file_size / 1024),
+                'submitted_by' => $full ? $paper->submitter?->name : null,
+                'comment' => $full ? $paper->reviewer_comment : null,
+                'reviewed_by' => $full ? $paper->reviewer?->name : null,
+                'reviewed_at' => $full ? $paper->reviewed_at?->copy()->setTimezone(ExaminationWindow::TZ)->format('d M Y H:i') : null,
+                'replaces' => ! $full || $paper->revision_of === null ? null : ExaminationSubmission::whereKey($paper->revision_of)->value('uuid'),
+                'replaced_by' => $full ? $next : null,
             ],
             'can_review' => ! $mine && $paper->document_type === 'exam' && $paper->status === 'submitted' && $user->can('review', $paper),
             'can_resubmit' => $mine && $paper->document_type === 'exam' && $paper->status === 'rejected' && $next === null
                 && $paper->academic_year_id === ExamAccess::currentYearId() && $user->can('resubmit', $paper),
-            'from_review' => ! $mine && $user->can('viewReviewQueue', ExaminationSubmission::class),
+            'back' => $this->listOf($paper, $user),
             'can_change_copies' => $paper->status === 'submitted' && $user->can('changeCopies', $paper),
             'max_copies' => ExamSettings::maxCopies(),
             // Who downloaded and when is for administrators only.
@@ -133,6 +140,19 @@ class SubmissionController extends Controller
         }
 
         return back()->with('message', 'Copies updated.');
+    }
+
+    /** @return array{title: string, href: string} the list this person came from */
+    private function listOf(ExaminationSubmission $paper, User $user): array
+    {
+        if ($paper->submitted_by === $user->id && $user->can('viewAny', ExaminationSubmission::class)) {
+            return $paper->document_type === 'exam' ? ['title' => 'Exam papers', 'href' => '/exams'] : ['title' => 'Print worksheets', 'href' => '/exams/worksheets'];
+        }
+        if ($paper->status === 'submitted' || ! $user->can('viewPrintQueue', ExaminationSubmission::class)) {
+            return ['title' => 'Review papers', 'href' => '/exams/review'];
+        }
+
+        return ['title' => 'Print queue', 'href' => '/exams/print'];
     }
 
     /** @return array{max_mb: int|float|string, types: list<string>, max_copies: int} */

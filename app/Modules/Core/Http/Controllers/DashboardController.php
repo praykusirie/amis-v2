@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Attendance\Support\HomeCards;
 use App\Modules\Core\Support\LeadersDashboard;
 use App\Modules\Core\Support\TeacherDashboard;
+use App\Modules\Examinations\Support\PrintQueue;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -34,6 +35,7 @@ class DashboardController extends Controller
         return Inertia::render('dashboard', [
             'kind' => 'plain',
             'attendance_cards' => Inertia::defer(fn () => app(HomeCards::class)->for($user), 'attendance'),
+            'print_cards' => Inertia::defer(fn () => PrintQueue::homeCards($user), 'printing'),
         ]);
     }
 }

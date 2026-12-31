@@ -4,12 +4,11 @@ namespace App\Modules\Examinations\Actions;
 
 use App\Models\User;
 use App\Modules\Assessment\Support\EntryKinds;
-use App\Modules\Core\Models\CurrentLevelTerm;
 use App\Modules\Core\Models\Section;
-use App\Modules\Core\Models\Term;
 use App\Modules\Core\Services\AuditService;
 use App\Modules\Examinations\Exceptions\ExamException;
 use App\Modules\Examinations\Models\ExaminationWindow;
+use App\Modules\Examinations\Support\ExamAccess;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -33,7 +32,9 @@ class SaveWindowAction
 
         return DB::transaction(function () use ($actor, $window, $section, $values): ExaminationWindow {
             if ($window === null) {
-                $term = $this->currentTerm($section);
+                $level = EntryKinds::level($section->code);
+                $term = ExamAccess::currentTerm($section)
+                    ?? throw new ExamException("No term is open for {$level} classes yet. Ask an administrator to set the current term.", 'section_id');
                 $window = ExaminationWindow::create($values + [
                     'section_id' => $section->id, 'term_id' => $term->id, 'academic_year_id' => $term->academic_year_id, 'created_by' => $actor->id,
                 ]);
@@ -62,13 +63,5 @@ class SaveWindowAction
             'section_id' => $window->section_id, 'term_id' => $window->term_id, 'status' => $window->status,
             'opens_at' => $window->opens_at->toIso8601String(), 'closes_at' => $window->closes_at->toIso8601String(),
         ]);
-    }
-
-    private function currentTerm(Section $section): Term
-    {
-        $level = EntryKinds::level($section->code);
-        $termId = CurrentLevelTerm::find($level)?->levelTerm?->term_id;
-
-        return ($termId ? Term::find($termId) : null) ?? throw new ExamException("No term is open for {$level} classes yet. Ask an administrator to set the current term.", 'section_id');
     }
 }
