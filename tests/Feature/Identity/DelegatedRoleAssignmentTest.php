@@ -15,6 +15,8 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\SectionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use Spatie\Permission\Exceptions\RoleDoesNotExist;
 use Spatie\Permission\Models\Role;
@@ -338,6 +340,59 @@ class DelegatedRoleAssignmentTest extends TestCase
         }
 
         $this->fail('The action went through for a demoted manager.');
+    }
+
+    public function test_an_admin_cannot_update_email_permissions_deactivate_or_delete_another_admin(): void
+    {
+        $admin = $this->staff('admin', []);
+        $other = $this->staff('admin', []);
+        $super = $this->staff('super_admin', []);
+        $teacher = $this->staff('subject_teacher', []);
+
+        foreach (['update', 'changeEmail', 'managePermissions', 'deactivate', 'delete'] as $ability) {
+            $this->assertFalse($admin->can($ability, $other), "admin may {$ability} another admin");
+            $this->assertTrue($super->can($ability, $other), "super_admin may not {$ability} an admin");
+        }
+
+        $this->assertFalse($admin->can('reactivate', $other));
+        $this->assertTrue($admin->can('update', $admin), 'an admin may still update their own account');
+        $this->assertTrue($admin->can('update', $teacher));
+        $this->assertTrue($admin->can('deactivate', $teacher));
+        $this->assertTrue($admin->can('managePermissions', $teacher));
+    }
+
+    public function test_the_backfill_and_the_migration_never_change_a_role_or_its_permissions(): void
+    {
+        $this->customRole('billing_helper', ['students.view', 'trash.purge'], flagged: true, rank: 30);
+        Role::findByName('subject_teacher')->givePermissionTo('trash.purge');
+        $admin = $this->staff('admin', []);
+        $admin->givePermissionTo('trash.purge');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $snapshot = fn (): array => [
+            DB::table('roles')->orderBy('id')->get()->map(fn ($r) => (array) $r)->all(),
+            DB::table('role_has_permissions')->orderBy('role_id')->orderBy('permission_id')->get()->map(fn ($r) => (array) $r)->all(),
+            DB::table('model_has_permissions')->orderBy('permission_id')->orderBy('model_id')->get()->map(fn ($r) => (array) $r)->all(),
+            DB::table('model_has_roles')->orderBy('role_id')->orderBy('model_id')->get()->map(fn ($r) => (array) $r)->all(),
+        ];
+        $before = $snapshot();
+        $rolesBefore = Role::count();
+
+        RoleSettingsBackfill::run();
+        $this->assertSame($before, $snapshot());
+
+        Schema::drop('role_settings');
+        (require database_path('migrations/2027_01_06_000001_create_role_settings_table.php'))->up();
+
+        $this->assertSame($before, $snapshot());
+        $this->assertSame($rolesBefore, DB::table('role_settings')->count());
+        $this->assertSame(
+            ['rank' => 10, 'is_system' => 0, 'managers_may_assign' => 0],
+            (array) DB::table('role_settings')->where('role_id', Role::findByName('billing_helper')->id)->first(['rank', 'is_system', 'managers_may_assign']),
+            'a role the migration finds that is not built in becomes a plain custom role',
+        );
+        $this->assertSame(1, (int) DB::table('role_settings')->where('role_id', Role::findByName('subject_teacher')->id)->value('managers_may_assign'));
+        $this->assertSame(70, (int) DB::table('role_settings')->where('role_id', Role::findByName('head_of_primary')->id)->value('rank'));
     }
 
     public function test_a_custom_leader_role_never_outranks_a_deputy_and_a_deputy_can_give_it_when_flagged(): void

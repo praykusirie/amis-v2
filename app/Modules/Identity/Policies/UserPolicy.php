@@ -14,6 +14,12 @@ class UserPolicy
         'deputy_lower_secondary', 'deputy_upper_secondary',
     ];
 
+    /** Only super_admin touches another admin (owner decision); an admin may still act on their own account where a rule allows it. */
+    private function isAnotherAdmin(User $user, User $target): bool
+    {
+        return $target->hasRole('admin') && $user->id !== $target->id && ! $user->hasRole('super_admin');
+    }
+
     /**
      * Assign or remove $role on $target. The ladder decides (RoleLadder): lower rank only, own sections for heads and deputies,
      * only roles flagged "managers may assign" below admin. super_admin is bypassed by Gate::before.
@@ -33,6 +39,10 @@ class UserPolicy
         }
 
         if ($target->hasRole('super_admin') && ! $user->hasRole('super_admin')) {
+            return false;
+        }
+
+        if ($this->isAnotherAdmin($user, $target)) {
             return false;
         }
 
@@ -77,6 +87,10 @@ class UserPolicy
             return false;
         }
 
+        if ($this->isAnotherAdmin($user, $target)) {
+            return false;
+        }
+
         // A per-person staff.manage must not become an account takeover (email change, then password reset).
         if ($user->id !== $target->id
             && $target->hasAnyRole(self::PROTECTED_FROM_LEADERS)
@@ -109,7 +123,7 @@ class UserPolicy
             return false;
         }
 
-        if ($target->hasRole('super_admin')) {
+        if ($target->hasRole('super_admin') || $this->isAnotherAdmin($user, $target)) {
             return false;
         }
 
@@ -126,7 +140,7 @@ class UserPolicy
             return false;
         }
 
-        if ($target->hasRole('super_admin')) {
+        if ($target->hasRole('super_admin') || $this->isAnotherAdmin($user, $target)) {
             return false;
         }
 
@@ -145,7 +159,7 @@ class UserPolicy
             return false;
         }
 
-        if ($user->id === $target->id) {
+        if ($user->id === $target->id || $this->isAnotherAdmin($user, $target)) {
             return false;
         }
 

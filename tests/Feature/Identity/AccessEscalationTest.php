@@ -16,6 +16,7 @@ use App\Modules\Identity\Actions\RevokePermissionAction;
 use App\Modules\Identity\Services\EffectivePermissionService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\SectionSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -66,7 +67,7 @@ class AccessEscalationTest extends TestCase
 
         $this->confirmed($this->staff('admin'))
             ->post(route('identity.user-permissions.reset', $restricted), $this->body($restricted))
-            ->assertSessionHasErrors('permission');
+            ->assertForbidden(); // only super_admin touches another admin (delegated roles, option B)
 
         $this->assertFalse($restricted->fresh()->can('permissions.user.manage'));
     }
@@ -81,7 +82,7 @@ class AccessEscalationTest extends TestCase
 
         $this->confirmed($actor)
             ->post(route('identity.user-permissions.reset', $target), $this->body($target))
-            ->assertSessionHasErrors('permission');
+            ->assertForbidden(); // only super_admin touches another admin (delegated roles, option B)
 
         $this->assertFalse($target->fresh()->can('sms.send'));
     }
@@ -355,7 +356,7 @@ class AccessEscalationTest extends TestCase
             try {
                 (new RevokePermissionAction)->execute($actor, $target, $permission, 'Reason long enough to pass');
                 $this->fail("{$permission} was revoked without the right to grant it.");
-            } catch (\InvalidArgumentException) {
+            } catch (\InvalidArgumentException|AuthorizationException) {
                 $this->assertTrue($target->fresh()->can($permission));
             }
         }
