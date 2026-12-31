@@ -3,6 +3,7 @@
 namespace App\Modules\Identity\Policies;
 
 use App\Models\User;
+use App\Modules\Identity\Services\RoleLadder;
 
 class UserPolicy
 {
@@ -13,22 +14,21 @@ class UserPolicy
         'deputy_lower_secondary', 'deputy_upper_secondary',
     ];
 
-    /** Assign or remove $role on $target. super_admin is bypassed by Gate::before. */
+    /** Only super_admin touches another admin (owner decision); an admin may still act on their own account where a rule allows it. */
+    private function isAnotherAdmin(User $user, User $target): bool
+    {
+        return $target->hasRole('admin') && $user->id !== $target->id && ! $user->hasRole('super_admin');
+    }
+
+    /**
+     * Assign or remove $role on $target. The ladder decides (RoleLadder): lower rank only, own sections for heads and deputies,
+     * only roles flagged "managers may assign" below admin. super_admin is bypassed by Gate::before.
+     */
     public function changeRole(User $user, User $target, string $role): bool
     {
-        // Nobody changes their own roles. super_admin never reaches this method (Gate::before).
-        if ($user->id === $target->id) {
-            return false;
-        }
+        $removing = $target->hasRole($role);
 
-        if ($user->hasRole('admin') && $user->can('staff.manage')) {
-            return true;
-        }
-
-        return $user->can('staff.roles.assign_limited')
-            && in_array($role, config('permissions_catalog.limited_assignable_roles'), true)
-            && ! $target->hasAnyRole(self::PROTECTED_FROM_LEADERS)
-            && $this->sectionsWithin($target, $user);
+        return app(RoleLadder::class)->mayChangeRole($user, $target, $role, $removing);
     }
 
     /** Grant, revoke or reset the per-person permissions of $target. */
@@ -39,6 +39,10 @@ class UserPolicy
         }
 
         if ($target->hasRole('super_admin') && ! $user->hasRole('super_admin')) {
+            return false;
+        }
+
+        if ($this->isAnotherAdmin($user, $target)) {
             return false;
         }
 
@@ -56,15 +60,6 @@ class UserPolicy
         return $user->can('staff.roles.assign_limited')
             && ! $target->hasRole('super_admin')
             && $target->sections()->whereIn('sections.id', $user->sections()->pluck('sections.id'))->exists();
-    }
-
-    /** Non-empty and every one of the target's sections is also the actor's. */
-    private function sectionsWithin(User $target, User $actor): bool
-    {
-        $targetSections = $target->sections()->pluck('sections.id');
-
-        return $targetSections->isNotEmpty()
-            && $targetSections->diff($actor->sections()->pluck('sections.id'))->isEmpty();
     }
 
     public function viewAny(User $user): bool
@@ -89,6 +84,10 @@ class UserPolicy
     public function update(User $user, User $target): bool
     {
         if ($target->hasRole('super_admin') && ! $user->hasRole('super_admin')) {
+            return false;
+        }
+
+        if ($this->isAnotherAdmin($user, $target)) {
             return false;
         }
 
@@ -124,7 +123,7 @@ class UserPolicy
             return false;
         }
 
-        if ($target->hasRole('super_admin')) {
+        if ($target->hasRole('super_admin') || $this->isAnotherAdmin($user, $target)) {
             return false;
         }
 
@@ -141,7 +140,7 @@ class UserPolicy
             return false;
         }
 
-        if ($target->hasRole('super_admin')) {
+        if ($target->hasRole('super_admin') || $this->isAnotherAdmin($user, $target)) {
             return false;
         }
 
@@ -160,7 +159,7 @@ class UserPolicy
             return false;
         }
 
-        if ($user->id === $target->id) {
+        if ($user->id === $target->id || $this->isAnotherAdmin($user, $target)) {
             return false;
         }
 

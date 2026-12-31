@@ -422,7 +422,7 @@ class LimitedRoleAssignmentTest extends TestCase
         $targets = [
             'sectionless' => $this->staff('subject_teacher', []),
             'partly outside' => $this->staff('subject_teacher', ['primary', 'igcse']),
-            'leader' => $this->staff('deputy_lower_secondary'),
+            'leader' => $this->staff('deputy_lower_secondary', ['lower_secondary']),
             'admin' => $this->staff('admin'),
             'self' => $head,
         ];

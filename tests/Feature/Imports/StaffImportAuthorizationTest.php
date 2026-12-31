@@ -185,7 +185,8 @@ class StaffImportAuthorizationTest extends TestCase
 
     public function test_creating_an_admin_on_the_form_requires_password_confirmation(): void
     {
-        $this->actingAs($this->staff('admin'));
+        // Only a super_admin gives the admin role (delegated roles, P1).
+        $this->actingAs($this->staff('super_admin'));
         $body = ['name' => 'New Admin', 'email' => 'new.admin@example.com', 'role' => 'admin'];
 
         $this->post(route('staff.store'), $body)->assertRedirect(route('password.confirm'));
