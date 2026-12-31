@@ -234,6 +234,8 @@ class LateAndRevisionTest extends TestCase
         $this->assertSame(['approved', $this->reviewer->id], [$excuse->status, $excuse->reviewed_by]);
         $this->assertNotNull($excuse->reviewed_at);
         Event::assertDispatchedTimes(ExcuseDecided::class, 1);
+        $rows = DB::table('audit_events')->whereIn('action', ['examinations.excuse_approved', 'examinations.excuse_rejected'])->get();
+        $this->assertSame(['examinations.excuse_approved'], $rows->pluck('action')->all());
     }
 
     public function test_nobody_decides_their_own_excuse_not_even_super_admin(): void

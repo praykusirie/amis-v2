@@ -131,7 +131,7 @@ export default function ExamReview({ papers, excuses }: { papers: Paginated<Pape
                                     <p className="text-sm whitespace-pre-line">{r.reason}</p>
                                 </div>
                             )}
-                            empty={{ title: 'No late requests', description: 'A teacher who missed a window can ask here.' }}
+                            empty={{ title: 'No late requests', description: 'Requests from teachers who missed a window appear here.' }}
                         />
                     </ListCard>
                 </section>
