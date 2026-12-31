@@ -25,18 +25,24 @@ final class AttachmentChecker
         'pptx' => [['application/vnd.openxmlformats-officedocument.presentationml.presentation', self::OFFICE], 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'ppt/'],
     ];
 
-    /** The reason this file is refused, in words a teacher can act on, or null when it is fine. */
-    public static function problem(UploadedFile $file): ?string
+    /**
+     * The reason this file is refused, in words a teacher can act on, or null when it is fine. Homework uses the defaults; other modules
+     * pass their own size limit and the extensions (from TYPES) they accept.
+     *
+     * @param  list<string>|null  $extensions
+     */
+    public static function problem(UploadedFile $file, ?int $maxBytes = null, ?array $extensions = null): ?string
     {
+        $limit = $maxBytes ?? HomeworkLimits::perFile();
         if (! $file->isValid()) {
-            return 'A file could not be uploaded. It may be larger than the server allows. '.HomeworkLimits::describe()['text'];
+            return 'A file could not be uploaded. It may be larger than the server allows. '.($maxBytes === null ? HomeworkLimits::describe()['text'] : 'Use a file of at most '.HomeworkLimits::mb($maxBytes).' MB.');
         }
         $ext = strtolower($file->getClientOriginalExtension());
-        if (! isset(self::TYPES[$ext])) {
-            return 'This type of file is not allowed. Use '.HomeworkLimits::describe()['types'].'.';
+        if (! isset(self::TYPES[$ext]) || ($extensions !== null && ! in_array($ext, $extensions, true))) {
+            return 'This type of file is not allowed. Use '.($extensions === null ? HomeworkLimits::describe()['types'] : strtoupper(implode(', ', $extensions))).'.';
         }
-        if ($file->getSize() > HomeworkLimits::perFile()) {
-            return 'A file is larger than '.HomeworkLimits::mb(HomeworkLimits::perFile()).' MB.';
+        if ($file->getSize() > $limit) {
+            return 'A file is larger than '.HomeworkLimits::mb($limit).' MB.';
         }
         $path = (string) $file->getRealPath();
         $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);

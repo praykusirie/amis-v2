@@ -3,6 +3,7 @@
 use App\Modules\Assessment\AssessmentServiceProvider;
 use App\Modules\Attendance\AttendanceServiceProvider;
 use App\Modules\Core\CoreServiceProvider;
+use App\Modules\Examinations\ExaminationsServiceProvider;
 use App\Modules\Homework\HomeworkServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Imports\ImportsServiceProvider;
@@ -22,4 +23,5 @@ return [
     PortalServiceProvider::class,
     PlanningServiceProvider::class,
     HomeworkServiceProvider::class,
+    ExaminationsServiceProvider::class,
 ];

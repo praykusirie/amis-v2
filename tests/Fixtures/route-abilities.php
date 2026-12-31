@@ -259,6 +259,20 @@ return [
         'planning.lessons.reopen' => ['kind' => 'exempt', 'reason' => 'pair scope and plan owner, not a role; covered by Planning/LessonPlanTest'],
 
         // Homework (8b): the list needs planning.view; the rest are scoped by class, subject and author, not a role (HomeworkAccess)
+        // exam papers and printing
+        'exams.index' => $any('examinations.submit'),
+        'exams.create' => $any('examinations.submit'),
+        'exams.store' => $any('examinations.submit'),
+        'exams.show' => ['kind' => 'exempt', 'reason' => 'submitter, reviewer or coordinator of the section, admin; covered by Examinations/DownloadTest'],
+        'exams.copies' => ['kind' => 'exempt', 'reason' => 'the submitter only; covered by Examinations/SubmitTest'],
+        'exams.download' => ['kind' => 'exempt', 'reason' => 'submitter, reviewer or coordinator of the section, admin; covered by Examinations/DownloadTest'],
+        'exams.windows.index' => $any('examinations.windows.manage'),
+        'exams.windows.create' => $any('examinations.windows.manage'),
+        'exams.windows.store' => $any('examinations.windows.manage'),
+        'exams.windows.edit' => ['kind' => 'exempt', 'reason' => 'section and band scope of the window; covered by Examinations/WindowsTest'],
+        'exams.windows.update' => ['kind' => 'exempt', 'reason' => 'section and band scope of the window; covered by Examinations/WindowsTest'],
+        'exams.windows.close' => ['kind' => 'exempt', 'reason' => 'section and band scope of the window; covered by Examinations/WindowsTest'],
+
         'homework.index' => $any('planning.view'),
         'homework.create' => ['kind' => 'exempt', 'reason' => 'class, subject and author scope, not a role; covered by Homework tests'],
         'homework.store' => ['kind' => 'exempt', 'reason' => 'class, subject and author scope, not a role; covered by Homework tests'],

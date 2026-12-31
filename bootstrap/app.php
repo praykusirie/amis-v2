@@ -32,9 +32,12 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->render(function (PostTooLargeException $e, Request $request) {
-            // Runs before the session starts, so the flag travels in the URL. Only the homework form uses it.
+            // Runs before the session starts, so the flag travels in the URL. The homework and exam forms use it.
             if ($request->isMethod('POST') && preg_match('#^homework(?:/([0-9a-f-]{36}))?$#', $request->path(), $m)) {
                 return redirect(isset($m[1]) ? "/homework/{$m[1]}/edit?too_large=1" : '/homework/create?too_large=1');
+            }
+            if ($request->isMethod('POST') && $request->path() === 'exams') {
+                return redirect('/exams/create?too_large=1');
             }
 
             return null;

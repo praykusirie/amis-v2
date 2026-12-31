@@ -56,6 +56,11 @@ class AllowedNavigation
         $marksIn = fn (string $level, bool $viewing = false): bool => $access !== null && $linked->contains(fn (SchoolClass $c) => EntryKinds::level($c->yearGroup->section->code) === $level
             && in_array('numeric', EntryKinds::for($c->yearGroup->section->code), true) && ($viewing ? $access->viewsAnythingIn($c) : $access->entersAnythingIn($c)));
 
+        // Exam papers: the permission alone is not enough, a teacher needs a class and subject.
+        if (! $admin && $assigned->isEmpty()) {
+            $denied[] = 'exams.index';
+        }
+
         // A homeroom teacher sees Marks for the read-only overview of their class even with no subject of their own.
         if (! $primaryLeader && ! $secondaryLeader && ! $marksIn('primary', true) && ! $marksIn('secondary', true)) {
             $denied[] = 'assessment.marks.index';

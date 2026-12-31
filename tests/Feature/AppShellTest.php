@@ -183,6 +183,8 @@ class AppShellTest extends TestCase
             'reports.teaching',
             'reports.exports.index',
             'parent.report-cards.index',
+            'exams.index',
+            'exams.windows.index',
         ];
 
         foreach ($routeNames as $name) {
