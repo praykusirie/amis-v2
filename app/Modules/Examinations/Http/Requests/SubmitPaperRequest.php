@@ -24,6 +24,13 @@ class SubmitPaperRequest extends FormRequest
             'window_id' => ['required', 'integer'],
             'class_id' => ['required', 'integer', 'exists:classes,id'],
             'subject_id' => ['required', 'integer', 'exists:subjects,id'],
+        ] + self::paperRules();
+    }
+
+    /** @return array<string, mixed> what every submission of a paper carries */
+    protected static function paperRules(): array
+    {
+        return [
             'title' => ['required', 'string', 'max:255'],
             'copies_required' => ['required', 'integer', 'min:1', 'max:'.ExamSettings::maxCopies()],
             'printing_instructions' => ['nullable', 'string', 'max:2000'],

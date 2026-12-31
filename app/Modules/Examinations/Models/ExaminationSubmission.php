@@ -17,6 +17,11 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $uuid
  * @property int|null $window_id
+ * @property int|null $excuse_request_id
+ * @property int|null $revision_of
+ * @property int|null $reviewed_by
+ * @property Carbon|null $reviewed_at
+ * @property string|null $reviewer_comment
  * @property int $academic_year_id
  * @property int $term_id
  * @property int $class_id
@@ -43,7 +48,7 @@ class ExaminationSubmission extends Model
     public const STATUSES = ['submitted', 'approved', 'rejected', 'printed'];
 
     protected $fillable = [
-        'uuid', 'window_id', 'academic_year_id', 'term_id', 'class_id', 'subject_id', 'document_type', 'title', 'file_path', 'original_filename',
+        'uuid', 'window_id', 'excuse_request_id', 'academic_year_id', 'term_id', 'class_id', 'subject_id', 'document_type', 'title', 'file_path', 'original_filename',
         'file_mime', 'file_size', 'copies_required', 'printing_instructions', 'needed_by', 'status', 'submitted_by', 'reviewed_by', 'reviewed_at',
         'reviewer_comment', 'approved_at', 'printed_by', 'printed_at', 'revision_of', 'print_batch', 'copies_printed', 'print_count',
     ];
@@ -78,6 +83,12 @@ class ExaminationSubmission extends Model
     public function subject(): BelongsTo
     {
         return $this->belongsTo(Subject::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
     }
 
     /** @return BelongsTo<User, $this> */

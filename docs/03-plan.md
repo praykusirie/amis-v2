@@ -112,7 +112,7 @@ Print queue sorted by needed_by; batch; adjust copies; mark printed with copies.
 Plan and owner decisions: docs/phase-6-plan.md.
 
 - [x] 6a Submission windows, exam submission, download and download log.
-- [ ] 6b Review, resubmission, excuse requests.
+- [x] 6b Review, resubmission, excuse requests.
 - [ ] 6c Worksheet upload, print queue, batches, mark printed and reprint, coordinator home.
 - [ ] 6d Homework "Request printing", teacher and reviewer home cards.
 

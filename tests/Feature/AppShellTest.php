@@ -184,6 +184,7 @@ class AppShellTest extends TestCase
             'reports.exports.index',
             'parent.report-cards.index',
             'exams.index',
+            'exams.review',
             'exams.windows.index',
         ];
 

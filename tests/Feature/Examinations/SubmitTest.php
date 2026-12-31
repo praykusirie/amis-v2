@@ -87,6 +87,7 @@ class SubmitTest extends TestCase
         Storage::disk('private')->assertExists($paper->file_path);
         $this->assertArrayNotHasKey('file_path', $paper->toArray());
         $row = DB::table('audit_events')->where('action', 'examinations.submitted')->first();
+        $this->assertNotNull($row);
         $this->assertStringNotContainsString('Secret', (string) json_encode($row));
         Event::assertDispatched(ExamSubmitted::class);
     }

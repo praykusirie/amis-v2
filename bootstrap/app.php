@@ -36,8 +36,8 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($request->isMethod('POST') && preg_match('#^homework(?:/([0-9a-f-]{36}))?$#', $request->path(), $m)) {
                 return redirect(isset($m[1]) ? "/homework/{$m[1]}/edit?too_large=1" : '/homework/create?too_large=1');
             }
-            if ($request->isMethod('POST') && $request->path() === 'exams') {
-                return redirect('/exams/create?too_large=1');
+            if ($request->isMethod('POST') && preg_match('#^exams(?:/([0-9a-f-]{36})/resubmit)?$#', $request->path(), $m)) {
+                return redirect(isset($m[1]) ? "/exams/{$m[1]}/resubmit?too_large=1" : '/exams/create?too_large=1');
             }
 
             return null;

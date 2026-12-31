@@ -14,6 +14,16 @@ interface Props {
     pairs: { key: string; class_id: number; subject_id: number; section_id: number; label: string }[];
     limits: { max_mb: string; types: string[]; max_copies: number };
     too_large: boolean;
+    /** Set when a rejected paper is sent again: its window, class and subject stay as they were. */
+    resubmit: {
+        uuid: string;
+        title: string;
+        class: string;
+        subject: string;
+        copies: number;
+        instructions: string | null;
+        comment: string | null;
+    } | null;
 }
 
 const LABELS = {
@@ -25,14 +35,14 @@ const LABELS = {
     file: 'File',
 };
 
-export default function ExamForm({ windows, pairs, limits, too_large }: Props) {
+export default function ExamForm({ windows, pairs, limits, too_large, resubmit }: Props) {
     const serverErrors = usePage().props.errors as Record<string, string>;
     const form = useForm({
         window_id: windows.length === 1 ? String(windows[0].id) : '',
         pair: '',
-        title: '',
-        copies_required: '',
-        printing_instructions: '',
+        title: resubmit?.title ?? '',
+        copies_required: resubmit ? String(resubmit.copies) : '',
+        printing_instructions: resubmit?.instructions ?? '',
         needed_by: '',
         file: null as File | null,
     });
@@ -46,8 +56,12 @@ export default function ExamForm({ windows, pairs, limits, too_large }: Props) {
 
     return (
         <FormPage
-            title="Submit an exam paper"
-            description="The reviewer checks it before it can be printed."
+            title={resubmit ? 'Send the paper again' : 'Submit an exam paper'}
+            description={
+                resubmit
+                    ? `${resubmit.class}, ${resubmit.subject}. The reviewer checks it again.`
+                    : 'The reviewer checks it before it can be printed.'
+            }
             breadcrumbs={
                 [
                     { title: 'Exam papers', href: '/exams' },
@@ -60,6 +74,11 @@ export default function ExamForm({ windows, pairs, limits, too_large }: Props) {
             processing={form.processing}
             onSubmit={(e) => {
                 e.preventDefault();
+                if (resubmit) {
+                    form.transform((d) => ({ ...d, window_id: undefined, pair: undefined }));
+                    form.post(`/exams/${resubmit.uuid}/resubmit`, { forceFormData: true, preserveScroll: true });
+                    return;
+                }
                 const pair = pairs.find((p) => p.key === data.pair);
                 form.transform((d) => ({ ...d, class_id: pair?.class_id, subject_id: pair?.subject_id, pair: undefined }));
                 form.post('/exams', { forceFormData: true, preserveScroll: true });
@@ -70,26 +89,44 @@ export default function ExamForm({ windows, pairs, limits, too_large }: Props) {
                     {serverErrors.form}
                 </p>
             )}
-            <SelectField
-                id="window_id"
-                label="Submission window"
-                required
-                placeholder={windows.length === 0 ? 'No window is open' : 'Choose a window'}
-                value={data.window_id}
-                onChange={(v) => setData((d) => ({ ...d, window_id: v, pair: '' }))}
-                options={windows.map((w) => ({ value: String(w.id), label: `${w.title}, ${w.section}. ${w.countdown}` }))}
-                error={errors.window_id}
-            />
-            <SelectField
-                id="class_id"
-                label="Class and subject"
-                required
-                placeholder={window ? 'Choose a class and subject' : 'Choose a window first'}
-                value={data.pair}
-                onChange={(v) => setData('pair', v)}
-                options={pairs.filter((p) => p.section_id === window?.section_id).map((p) => ({ value: p.key, label: p.label }))}
-                error={errors.class_id ?? errors.subject_id}
-            />
+            {resubmit ? (
+                <div className="space-y-2 text-sm">
+                    {resubmit.comment && <p className="whitespace-pre-line">Reviewer: {resubmit.comment}</p>}
+                    {errors.window_id && (
+                        <p role="alert" className="text-destructive">
+                            {errors.window_id}
+                        </p>
+                    )}
+                </div>
+            ) : (
+                <>
+                    <SelectField
+                        id="window_id"
+                        label="Submission window"
+                        required
+                        placeholder={windows.length === 0 ? 'No window is open for you' : 'Choose a window'}
+                        value={data.window_id}
+                        onChange={(v) => setData((d) => ({ ...d, window_id: v, pair: '' }))}
+                        options={windows.map((w) => ({
+                            value: String(w.id),
+                            label: `${w.title}, ${w.section}. ${w.only ? 'Late, approved' : w.countdown}`,
+                        }))}
+                        error={errors.window_id}
+                    />
+                    <SelectField
+                        id="class_id"
+                        label="Class and subject"
+                        required
+                        placeholder={window ? 'Choose a class and subject' : 'Choose a window first'}
+                        value={data.pair}
+                        onChange={(v) => setData('pair', v)}
+                        options={pairs
+                            .filter((p) => p.section_id === window?.section_id && (!window?.only || window.only.includes(p.key)))
+                            .map((p) => ({ value: p.key, label: p.label }))}
+                        error={errors.class_id ?? errors.subject_id}
+                    />
+                </>
+            )}
             <TextField
                 id="title"
                 label="Title"
@@ -147,7 +184,11 @@ export default function ExamForm({ windows, pairs, limits, too_large }: Props) {
                 processingLabel="Saving…"
                 cancelHref="/exams"
                 disabledReason={
-                    windows.length === 0 ? 'No submission window is open for your classes.' : overSize ? 'Choose a smaller file first.' : undefined
+                    !resubmit && windows.length === 0
+                        ? 'No submission window is open for your classes.'
+                        : overSize
+                          ? 'Choose a smaller file first.'
+                          : undefined
                 }
             />
         </FormPage>
