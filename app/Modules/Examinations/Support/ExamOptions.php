@@ -35,14 +35,15 @@ final class ExamOptions
     public static function openWindows(User $user): Collection
     {
         return ExaminationWindow::whereIn('section_id', self::pairs($user)->pluck('section_id')->unique())
-            ->where('status', 'open')->where('opens_at', '<=', now())->where('closes_at', '>', now())
+            ->where('academic_year_id', ExamAccess::currentYearId())->where('status', 'open')->where('opens_at', '<=', now())->where('closes_at', '>', now())
             ->with('section:id,name')->orderBy('closes_at')->get()->map(fn (ExaminationWindow $w) => self::window($w) + ['only' => null])->values();
     }
 
     /** @return Collection<int, covariant array<string, mixed>> closed windows an approved, unused excuse lets this person send to, with the pairs it covers */
     public static function excusedWindows(User $user): Collection
     {
-        return ExaminationExcuseRequest::where('teacher_id', $user->id)->where('status', 'approved')->whereNull('used_at')->with('window.section:id,name')->get()
+        return ExaminationExcuseRequest::where('teacher_id', $user->id)->where('status', 'approved')->whereNull('used_at')
+            ->where('academic_year_id', ExamAccess::currentYearId())->with('window.section:id,name')->get()
             ->filter(fn (ExaminationExcuseRequest $e) => $e->window->state() === 'closed')->groupBy('window_id')
             ->map(fn (Collection $group) => self::window($group->first()->window) + [
                 'only' => $group->map(fn (ExaminationExcuseRequest $e) => "{$e->class_id}:{$e->subject_id}")->values()->all(),

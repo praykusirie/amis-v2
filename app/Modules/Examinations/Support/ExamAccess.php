@@ -18,6 +18,11 @@ final class ExamAccess
         return $user->hasRole(['super_admin', 'admin']);
     }
 
+    public static function currentYearId(): int
+    {
+        return (int) AcademicYear::where('is_current', true)->value('id');
+    }
+
     /** Assignment based for every teaching role: the permission AND this class and subject in the current year. */
     public static function canSubmit(User $user, SchoolClass $class, Subject $subject): bool
     {
@@ -26,13 +31,13 @@ final class ExamAccess
         }
 
         return self::isAdmin($user) || TeacherAssignment::where('user_id', $user->id)->where('class_id', $class->id)->where('subject_id', $subject->id)
-            ->where('academic_year_id', AcademicYear::where('is_current', true)->value('id'))->exists();
+            ->where('academic_year_id', self::currentYearId())->exists();
     }
 
     /** The same section and band scope Planning uses: heads by level, deputies inside their band, admins everywhere. */
     public static function leadsSection(User $user, string $sectionCode): bool
     {
-        return PlanningAccess::for($user, (int) AcademicYear::where('is_current', true)->value('id'))->leadsSection($sectionCode);
+        return PlanningAccess::for($user, self::currentYearId())->leadsSection($sectionCode);
     }
 
     /** @return list<int> the sections assigned to the person: the scope of a reviewer and of a print coordinator */

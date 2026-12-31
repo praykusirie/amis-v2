@@ -301,4 +301,47 @@ class LateAndRevisionTest extends TestCase
 
         $this->assertSame([1, 1, 'pending'], [ExaminationSubmission::count(), ExaminationExcuseRequest::count(), $excuse->fresh()->status]);
     }
+
+    /** The school moves to a new year, in which the teacher has the same class and subject. */
+    private function nextYear(): void
+    {
+        $year = AcademicYear::factory()->create(['is_current' => false]);
+        AcademicYear::query()->update(['is_current' => false]);
+        $year->update(['is_current' => true]);
+        TeacherAssignment::where('user_id', $this->teacher->id)->update(['academic_year_id' => $year->id]);
+    }
+
+    public function test_an_unused_approval_expires_with_the_academic_year(): void
+    {
+        $this->closeWindow();
+        $excuse = $this->excuseFor($this->window, $this->y10, $this->physics->id, $this->teacher->id, ['status' => 'approved']);
+        $this->actingAs($this->teacher)->get(route('exams.excuses.index'))->assertInertia(fn (AssertableInertia $p) => $p->where('excuses.0.expired', false));
+
+        $this->nextYear();
+
+        $this->send()->assertSessionHasErrors('window_id');
+        $this->assertSame([0, null], [ExaminationSubmission::count(), $excuse->fresh()->used_at]);
+        $this->actingAs($this->teacher)->get(route('exams.create'))->assertInertia(fn (AssertableInertia $p) => $p->has('windows', 0));
+        $this->actingAs($this->teacher)->get(route('exams.excuses.index'))->assertInertia(fn (AssertableInertia $p) => $p->where('excuses.0.expired', true));
+    }
+
+    public function test_a_past_years_window_takes_nothing_even_if_left_open(): void
+    {
+        $this->nextYear();
+
+        $this->send()->assertSessionHasErrors('window_id');
+        $this->resubmit($this->rejected())->assertSessionHasErrors('window_id');
+        $this->actingAs($this->teacher)->get(route('exams.create'))->assertInertia(fn (AssertableInertia $p) => $p->has('windows', 0));
+        $this->assertSame(1, ExaminationSubmission::count());
+    }
+
+    public function test_send_again_is_not_offered_on_a_past_years_paper(): void
+    {
+        $paper = $this->rejected();
+        $this->actingAs($this->teacher)->get(route('exams.show', $paper))->assertInertia(fn (AssertableInertia $p) => $p->where('can_resubmit', true));
+
+        $this->nextYear();
+
+        $this->actingAs($this->teacher)->get(route('exams.show', $paper))->assertInertia(fn (AssertableInertia $p) => $p->where('can_resubmit', false));
+    }
 }

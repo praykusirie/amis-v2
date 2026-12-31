@@ -21,6 +21,7 @@ interface Excuse {
     status: 'pending' | 'approved' | 'rejected';
     note: string | null;
     used: boolean;
+    expired: boolean;
 }
 
 interface Props {
@@ -36,6 +37,7 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 function ExcusePill({ row }: { row: Excuse }) {
     if (row.used) return <StatusPill variant="inactive">Used</StatusPill>;
+    if (row.expired) return <StatusPill variant="inactive">Expired</StatusPill>;
     if (row.status === 'approved') return <StatusPill variant="success">Approved, send your paper</StatusPill>;
     return row.status === 'rejected' ? <StatusPill variant="warning">Refused</StatusPill> : <StatusPill variant="pending">Waiting</StatusPill>;
 }

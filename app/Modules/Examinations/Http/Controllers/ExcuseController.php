@@ -31,7 +31,7 @@ class ExcuseController extends Controller
             'excuses' => ExaminationExcuseRequest::where('teacher_id', $user->id)->with(['window:id,title', 'schoolClass.yearGroup', 'subject:id,name'])
                 ->latest('id')->limit(100)->get()->map(fn (ExaminationExcuseRequest $e) => [
                     'id' => $e->id, 'window' => $e->window->title, 'class' => $e->schoolClass->display_name, 'subject' => $e->subject->name,
-                    'reason' => $e->reason, 'status' => $e->status, 'note' => $e->review_note, 'used' => $e->used_at !== null,
+                    'reason' => $e->reason, 'status' => $e->status, 'note' => $e->review_note, 'used' => $e->used_at !== null, 'expired' => $e->expired(),
                 ]),
             'windows' => ExamOptions::closedWindows($user),
             'pairs' => ExamOptions::pairs($user),

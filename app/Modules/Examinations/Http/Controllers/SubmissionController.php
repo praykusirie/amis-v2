@@ -112,7 +112,8 @@ class SubmissionController extends Controller
                 'replaced_by' => $next,
             ],
             'can_review' => ! $mine && $paper->document_type === 'exam' && $paper->status === 'submitted' && $user->can('review', $paper),
-            'can_resubmit' => $mine && $paper->document_type === 'exam' && $paper->status === 'rejected' && $next === null && $user->can('resubmit', $paper),
+            'can_resubmit' => $mine && $paper->document_type === 'exam' && $paper->status === 'rejected' && $next === null
+                && $paper->academic_year_id === ExamAccess::currentYearId() && $user->can('resubmit', $paper),
             'from_review' => ! $mine && $user->can('viewReviewQueue', ExaminationSubmission::class),
             'can_change_copies' => $paper->status === 'submitted' && $user->can('changeCopies', $paper),
             'max_copies' => ExamSettings::maxCopies(),

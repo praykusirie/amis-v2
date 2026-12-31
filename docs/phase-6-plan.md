@@ -20,9 +20,10 @@
 - Admin/super_admin may review, print and download every paper.
 - Print coordinators: scope = their assigned sections. Primary coordinator gets primary only (a secondary job = 404, view and download). The owner also gives the secondary coordinator the primary sections, so they see all; no special case, no claim or reroute step. PR 6c body says how to assign the sections.
 - Mark printed is first-wins inside the row lock; the loser sees "Printed by <name>" and is refused; print_count +1 once.
+- Print coordinators opening an approved paper see title, class, subject, copies, needed_by and printing instructions, never the reviewer's comment (owner, 2026-12-31; 6c, with a test).
 - Reprint: confirmed action, stays printed, print_count +1.
 - Worksheet status: `approved`, no reviewer, no approval time, label "Waiting to print".
-- Late: after close, refused unless an approved excuse exists. Excuses decided by a reviewer of that section or an admin; used once; no expiry.
+- Late: after close, refused unless an approved excuse exists. Excuses decided by a reviewer of that section or an admin; used once; an unused approval expires when its window's academic year is no longer current (owner, 2026-12-31). A past year's window takes no paper.
 - Resubmit a rejected paper after close: allowed if the first paper of the chain was submitted while the window was open.
 - No withdraw or replace.
 - Files: exams PDF only; worksheets PDF, .docx, images; 10 MB each. Types and size are settings keys with these defaults. Reuse the homework AttachmentChecker (finfo MIME, macro-free Office check).

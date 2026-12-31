@@ -3,7 +3,6 @@
 namespace App\Modules\Examinations\Actions;
 
 use App\Models\User;
-use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Subject;
 use App\Modules\Core\Services\AuditService;
@@ -12,6 +11,7 @@ use App\Modules\Examinations\Exceptions\ExamException;
 use App\Modules\Examinations\Models\ExaminationExcuseRequest;
 use App\Modules\Examinations\Models\ExaminationSubmission;
 use App\Modules\Examinations\Models\ExaminationWindow;
+use App\Modules\Examinations\Support\ExamAccess;
 use App\Modules\Examinations\Support\ExamSettings;
 use App\Modules\Homework\Actions\StoreHomeworkFiles;
 use App\Modules\Homework\Support\AttachmentChecker;
@@ -55,7 +55,8 @@ class SubmitPaperAction
         try {
             $paper = DB::transaction(function () use ($actor, $data, $file, $rejected, $class, $subject, $uuid, $ext, &$path): ExaminationSubmission {
                 $window = ExaminationWindow::whereKey($data['window_id'])->lockForUpdate()->first();
-                if ($window === null || $window->section_id !== $class->yearGroup->section_id) {
+                // A past year's window takes nothing: not a paper, a resubmission or an old approval.
+                if ($window === null || $window->section_id !== $class->yearGroup->section_id || $window->academic_year_id !== ExamAccess::currentYearId()) {
                     throw new ExamException('This submission window is not open for this class.', 'window_id');
                 }
                 $parent = $rejected === null ? null : $this->replaceable($actor, $rejected);
@@ -111,9 +112,7 @@ class SubmitPaperAction
     private function excuseFor(User $actor, ExaminationWindow $window, SchoolClass $class, Subject $subject, ?ExaminationSubmission $parent): ?ExaminationExcuseRequest
     {
         $closed = $window->state() === 'closed';
-        // Last year's window takes no more papers, even as a resubmission.
-        $thisYear = $window->academic_year_id === (int) AcademicYear::where('is_current', true)->value('id');
-        if ($closed && $thisYear && $parent !== null && $this->startedInTime($parent)) {
+        if ($closed && $parent !== null && $this->startedInTime($parent)) {
             return null;
         }
         $excuse = $closed ? ExaminationExcuseRequest::where(['teacher_id' => $actor->id, 'window_id' => $window->id, 'class_id' => $class->id, 'subject_id' => $subject->id])

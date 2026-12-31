@@ -6,16 +6,18 @@ use App\Models\User;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Subject;
 use App\Modules\Examinations\Factories\ExaminationExcuseRequestFactory;
+use App\Modules\Examinations\Support\ExamAccess;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * A teacher asks to send one paper after a window has closed. Approved, it admits one paper and does not expire.
+ * A teacher asks to send one paper after a window has closed. Approved, it admits one paper, within its window's academic year.
  *
  * @property int $id
  * @property int $window_id
+ * @property int $academic_year_id
  * @property int $teacher_id
  * @property int $class_id
  * @property int $subject_id
@@ -36,6 +38,12 @@ class ExaminationExcuseRequest extends Model
     protected function casts(): array
     {
         return ['reviewed_at' => 'datetime', 'used_at' => 'datetime'];
+    }
+
+    /** Approved but not used before its window's academic year ended: it admits nothing any more. */
+    public function expired(): bool
+    {
+        return $this->status === 'approved' && $this->used_at === null && $this->academic_year_id !== ExamAccess::currentYearId();
     }
 
     /** @return BelongsTo<ExaminationWindow, $this> */
