@@ -113,7 +113,7 @@ Plan and owner decisions: docs/phase-6-plan.md.
 
 - [x] 6a Submission windows, exam submission, download and download log.
 - [x] 6b Review, resubmission, excuse requests.
-- [ ] 6c Worksheet upload, print queue, batches, mark printed and reprint, coordinator home.
+- [x] 6c Worksheet upload, print queue, batches, mark printed and reprint, coordinator home.
 - [ ] 6d Homework "Request printing", teacher and reviewer home cards.
 
 ## Phase 7 – Parent portal (1.5 weeks)
