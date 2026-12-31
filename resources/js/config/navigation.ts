@@ -230,6 +230,13 @@ export const navigation: AppNavGroup[] = [
                 keywords: ['exam', 'paper', 'print', 'submit', 'upload'],
             },
             {
+                title: 'Review papers',
+                routeName: 'exams.review',
+                icon: ClipboardCheck,
+                permission: 'examinations.review',
+                keywords: ['exam', 'review', 'approve', 'reject', 'excuse', 'late'],
+            },
+            {
                 title: 'Exam windows',
                 routeName: 'exams.windows.index',
                 icon: Timer,

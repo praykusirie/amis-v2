@@ -5,6 +5,7 @@ namespace Tests\Support;
 use App\Modules\Core\Models\CurrentLevelTerm;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
+use App\Modules\Examinations\Models\ExaminationExcuseRequest;
 use App\Modules\Examinations\Models\ExaminationSubmission;
 use App\Modules\Examinations\Models\ExaminationWindow;
 
@@ -27,6 +28,14 @@ trait ExamWorld
     {
         return ExaminationSubmission::factory()->create($over + [
             'academic_year_id' => $this->year->id, 'term_id' => $this->term->term_id, 'class_id' => $class->id, 'subject_id' => $subjectId, 'submitted_by' => $by,
+        ]);
+    }
+
+    protected function excuseFor(ExaminationWindow $window, SchoolClass $class, int $subjectId, int $teacher, array $over = []): ExaminationExcuseRequest
+    {
+        return ExaminationExcuseRequest::factory()->create($over + [
+            'window_id' => $window->id, 'academic_year_id' => $window->academic_year_id, 'term_id' => $window->term_id,
+            'class_id' => $class->id, 'subject_id' => $subjectId, 'teacher_id' => $teacher,
         ]);
     }
 }

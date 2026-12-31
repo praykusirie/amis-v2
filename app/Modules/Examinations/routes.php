@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Examinations\Http\Controllers\ExcuseController;
+use App\Modules\Examinations\Http\Controllers\ReviewController;
 use App\Modules\Examinations\Http\Controllers\SubmissionController;
 use App\Modules\Examinations\Http\Controllers\SubmissionFileController;
 use App\Modules\Examinations\Http\Controllers\WindowController;
@@ -16,6 +18,15 @@ Route::middleware(['web', 'auth'])->prefix('exams')->name('exams.')->group(funct
     Route::get('windows/{window}/edit', [WindowController::class, 'edit'])->whereNumber('window')->name('windows.edit');
     Route::put('windows/{window}', [WindowController::class, 'update'])->whereNumber('window')->middleware('throttle:30,1,exams')->name('windows.update');
     Route::post('windows/{window}/close', [WindowController::class, 'close'])->whereNumber('window')->middleware('throttle:30,1,exams')->name('windows.close');
+
+    Route::get('review', [ReviewController::class, 'index'])->name('review');
+    Route::get('excuses', [ExcuseController::class, 'index'])->name('excuses.index');
+    Route::post('excuses', [ExcuseController::class, 'store'])->middleware('throttle:30,1,exams')->name('excuses.store');
+    Route::post('excuses/{excuse}/decide', [ExcuseController::class, 'decide'])->whereNumber('excuse')->middleware('throttle:60,1,exams-review')->name('excuses.decide');
+
+    Route::post('{paper}/review', [ReviewController::class, 'decide'])->whereUuid('paper')->middleware('throttle:60,1,exams-review')->name('review.decide');
+    Route::get('{paper}/resubmit', [SubmissionController::class, 'resubmit'])->whereUuid('paper')->name('resubmit');
+    Route::post('{paper}/resubmit', [SubmissionController::class, 'resubmitStore'])->whereUuid('paper')->middleware('throttle:30,1,exams')->name('resubmit.store');
 
     Route::get('{paper}', [SubmissionController::class, 'show'])->whereUuid('paper')->name('show');
     Route::put('{paper}/copies', [SubmissionController::class, 'copies'])->whereUuid('paper')->middleware('throttle:30,1,exams')->name('copies');

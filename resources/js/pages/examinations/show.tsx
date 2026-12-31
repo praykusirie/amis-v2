@@ -4,21 +4,39 @@ import { PlanningText } from '@/components/planning-text';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, useForm } from '@inertiajs/react';
-import { Download, FileText, Save } from 'lucide-react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Check, Download, FileText, Save, Upload, X } from 'lucide-react';
+import { useState } from 'react';
+import { DecisionDialog, type Decision } from './decision-dialog';
 import { NeededBy, PaperStatusPill, type PaperRow } from './status';
 
 interface Props {
-    paper: PaperRow & { instructions: string | null; file_name: string; size_kb: number; submitted_by: string | null };
+    paper: PaperRow & {
+        instructions: string | null;
+        file_name: string;
+        size_kb: number;
+        submitted_by: string | null;
+        comment: string | null;
+        reviewed_by: string | null;
+        reviewed_at: string | null;
+        replaces: string | null;
+        replaced_by: string | null;
+    };
+    can_review: boolean;
+    can_resubmit: boolean;
+    /** The person came as a reviewer, so "back" is their queue. */
+    from_review: boolean;
     can_change_copies: boolean;
     max_copies: number;
     downloads: { name: string; at: string }[] | null;
 }
 
-export default function ExamShow({ paper, can_change_copies, max_copies, downloads }: Props) {
+export default function ExamShow({ paper, can_change_copies, can_review, can_resubmit, from_review, max_copies, downloads }: Props) {
+    const [decision, setDecision] = useState<Decision | null>(null);
+    const errors = usePage().props.errors as Record<string, string>;
     const form = useForm({ copies_required: String(paper.copies) });
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Exam papers', href: '/exams' },
+        from_review ? { title: 'Review papers', href: '/exams/review' } : { title: 'Exam papers', href: '/exams' },
         { title: paper.title, href: '#' },
     ];
 
@@ -30,14 +48,45 @@ export default function ExamShow({ paper, can_change_copies, max_copies, downloa
                     title={paper.title}
                     description={`${paper.class}, ${paper.subject}. Sent by ${paper.submitted_by ?? 'a teacher'}.`}
                     action={
-                        <Button asChild className="max-md:h-11">
-                            <a href={`/exams/${paper.uuid}/file`} download>
-                                <Download aria-hidden /> Download
-                            </a>
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                            <Button asChild variant="outline" className="max-md:h-11">
+                                <a href={`/exams/${paper.uuid}/file`} download>
+                                    <Download aria-hidden /> Download
+                                </a>
+                            </Button>
+                            {can_review && (
+                                <>
+                                    <Button
+                                        variant="outline"
+                                        className="max-md:h-11"
+                                        onClick={() => setDecision({ url: `/exams/${paper.uuid}/review`, decision: 'rejected', name: paper.title })}
+                                    >
+                                        <X aria-hidden /> Reject
+                                    </Button>
+                                    <Button
+                                        className="max-md:h-11"
+                                        onClick={() => setDecision({ url: `/exams/${paper.uuid}/review`, decision: 'approved', name: paper.title })}
+                                    >
+                                        <Check aria-hidden /> Approve
+                                    </Button>
+                                </>
+                            )}
+                            {can_resubmit && (
+                                <Button asChild className="max-md:h-11">
+                                    <Link href={`/exams/${paper.uuid}/resubmit`}>
+                                        <Upload aria-hidden /> Send again
+                                    </Link>
+                                </Button>
+                            )}
+                        </div>
                     }
                 />
 
+                {errors.comment && (
+                    <p role="alert" className="text-destructive mb-4 text-sm">
+                        {errors.comment}
+                    </p>
+                )}
                 <div className="bg-card space-y-4 rounded-xl border p-5">
                     <div className="flex flex-wrap items-center gap-2 text-sm">
                         <PaperStatusPill status={paper.status} />
@@ -45,6 +94,29 @@ export default function ExamShow({ paper, can_change_copies, max_copies, downloa
                         <span>Needed by</span>
                         <NeededBy date={paper.needed_by} past={paper.past_needed_by} />
                     </div>
+                    {paper.reviewed_by && (
+                        <div className="text-sm">
+                            <h2 className="mb-1 font-semibold">Review</h2>
+                            <p className="text-muted-foreground">
+                                {paper.reviewed_by}, {paper.reviewed_at}
+                            </p>
+                            {paper.comment && <p className="whitespace-pre-line">{paper.comment}</p>}
+                        </div>
+                    )}
+                    {(paper.replaces || paper.replaced_by) && (
+                        <p className="flex flex-wrap gap-4 text-sm">
+                            {paper.replaces && (
+                                <Link href={`/exams/${paper.replaces}`} className="underline">
+                                    Earlier version
+                                </Link>
+                            )}
+                            {paper.replaced_by && (
+                                <Link href={`/exams/${paper.replaced_by}`} className="underline">
+                                    Newer version
+                                </Link>
+                            )}
+                        </p>
+                    )}
                     <p className="flex items-center gap-2 text-sm">
                         <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
                         <span className="min-w-0 truncate">{paper.file_name}</span>
@@ -97,6 +169,8 @@ export default function ExamShow({ paper, can_change_copies, max_copies, downloa
                         )}
                     </div>
                 )}
+
+                <DecisionDialog decision={decision} onClose={() => setDecision(null)} field="comment" label="Comment" />
             </div>
         </AppLayout>
     );

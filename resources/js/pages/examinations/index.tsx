@@ -19,6 +19,8 @@ export interface OpenWindow {
     section: string;
     closes: string;
     countdown: string;
+    /** Null for an open window; the class:subject keys an excuse covers for a closed one. */
+    only: string[] | null;
 }
 
 interface Props {
@@ -49,11 +51,18 @@ export default function ExamIndex({ papers, counts, filters, windows }: Props) {
                     title="Exam papers"
                     description="Send a paper for review and follow it to printing."
                     action={
-                        <Button asChild className="max-md:h-11">
-                            <Link href="/exams/create">
-                                <Plus aria-hidden /> Submit a paper
-                            </Link>
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                            <Button asChild variant="outline" className="max-md:h-11">
+                                <Link href="/exams/excuses">
+                                    <Clock aria-hidden /> Late requests
+                                </Link>
+                            </Button>
+                            <Button asChild className="max-md:h-11">
+                                <Link href="/exams/create">
+                                    <Plus aria-hidden /> Submit a paper
+                                </Link>
+                            </Button>
+                        </div>
                     }
                 />
 

@@ -41,6 +41,12 @@ final class ExamAccess
         return $user->sections()->pluck('sections.id')->map(fn ($id) => (int) $id)->all();
     }
 
+    /** A reviewer of the section, or an admin. */
+    public static function reviewsSection(User $user, int $sectionId): bool
+    {
+        return self::isAdmin($user) || ($user->can('examinations.review') && in_array($sectionId, self::sectionIds($user), true));
+    }
+
     /** The submitter; an admin; a reviewer (exams) or a print coordinator (approved and printed only) of the class's section. */
     public static function canSee(User $user, ExaminationSubmission $paper): bool
     {

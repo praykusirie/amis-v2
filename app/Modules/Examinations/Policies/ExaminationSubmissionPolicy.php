@@ -31,6 +31,30 @@ class ExaminationSubmissionPolicy
         return $user->can('examinations.review') || $user->can('examinations.print') ? Response::denyAsNotFound() : Response::deny();
     }
 
+    public function viewReviewQueue(User $user): bool
+    {
+        return $user->is_active && $user->can('examinations.review');
+    }
+
+    /** A reviewer of the section or an admin, never for their own paper. */
+    public function review(User $user, ExaminationSubmission $paper): Response
+    {
+        if (! $this->viewReviewQueue($user)) {
+            return Response::deny();
+        }
+        if (! ExamAccess::reviewsSection($user, $paper->sectionId())) {
+            return Response::denyAsNotFound();
+        }
+
+        return $paper->submitted_by === $user->id ? Response::deny('You cannot review your own paper.') : Response::allow();
+    }
+
+    /** Sending a rejected paper again: the submitter, while they still teach that class and subject. */
+    public function resubmit(User $user, ExaminationSubmission $paper): bool
+    {
+        return $paper->submitted_by === $user->id && ExamAccess::canSubmit($user, $paper->schoolClass, $paper->subject);
+    }
+
     public function download(User $user, ExaminationSubmission $paper): Response
     {
         return $this->view($user, $paper);
