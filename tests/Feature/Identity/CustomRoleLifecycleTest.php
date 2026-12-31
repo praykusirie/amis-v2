@@ -285,6 +285,36 @@ class CustomRoleLifecycleTest extends TestCase
         $this->assertSame(10, $event->before_json['rank']);
     }
 
+    public function test_raising_a_role_with_holders_from_staff_to_leader_is_audited_with_both_ranks(): void
+    {
+        $admin = $this->staff('admin');
+        $this->createRole($admin)->assertSessionHasNoErrors();
+        $holder = $this->staff('accountant');
+        $holder->assignRole('librarian');
+
+        $this->updateRole($admin, 'librarian', ['level' => 'leader', 'description' => 'A private note that must stay out of the audit log'])->assertSessionHasNoErrors();
+
+        $event = AuditEvent::where('action', 'role.updated')->sole();
+        $this->assertSame(10, $event->before_json['rank']);
+        $this->assertSame(30, $event->after_json['rank']);
+        $this->assertTrue($event->after_json['description_changed']);
+        $this->assertStringNotContainsString('private note', json_encode([$event->before_json, $event->after_json]));
+        $this->assertSame(30, app(RoleLadder::class)->rankOfUser($holder->fresh()));
+    }
+
+    public function test_one_admin_may_edit_a_custom_role_another_admin_made_but_never_one_at_or_above_their_level(): void
+    {
+        $this->createRole($this->staff('admin'))->assertSessionHasNoErrors();
+        $this->updateRole($this->staff('admin'), 'librarian', ['label' => 'Library Lead'])->assertSessionHasNoErrors();
+
+        $high = Role::create(['name' => 'odd_high_role']);
+        RoleSetting::factory()->create(['role_id' => $high->id, 'label' => 'Odd high role', 'label_key' => 'odd high role', 'rank' => 95, 'is_system' => false]);
+
+        $this->updateRole($this->staff('admin'), 'odd_high_role', ['label' => 'Changed'])->assertForbidden();
+        $this->deleteRole($this->staff('admin'), 'odd_high_role')->assertForbidden();
+        $this->assertSame('Odd high role', RoleSetting::where('role_id', $high->id)->value('label'));
+    }
+
     public function test_editing_with_a_stale_version_saves_nothing(): void
     {
         $admin = $this->staff('admin');

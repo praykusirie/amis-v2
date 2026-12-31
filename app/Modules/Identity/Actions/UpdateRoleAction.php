@@ -63,11 +63,12 @@ class UpdateRoleAction
 
             $was = [
                 'label' => $setting->label,
-                'description' => $setting->description,
                 'rank' => $setting->rank,
                 'managers_may_assign' => $setting->managers_may_assign,
                 'permissions' => $before,
             ];
+
+            $descriptionChanged = ($data['description'] ?? null) !== $setting->description;
 
             try {
                 $setting->update([
@@ -86,7 +87,7 @@ class UpdateRoleAction
             AuditService::log($actor, 'role.updated', Role::class, $role->id, $was, [
                 'role' => $role->name,
                 'label' => $label,
-                'description' => $setting->description,
+                'description_changed' => $descriptionChanged,
                 'rank' => $rank,
                 'managers_may_assign' => $flagged,
                 'permissions' => $after,
