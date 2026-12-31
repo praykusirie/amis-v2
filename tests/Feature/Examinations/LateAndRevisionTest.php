@@ -3,8 +3,10 @@
 namespace Tests\Feature\Examinations;
 
 use App\Models\User;
+use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Subject;
+use App\Modules\Core\Models\TeacherAssignment;
 use App\Modules\Examinations\Events\ExcuseDecided;
 use App\Modules\Examinations\Models\ExaminationExcuseRequest;
 use App\Modules\Examinations\Models\ExaminationSubmission;
@@ -269,5 +271,32 @@ class LateAndRevisionTest extends TestCase
         $this->actingAs($this->teacher)->get(route('exams.resubmit', $a))->assertInertia(fn (AssertableInertia $p) => $p->component('examinations/form')->where('resubmit.uuid', $a->uuid));
         $this->actingAs($this->reviewer)->get(route('exams.resubmit', $a))->assertForbidden();
         $this->actingAs($this->teacher)->call('POST', "/exams/{$a->uuid}/resubmit", [], [], [], ['CONTENT_LENGTH' => (string) (1024 ** 3 * 2)])->assertRedirect("/exams/{$a->uuid}/resubmit?too_large=1");
+    }
+
+    public function test_a_past_years_window_takes_no_late_request_and_no_resubmission(): void
+    {
+        $old = $this->windowFor('igcse', ['status' => 'closed', 'academic_year_id' => AcademicYear::factory()->create(['is_current' => false])->id]);
+
+        $this->ask(over: ['window_id' => $old->id])->assertSessionHasErrors('window_id');
+        $this->resubmit($this->rejected(['window_id' => $old->id]))->assertSessionHasErrors('window_id');
+
+        $this->assertSame([0, 1], [ExaminationExcuseRequest::count(), ExaminationSubmission::count()]);
+    }
+
+    public function test_office_roles_parents_and_a_teacher_who_lost_the_class_are_403(): void
+    {
+        $paper = $this->rejected();
+        $excuse = $this->excuseFor($this->window, $this->y10, $this->physics->id, $this->teacher->id);
+        foreach (['admission_officer', 'accountant', 'parent', 'print_coordinator'] as $role) {
+            $user = $this->makeUser($role, 'igcse');
+            $this->resubmit($paper, $user)->assertForbidden();
+            $this->answer($excuse, $user, 'approved')->assertForbidden();
+            $this->ask($user)->assertForbidden();
+            $this->actingAs($user)->get(route('exams.excuses.index'))->assertForbidden();
+        }
+        TeacherAssignment::where('user_id', $this->teacher->id)->delete();
+        $this->resubmit($paper)->assertForbidden();
+
+        $this->assertSame([1, 1, 'pending'], [ExaminationSubmission::count(), ExaminationExcuseRequest::count(), $excuse->fresh()->status]);
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Modules\Examinations\Actions;
 
 use App\Models\User;
+use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Subject;
 use App\Modules\Core\Services\AuditService;
@@ -26,7 +27,8 @@ class RequestExcuseAction
         return DB::transaction(function () use ($actor, $data, $class, $subject): ExaminationExcuseRequest {
             // The window lock also stops two identical requests arriving together.
             $window = ExaminationWindow::whereKey($data['window_id'])->lockForUpdate()->first();
-            if ($window === null || $window->section_id !== $class->yearGroup->section_id || $subject->section_id !== $window->section_id || $window->state() !== 'closed') {
+            if ($window === null || $window->section_id !== $class->yearGroup->section_id || $subject->section_id !== $window->section_id || $window->state() !== 'closed'
+                || $window->academic_year_id !== (int) AcademicYear::where('is_current', true)->value('id')) {
                 throw new ExamException('An excuse can be asked for a closed window of this class only.', 'window_id');
             }
             $key = ['teacher_id' => $actor->id, 'window_id' => $window->id, 'class_id' => $class->id, 'subject_id' => $subject->id];

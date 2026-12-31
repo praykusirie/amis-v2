@@ -3,6 +3,7 @@
 namespace App\Modules\Examinations\Actions;
 
 use App\Models\User;
+use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Subject;
 use App\Modules\Core\Services\AuditService;
@@ -110,7 +111,9 @@ class SubmitPaperAction
     private function excuseFor(User $actor, ExaminationWindow $window, SchoolClass $class, Subject $subject, ?ExaminationSubmission $parent): ?ExaminationExcuseRequest
     {
         $closed = $window->state() === 'closed';
-        if ($closed && $parent !== null && $this->startedInTime($parent)) {
+        // Last year's window takes no more papers, even as a resubmission.
+        $thisYear = $window->academic_year_id === (int) AcademicYear::where('is_current', true)->value('id');
+        if ($closed && $thisYear && $parent !== null && $this->startedInTime($parent)) {
             return null;
         }
         $excuse = $closed ? ExaminationExcuseRequest::where(['teacher_id' => $actor->id, 'window_id' => $window->id, 'class_id' => $class->id, 'subject_id' => $subject->id])
