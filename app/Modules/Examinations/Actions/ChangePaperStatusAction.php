@@ -55,6 +55,7 @@ class ChangePaperStatusAction
      */
     public function markPrinted(User $actor, array $copies): int
     {
+        $copies = array_change_key_case($copies); // the database matches ids in any case
         $papers = ExaminationSubmission::whereIn('uuid', array_keys($copies))->get();
         foreach ($papers as $paper) {
             Gate::forUser($actor)->authorize('print', $paper);
@@ -69,7 +70,7 @@ class ChangePaperStatusAction
                     throw new ExamException("\"{$job->title}\" was already printed by ".($job->printer->name ?? 'someone').'.', 'print');
                 }
                 if (! in_array('printed', self::NEXT[$job->status] ?? [], true)) {
-                    throw new ExamException("\"{$job->title}\" is not waiting to print.", 'print');
+                    throw new ExamException('One of these jobs is not waiting to print.', 'print');
                 }
                 $from = $job->status;
                 $job->update([

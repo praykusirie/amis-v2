@@ -63,6 +63,7 @@ export default function PrintQueue({ papers, counts, sections, filters, max_copi
     // A selection never carries over to rows you can no longer see.
     useEffect(() => setSelected([]), [filters.tab, filters.section, papers.current_page]);
 
+    const problem = errors.print ?? errors.copies_required ?? Object.entries(errors).find(([k]) => k.startsWith('items'))?.[1];
     const chosen = papers.data.filter((j) => selected.includes(j.uuid));
     const valid = (copies: string) => /^\d+$/.test(copies) && Number(copies) >= 1 && Number(copies) <= max_copies;
     const startMarking = (jobs: Job[]) => setMarking(jobs.map((job) => ({ job, copies: String(job.copies) })));
@@ -143,9 +144,9 @@ export default function PrintQueue({ papers, counts, sections, filters, max_copi
                     <StatCard label="Printed" value={counts.printed} icon={FileCheck2} tone="success" hint="Done" />
                 </div>
 
-                {(errors.print || errors.copies_required) && (
+                {problem && (
                     <p role="alert" className="text-destructive mb-4 text-sm">
-                        {errors.print ?? errors.copies_required}
+                        {problem}
                     </p>
                 )}
 
@@ -199,6 +200,7 @@ export default function PrintQueue({ papers, counts, sections, filters, max_copi
                                 {!waiting && (
                                     <p className="text-sm">
                                         Printed by {j.printed_by}, {j.printed_at}. Batch {j.batch}
+                                        {j.print_count > 1 && `. Printed ${j.print_count} times`}
                                     </p>
                                 )}
                             </div>
@@ -219,7 +221,7 @@ export default function PrintQueue({ papers, counts, sections, filters, max_copi
                     confirmLabel="Mark printed"
                     confirmDisabled={marking.some((m) => !valid(m.copies))}
                     onConfirm={() =>
-                        send('post', '/exams/print', { items: marking.map((m) => ({ uuid: m.job.uuid, copies_printed: m.copies })) }, () =>
+                        send('post', '/exams/print', { items: marking.map((m) => ({ uuid: m.job.uuid, copies_printed: Number(m.copies) })) }, () =>
                             setSelected([]),
                         )
                     }
@@ -247,7 +249,7 @@ export default function PrintQueue({ papers, counts, sections, filters, max_copi
                     description="The number the coordinator is asked to print."
                     confirmLabel="Save copies"
                     confirmDisabled={!editing || !valid(editing.copies)}
-                    onConfirm={() => send('put', `/exams/${editing!.job.uuid}/print-copies`, { copies_required: editing!.copies })}
+                    onConfirm={() => send('put', `/exams/${editing!.job.uuid}/print-copies`, { copies_required: Number(editing!.copies) })}
                 >
                     <TextField
                         id="copies_required"

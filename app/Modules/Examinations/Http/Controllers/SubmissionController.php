@@ -148,7 +148,7 @@ class SubmissionController extends Controller
         if ($paper->submitted_by === $user->id && $user->can('viewAny', ExaminationSubmission::class)) {
             return $paper->document_type === 'exam' ? ['title' => 'Exam papers', 'href' => '/exams'] : ['title' => 'Print worksheets', 'href' => '/exams/worksheets'];
         }
-        if ($paper->status === 'submitted' || ! $user->can('viewPrintQueue', ExaminationSubmission::class)) {
+        if (! in_array($paper->status, ['approved', 'printed'], true) || ! $user->can('viewPrintQueue', ExaminationSubmission::class)) {
             return ['title' => 'Review papers', 'href' => '/exams/review'];
         }
 
@@ -166,7 +166,7 @@ class SubmissionController extends Controller
     {
         return [
             'uuid' => $p->uuid, 'title' => $p->title, 'type' => $p->document_type, 'status' => $p->status,
-            'class' => $p->schoolClass->display_name, 'subject' => $p->subject->name, 'copies' => $p->copies_required,
+            'class' => $p->schoolClass->display_name, 'subject' => $p->subject->name, 'copies' => $p->copies_required, 'copies_printed' => $p->copies_printed,
             'needed_by' => $p->needed_by->toDateString(),
             'past_needed_by' => $p->status !== 'printed' && $p->needed_by->toDateString() < Carbon::now(ExaminationWindow::TZ)->toDateString(),
         ];

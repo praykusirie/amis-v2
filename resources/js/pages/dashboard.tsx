@@ -58,6 +58,11 @@ export default function Dashboard({
                         <HomeCards cards={[...(attendance_cards ?? []), ...(print_cards ?? [])]} />
                     </Deferred>
                 )}
+                {(kind === 'teacher' || kind === 'leader') && !!print_cards?.length && (
+                    <div className="mt-6">
+                        <HomeCards cards={print_cards} />
+                    </div>
+                )}
             </div>
         </AppLayout>
     );

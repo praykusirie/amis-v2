@@ -27,7 +27,7 @@ class PrintController extends Controller
 {
     use AuthorizesRequests;
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
         $this->authorize('viewPrintQueue', ExaminationSubmission::class);
         $user = $request->user();
@@ -39,8 +39,14 @@ class PrintController extends Controller
             ->with(['schoolClass.yearGroup', 'subject:id,name', 'printer:id,name']);
         $status === 'printed' ? $jobs->latest('printed_at')->latest('id') : $jobs->orderBy('needed_by')->orderBy('id');
 
+        $papers = $jobs->paginate(50)->withQueryString();
+        // Printing the last job on a page would otherwise show "nothing to print" while earlier pages still wait.
+        if ($papers->currentPage() > $papers->lastPage()) {
+            return redirect()->to($papers->url($papers->lastPage()));
+        }
+
         return Inertia::render('examinations/print', [
-            'papers' => $jobs->paginate(50)->withQueryString()->through(fn (ExaminationSubmission $p) => [
+            'papers' => $papers->through(fn (ExaminationSubmission $p) => [
                 'uuid' => $p->uuid, 'title' => $p->title, 'type' => $p->document_type, 'class' => $p->schoolClass->display_name, 'subject' => $p->subject->name,
                 'copies' => $p->copies_required, 'copies_printed' => $p->copies_printed, 'needed_by' => $p->needed_by->toDateString(),
                 'past_needed_by' => $p->status === 'approved' && $p->needed_by->toDateString() < $today, 'instructions' => $p->printing_instructions,

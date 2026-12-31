@@ -67,7 +67,7 @@ final class ExamAccess
     /** The submitter, an admin, or the section's reviewer (exams): they see the review. A print coordinator sees only what printing needs. */
     public static function seesReview(User $user, ExaminationSubmission $paper): bool
     {
-        return $paper->submitted_by === $user->id || self::isAdmin($user)
+        return ($paper->submitted_by === $user->id && $user->can('examinations.submit')) || self::isAdmin($user)
             || ($paper->document_type === 'exam' && self::reviewsSection($user, $paper->sectionId()));
     }
 

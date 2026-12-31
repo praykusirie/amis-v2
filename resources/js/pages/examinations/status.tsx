@@ -10,6 +10,7 @@ export interface PaperRow {
     class: string;
     subject: string;
     copies: number;
+    copies_printed?: number | null;
     needed_by: string;
     past_needed_by: boolean;
 }

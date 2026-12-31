@@ -206,6 +206,58 @@ class PrintQueueTest extends TestCase
         $this->actingAs($reviewer)->get(route('exams.show', $paper))->assertInertia(fn (AssertableInertia $p) => $p->where('paper.comment', 'Zebra remark'));
     }
 
+    public function test_a_former_teacher_now_coordinator_does_not_read_their_old_review(): void
+    {
+        $paper = $this->job(['submitted_by' => $this->secondary->id, 'reviewer_comment' => 'Zebra remark']);
+
+        $this->actingAs($this->secondary)->get(route('exams.show', $paper))->assertInertia(fn (AssertableInertia $p) => $p->where('paper.comment', null));
+    }
+
+    public function test_the_downloaded_name_does_not_tell_a_coordinator_who_sent_it(): void
+    {
+        $paper = $this->job(['original_filename' => 'Zebra Teacher final.pdf']);
+
+        $coordinator = $this->actingAs($this->secondary)->get(route('exams.download', $paper))->assertOk()->headers->get('content-disposition');
+        $this->assertStringNotContainsString('Zebra', (string) $coordinator);
+        $own = $this->actingAs($this->teacher)->get(route('exams.download', $paper))->assertOk()->headers->get('content-disposition');
+        $this->assertStringContainsString('Zebra', (string) $own);
+    }
+
+    public function test_an_upper_case_job_id_is_marked_not_crashed(): void
+    {
+        $paper = $this->job();
+
+        $this->actingAs($this->secondary)->post(route('exams.print.mark'), ['items' => [['uuid' => strtoupper($paper->uuid), 'copies_printed' => 4]]])->assertSessionHasNoErrors();
+        $this->assertSame(['printed', 4], [$paper->fresh()->status, $paper->fresh()->copies_printed]);
+    }
+
+    public function test_a_page_past_the_end_goes_back_to_the_last_one(): void
+    {
+        $this->job();
+
+        $this->actingAs($this->secondary)->get(route('exams.print', ['page' => 2]))->assertRedirect(route('exams.print', ['page' => 1]));
+    }
+
+    public function test_back_leads_to_the_queue_only_for_jobs_that_can_be_in_it_and_both_copy_numbers_show(): void
+    {
+        $admin = $this->makeUser('admin');
+        $rejected = $this->job(['status' => 'rejected']);
+        $printed = $this->job(['status' => 'printed', 'copies_printed' => 8]);
+
+        $this->actingAs($admin)->get(route('exams.show', $rejected))->assertInertia(fn (AssertableInertia $p) => $p->where('back.href', '/exams/review'));
+        $this->actingAs($admin)->get(route('exams.show', $printed))->assertInertia(fn (AssertableInertia $p) => $p
+            ->where('back.href', '/exams/print')->where('paper.copies', 10)->where('paper.copies_printed', 8));
+    }
+
+    public function test_a_coordinator_who_also_teaches_still_gets_the_print_cards(): void
+    {
+        $this->job();
+        $this->secondary->assignRole('subject_teacher');
+
+        $this->actingAs($this->secondary)->get('/dashboard')->assertInertia(fn (AssertableInertia $p) => $p->where('kind', 'teacher')
+            ->loadDeferredProps('printing', fn (AssertableInertia $d) => $d->where('print_cards.0.value', '1')));
+    }
+
     public function test_the_home_page_and_menu_show_the_coordinator_their_queue(): void
     {
         $this->job(['needed_by' => now()->subDays(2)->toDateString()]);

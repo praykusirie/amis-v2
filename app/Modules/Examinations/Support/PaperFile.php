@@ -23,6 +23,7 @@ final class PaperFile
         $path = "exams/{$yearId}/{$uuid}/".Str::uuid().".{$ext}";
         // The disk does not throw, so a failed write must be checked or a paper with no file would be saved.
         if (! Storage::disk('private')->put($path, (string) file_get_contents((string) $file->getRealPath()))) {
+            Storage::disk('private')->delete($path); // what a full disk left behind
             throw new ExamException('The file could not be saved. Try again.', 'file');
         }
 

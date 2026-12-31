@@ -88,7 +88,7 @@ export default function ExamShow({ paper, can_change_copies, can_review, can_res
                 <div className="bg-card space-y-4 rounded-xl border p-5">
                     <div className="flex flex-wrap items-center gap-2 text-sm">
                         <PaperStatusPill status={paper.status} />
-                        <span>{paper.copies} copies</span>
+                        <span>{paper.copies_printed ? `${paper.copies_printed} of ${paper.copies} copies printed` : `${paper.copies} copies`}</span>
                         <span>Needed by</span>
                         <NeededBy date={paper.needed_by} past={paper.past_needed_by} />
                     </div>
