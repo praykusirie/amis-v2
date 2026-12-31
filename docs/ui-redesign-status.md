@@ -234,3 +234,6 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 
 ## 2026-12-31: exam papers and submission windows (Phase 6a)
 - New pages use the shared list, form and status patterns: Exam papers (number cards, open windows with countdown, quick chips, table), Submit a paper, one paper, Exam windows. No new shared component.
+
+## 2026-12-31: sidebar current-page look (option C)
+- The page you are on now shows as a pale red box with a red icon and text, plus a 3 px red bar on the sidebar edge (`NavIcon`, `ActiveBar`, `MENU_BUTTON_CLASS` in `components/nav-main.tsx`). The old red tile was cut by the folded menu's rounded edge (28 px tile in a 32 px button with padding). Folded menu: each item is a full 40 px centered box, the icon rail is 3.5rem wide (was 3rem), the crest and user avatar are centered with the icons, labels and chevrons are hidden. The current link carries `aria-current="page"`. Parent items (none in the menu today) get the same look.

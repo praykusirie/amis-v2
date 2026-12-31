@@ -26,15 +26,30 @@ function readStoredGroups(): Record<string, boolean> {
     }
 }
 
-/** Icon in a small rounded tile: visible at rest, brand red when its page is active. */
+/** Icon in a small rounded tile: visible at rest; red icon (tile fades into the tinted row) when its page is active. */
 export function NavIcon({ icon: Icon }: { icon: LucideIcon }) {
     return (
         <span
             aria-hidden="true"
-            className="bg-muted text-foreground/80 peer-data-[active=true]/menu-button:bg-primary [[data-active=true]>&]:bg-primary [[data-active=true]>&]:text-primary-foreground flex size-7 shrink-0 items-center justify-center rounded-lg group-data-[collapsible=icon]:bg-transparent"
+            className="bg-muted text-foreground/80 [[data-active=true]>&]:text-primary peer-data-[active=true]/menu-button:text-primary flex size-7 shrink-0 items-center justify-center rounded-lg group-data-[collapsible=icon]:bg-transparent peer-data-[active=true]/menu-button:bg-transparent [[data-active=true]>&]:bg-transparent"
         >
             <Icon className="size-4" />
         </span>
+    );
+}
+
+/** Classes shared by every top-level menu button: a full 40 px centered box when the menu is folded, tinted when active. */
+const MENU_BUTTON_CLASS =
+    'data-[active=true]:bg-primary/10 data-[active=true]:text-primary group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:[&>span:not(:first-child)]:hidden group-data-[collapsible=icon]:[&>svg]:hidden';
+
+/** The 3 px red bar on the sidebar edge beside the current page (outside the button, so its rounded edge cannot cut it). */
+function ActiveBar({ active }: { active: boolean }) {
+    if (!active) return null;
+    return (
+        <span
+            aria-hidden="true"
+            className="bg-primary pointer-events-none absolute top-1.5 -left-2 h-5 w-[3px] rounded-r-full group-data-[collapsible=icon]:top-2.5"
+        />
     );
 }
 
@@ -77,8 +92,9 @@ function NavLeafItem({ item, inSubMenu = false }: { item: AppNavItem; inSubMenu?
 
     return (
         <SidebarMenuItem key={item.routeName}>
-            <SidebarMenuButton asChild isActive={active} tooltip={item.title}>
-                <Link href={route(item.routeName)} prefetch onClick={foldMenu}>
+            <ActiveBar active={active} />
+            <SidebarMenuButton asChild isActive={active} tooltip={item.title} className={MENU_BUTTON_CLASS}>
+                <Link href={route(item.routeName)} prefetch onClick={foldMenu} aria-current={active ? 'page' : undefined}>
                     <NavIcon icon={item.icon} />
                     <span>{item.title}</span>
                 </Link>
@@ -94,11 +110,13 @@ function NavParentItem({ item }: { item: AppNavItem }) {
 
     return (
         <SidebarMenuItem>
+            <ActiveBar active={active} />
             <Collapsible open={open} onOpenChange={setOpen} className="group/collapsible">
                 <CollapsibleTrigger asChild>
                     <SidebarMenuButton
                         tooltip={item.title}
                         isActive={active}
+                        className={MENU_BUTTON_CLASS}
                         onClick={() => {
                             // In the narrow rail the sub-pages are hidden, so a click on the parent opens the menu.
                             if (state === 'collapsed' && !isMobile) setSidebarOpen(true);
