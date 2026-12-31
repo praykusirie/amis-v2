@@ -8,6 +8,9 @@ use App\Modules\Core\Models\Subject;
 use App\Modules\Core\Support\AllowedNavigation;
 use App\Modules\Examinations\Events\PaperPrinted;
 use App\Modules\Examinations\Models\ExaminationSubmission;
+use App\Modules\Imports\Jobs\CommitStaffImportJob;
+use App\Modules\Imports\Jobs\ValidateStaffImportJob;
+use App\Modules\Imports\Models\Import;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -236,6 +239,37 @@ class PrintQueueTest extends TestCase
         $this->job();
 
         $this->actingAs($this->secondary)->get(route('exams.print', ['page' => 2]))->assertRedirect(route('exams.print', ['page' => 1]));
+    }
+
+    public function test_the_message_survives_the_step_back_to_the_last_page(): void
+    {
+        $paper = $this->job();
+        $page = route('exams.print', ['page' => 2]);
+        $send = fn () => $this->actingAs($this->secondary)->from($page)->followingRedirects()->post(route('exams.print.mark'), [
+            'items' => [['uuid' => $paper->uuid, 'copies_printed' => 10]],
+        ]);
+
+        $send()->assertInertia(fn (AssertableInertia $p) => $p->where('flash.message', 'Marked as printed.'));
+        $send()->assertInertia(fn (AssertableInertia $p) => $p->where('errors.print', "\"{$paper->title}\" was already printed by {$this->secondary->name}."));
+    }
+
+    /** The owner's way to give the secondary coordinator the primary sections: a staff import that lists every section. */
+    public function test_a_staff_import_listing_every_section_gives_a_coordinator_both(): void
+    {
+        Storage::disk('private')->put('imports/staff.csv', "email,sections\n{$this->primary->email},\"primary;igcse\"\n");
+        $admin = $this->makeUser('admin');
+        $import = Import::factory()->create([
+            'type' => 'staff', 'user_id' => $admin->id, 'stored_path' => 'imports/staff.csv',
+            'options' => ['send_now' => false, 'update_roles' => true, 'reason' => 'Coordinator covers both'],
+        ]);
+
+        (new ValidateStaffImportJob($import->id, $admin->id))->handle();
+        (new CommitStaffImportJob($import->id, $admin->id))->handle();
+
+        $this->assertEqualsCanonicalizing(['primary', 'igcse'], $this->primary->sections()->pluck('code')->all());
+        $this->assertTrue($this->primary->fresh()->hasRole('print_coordinator'));
+        $this->assertSame([$this->primary->name, true], [$this->primary->fresh()->name, $this->primary->fresh()->is_active]);
+        $this->actingAs($this->primary->fresh())->get(route('exams.show', $this->job()))->assertOk();
     }
 
     public function test_back_leads_to_the_queue_only_for_jobs_that_can_be_in_it_and_both_copy_numbers_show(): void

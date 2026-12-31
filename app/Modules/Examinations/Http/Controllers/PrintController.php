@@ -42,6 +42,8 @@ class PrintController extends Controller
         $papers = $jobs->paginate(50)->withQueryString();
         // Printing the last job on a page would otherwise show "nothing to print" while earlier pages still wait.
         if ($papers->currentPage() > $papers->lastPage()) {
+            $request->session()->reflash(); // the message from the action that emptied the page has one more hop to make
+
             return redirect()->to($papers->url($papers->lastPage()));
         }
 
