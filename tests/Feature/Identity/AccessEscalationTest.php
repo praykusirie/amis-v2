@@ -16,6 +16,7 @@ use App\Modules\Identity\Actions\RevokePermissionAction;
 use App\Modules\Identity\Services\EffectivePermissionService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\SectionSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -66,7 +67,7 @@ class AccessEscalationTest extends TestCase
 
         $this->confirmed($this->staff('admin'))
             ->post(route('identity.user-permissions.reset', $restricted), $this->body($restricted))
-            ->assertSessionHasErrors('permission');
+            ->assertForbidden(); // only super_admin touches another admin (delegated roles, option B)
 
         $this->assertFalse($restricted->fresh()->can('permissions.user.manage'));
     }
@@ -81,7 +82,7 @@ class AccessEscalationTest extends TestCase
 
         $this->confirmed($actor)
             ->post(route('identity.user-permissions.reset', $target), $this->body($target))
-            ->assertSessionHasErrors('permission');
+            ->assertForbidden(); // only super_admin touches another admin (delegated roles, option B)
 
         $this->assertFalse($target->fresh()->can('sms.send'));
     }
@@ -95,7 +96,7 @@ class AccessEscalationTest extends TestCase
             ->assertForbidden();
         $this->post(route('identity.user-permissions.reset', $target), $this->body($target))->assertForbidden();
         $this->delete(route('identity.user-roles.remove', [$target, 'super_admin']), $this->body($target))
-            ->assertSessionHasErrors('role');
+            ->assertForbidden();
 
         $this->assertTrue($target->fresh()->hasRole('super_admin'));
     }
@@ -174,7 +175,7 @@ class AccessEscalationTest extends TestCase
 
         $this->actingAs($this->staff('admin'))
             ->post(route('identity.user-roles.assign', $target), [...$this->body($target), 'role' => 'Super_Admin'])
-            ->assertSessionHasErrors('role');
+            ->assertForbidden();
 
         $this->assertFalse($target->fresh()->hasRole('super_admin'));
     }
@@ -332,7 +333,7 @@ class AccessEscalationTest extends TestCase
     {
         $target = $this->staff('subject_teacher');
         $body = [...$this->body($target), 'role' => 'admin'];
-        $this->actingAs($this->staff('admin'));
+        $this->actingAs($this->staff('super_admin'));
 
         $this->post(route('identity.user-roles.assign', $target), $body)->assertRedirect(route('password.confirm'));
         $this->assertFalse($target->fresh()->hasRole('admin'));
@@ -355,7 +356,7 @@ class AccessEscalationTest extends TestCase
             try {
                 (new RevokePermissionAction)->execute($actor, $target, $permission, 'Reason long enough to pass');
                 $this->fail("{$permission} was revoked without the right to grant it.");
-            } catch (\InvalidArgumentException) {
+            } catch (\InvalidArgumentException|AuthorizationException) {
                 $this->assertTrue($target->fresh()->can($permission));
             }
         }

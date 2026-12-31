@@ -21,6 +21,8 @@ class RemoveRoleAction
     {
         DB::transaction(function () use ($actor, $target, $roleName, $reason, $version) {
             $locked = User::lockForUpdate()->findOrFail($target->id);
+            // The actor is read again here: a manager demoted or deactivated a moment ago must not finish the job.
+            $actor = User::findOrFail($actor->id);
             Gate::forUser($actor)->authorize('changeRole', [$locked, $roleName]);
             app(EffectivePermissionService::class)->assertCurrent($locked, $version);
 

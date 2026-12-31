@@ -26,8 +26,23 @@ return [
         'settings.manage',
     ],
 
-    // The only roles a section leader may assign or remove.
+    // Roles that carry the "managers may assign" flag by default (heads and deputies may hand them out and take them away).
+    // A role's flag lives in `role_settings`; an admin changes it. This list only seeds the built-in roles.
     'limited_assignable_roles' => ['homeroom_teacher', 'assistant_teacher', 'subject_teacher'],
+
+    // The manager ladder: a person may manage only people, and give only roles, of a LOWER rank than their own.
+    // Built-in roles only; a custom role is Staff (10) or Leader (30), never above a deputy. Rank is about who may manage whom,
+    // never about which classes or students anyone sees (that stays with sections and permissions).
+    'ladder' => [
+        'super_admin' => 100,
+        'admin' => 90,
+        'head_of_primary' => 70,
+        'head_of_secondary' => 70,
+        'deputy_lower_secondary' => 50,
+        'deputy_upper_secondary' => 50,
+        'parent' => 0,
+    ],
+    'ladder_default_rank' => 10,
 
     // Never a role default on any role except admin (design §5).
     'admin_floor' => ['deputy.all_classes', 'files.download', 'sms.center', 'sms.audit.all'],
