@@ -313,7 +313,7 @@ return [
         // staff and access
         'staff.index' => $any(['staff.view', 'staff.roles.assign_limited']),
         'staff.show' => $any(['staff.view', 'staff.roles.assign_limited']),
-        'staff.photo' => $any('staff.view'),
+        'staff.photo' => $any(['staff.view', 'staff.roles.assign_limited']),
         'staff.create' => $any('staff.manage'),
         'staff.store' => $any('staff.manage', ['body' => ['email' => '#uniq@example.test', 'role' => 'subject_teacher', 'section_ids' => ['@section.id']]]),
         'staff.edit' => $any('staff.manage'),

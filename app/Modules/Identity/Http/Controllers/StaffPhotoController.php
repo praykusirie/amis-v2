@@ -29,10 +29,17 @@ class StaffPhotoController extends Controller
         return $staff->staffProfile ?? (new StaffProfile)->forceFill(['user_id' => $staff->id])->setRelation('user', $staff);
     }
 
-    public function show(User $staff): Response
+    /**
+     * A section leader may see the photo of staff they can open in the limited staff view (the same people, so the avatar on
+     * that page loads); changing or removing a photo stays with staff.manage.
+     */
+    public function show(Request $request, User $staff): Response
     {
         $profile = $this->profileFor($staff);
-        $this->authorize('view', $profile);
+
+        if (! $request->user()->can('view', $profile)) {
+            $this->authorize('viewLimited', $staff);
+        }
 
         if (! $profile->exists) {
             abort(404);
