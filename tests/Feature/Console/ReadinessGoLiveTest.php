@@ -3,15 +3,20 @@
 namespace Tests\Feature\Console;
 
 use App\Models\User;
+use App\Modules\Assessment\Models\LevelTermScheme;
+use App\Modules\Assessment\Models\SchemeVersion;
 use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\CurrentLevelTerm;
 use App\Modules\Core\Models\SchoolClass;
 use App\Modules\Core\Models\Section;
 use App\Modules\Core\Models\Setting;
+use App\Modules\Core\Models\Term;
+use App\Modules\Core\Models\YearGroup;
 use App\Modules\Examinations\Models\ExaminationWindow;
 use App\Modules\Identity\Models\Guardian;
 use Database\Seeders\ReportingSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -32,6 +37,14 @@ class ReadinessGoLiveTest extends TestCase
         parent::setUp();
         $this->worldSetUp();
         Storage::fake('private');
+        // The factory dates are random: give the current term real ones, and one assessment scheme link per level.
+        Term::query()->update(['start_date' => $this->today()->subWeek()->toDateString(), 'end_date' => $this->today()->addMonths(2)->toDateString()]);
+        CurrentLevelTerm::all()->each(fn (CurrentLevelTerm $c) => LevelTermScheme::factory()->create(['level_term_id' => $c->level_term_id, 'year_group_id' => YearGroup::first()->id, 'scheme_version_id' => SchemeVersion::first()->id]));
+    }
+
+    private function today(): Carbon
+    {
+        return Carbon::now('Africa/Dar_es_Salaam')->startOfDay();
     }
 
     private function run_(): string
@@ -70,6 +83,37 @@ class ReadinessGoLiveTest extends TestCase
         $this->assertStringContainsString('FAIL  no current term set for primary', $out);
         $this->assertStringContainsString('FAIL  2 current academic years', $out);
         $this->artisan('readiness:go-live')->assertFailed();
+    }
+
+    public function test_a_current_term_that_is_over_or_closed_fails(): void
+    {
+        $this->assertStringContainsString('OK    secondary: current term Term 1', $this->run_());
+
+        Term::query()->update(['end_date' => $this->today()->subDay()->toDateString()]);
+        $out = $this->run_();
+        $this->assertStringContainsString('FAIL  primary: current term Term 1', $out);
+        $this->assertStringContainsString('switch to the new term', $out);
+
+        Term::query()->update(['end_date' => $this->today()->addMonth()->toDateString()]);
+        DB::table('level_terms')->where('level', 'secondary')->update(['status' => 'closed']);
+        $this->assertStringContainsString('FAIL  secondary: current term Term 1', $this->run_());
+    }
+
+    public function test_a_term_that_starts_tomorrow_is_fine_but_one_a_month_away_warns(): void
+    {
+        Term::query()->update(['start_date' => $this->today()->addDay()->toDateString()]);
+        $this->assertStringContainsString('OK    primary: current term Term 1', $this->run_());
+
+        Term::query()->update(['start_date' => $this->today()->addDays(30)->toDateString()]);
+        $this->assertStringContainsString('WARN  primary: current term Term 1', $this->run_());
+    }
+
+    public function test_a_current_term_without_assessment_scheme_links_fails(): void
+    {
+        $this->assertStringContainsString('OK    primary: 1 assessment scheme link(s)', $this->run_());
+        LevelTermScheme::query()->delete();
+
+        $this->assertStringContainsString('FAIL  primary: no assessment scheme linked', $this->run_());
     }
 
     public function test_classes_without_a_teacher_assignment_are_counted(): void

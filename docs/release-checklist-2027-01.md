@@ -10,19 +10,19 @@ Status of what is written here: read from the repo (migrations, seeders, config,
 
 1. **How the files get to the server** (section e.2). The existing deploy script (`deploy/post-deploy.sh`) is for the test site only: it refuses to run unless `APP_ENV=staging` and it can seed or wipe the database. It must never be used on the real site. A production deploy path does not exist yet. This list uses a manual upload.
 2. **The address** (section e.2): recommended, the same layout as the test site on a new subdomain you choose.
-3. **Real mail for password resets** (section d): `PORTAL_INVITE_EMAIL` stays `false`, so parents are activated by code. Staff who forget a password need a working mailer, or an admin to reset it for them. Decide which.
+3. **Real mail** (section d): `PORTAL_INVITE_EMAIL` stays `false`, so parents are activated by code. But a staff member's "set password" and "forgot password" links are **emails** (the Staff screen has "Resend set password"), and an admin cannot type a password for someone. With `MAIL_MAILER=log` no staff member can set or reset a password. Decide a real mailer before go-live (it is the existing mailer; the app never sends from local or test).
 4. **The files that are not in the database** (risk R3): pupil photos, logos, stamps and signatures live in `storage/app/private`. Copy that folder, or they are gone.
+5. **Switching to Term 2** (section f, step 4): it **closes and locks Term 1 and cannot be undone** from the screen. Do it only when Term 1 results are released and the cards are done.
 
-**Order of the evening** (each step is explained below):
+**Order of the evening** (one order, used everywhere below). The site is reachable early, behind the password box, so the smoke test can run over HTTPS before anyone else can see it:
 
-1. Backup and rehearsal (a, f.1).
-2. New empty database and the `.env` on the server (d, e.2).
-3. Files up, dump imported (e.2).
-4. `migrate --force`, permission sync, `optimize` (f).
-5. `php artisan readiness:go-live` until it prints no FAIL and you understand each WARN (f).
-6. Tick the role switches it names (c).
-7. Smoke test (g).
-8. Only then: point the address, switch on the cron jobs.
+1. Backup, then rehearsal on a scratch copy (a).
+2. New empty database, folder, symlink, `.env`, password box **on** (e.2).
+3. Files up, `storage/app/private` copied, dump imported (e.2).
+4. Commands: migrate, role seeder, term switch, optimize, `readiness:go-live` (f).
+5. Tick the role switches and sections it names, run readiness again (c).
+6. Smoke test through the password box, then clean up (g).
+7. Password box **off**, cron lines **on**, announce (e.2 step 10).
 
 ---
 
@@ -31,11 +31,28 @@ Status of what is written here: read from the repo (migrations, seeders, config,
 **Before anything changes**
 
 - Take a full dump of the real local database (structure and data, `utf8mb4`). Keep it somewhere that is not the machine that made it.
-- Verify it opens: create an empty **scratch** database on your own machine, import the dump there, and check three numbers against the source: count of `users`, `students` and `migrations` rows. Drop the scratch database afterwards.
+- Verify it opens: create an empty **scratch** database on your own machine (for example `amis_scratch`), import the dump there, and check three numbers against the source: count of `users`, `students` and `migrations` rows. **Keep it until the rehearsal below is done.**
 - Copy the `storage/app/private` folder (photos and report assets) to the same safe place.
 - Write down the `migrate:status` output (you already have it). Keep the `.env` of the local real setup, it holds the `APP_KEY` you will reuse (risk R2).
 
-**Rehearsal (strongly recommended, 20 minutes).** On the scratch database from above, run `php artisan migrate --force` and then `php artisan readiness:go-live`. If a migration fails here, it costs nothing. The four pending migrations (section b) have not yet run on a copy of your real data.
+**Rehearsal (strongly recommended, 20 minutes).** The four pending migrations (section b) have not yet run on a copy of your real data. Run them on the scratch copy. **Danger:** the app in your own folder reads the real database from its `.env`. These commands make it use the scratch one for this window only. In PowerShell, in the app folder, **one line at a time**:
+
+```
+php artisan config:clear
+$env:DB_DATABASE = 'amis_scratch'
+php artisan db:show
+```
+
+**STOP here unless `db:show` prints `amis_scratch` as the database.** If it shows anything else, close the window and start again. Only then:
+
+```
+php artisan migrate --force
+php artisan db:seed --class=RolesAndPermissionsSeeder --force
+php artisan readiness:go-live
+Remove-Item Env:DB_DATABASE
+```
+
+(The Term 2 switch is not part of the rehearsal.) Then drop `amis_scratch`. The database user must be allowed to use `amis_scratch`. If a migration fails here, it costs nothing and you know before Sunday.
 
 **The way back**
 
@@ -164,6 +181,8 @@ So there are two layers: the seeder adds what is new, and **you tick by hand** w
 | admin, both heads, both deputies | `examinations.windows.manage` | ON | Exam windows (Phase 6a) |
 | head_of_primary | `examinations.review` | ON | Primary reviews its own papers |
 | print_coordinator | `examinations.print`, `examinations.edit_copies` | ON | Print queue |
+| admin, both heads, both deputies | `reports.approve` | ON | Approve and publish report cards (deputies only inside their band) |
+| admin, both heads | `reports.templates.manage` | ON | Report card branding: logos, stamp, signatures, motto |
 | admin, both heads, both deputies | `attendance.daily.manage` | ON | **School closures** screen needs this |
 | admin, both heads, both deputies | `planning.view`, `planning.approve` | ON | Planning overview and approvals |
 | admin, both heads | `planning.manage` | ON | Deputies approve but do **not** write (owner) |
@@ -184,7 +203,10 @@ So there are two layers: the seeder adds what is new, and **you tick by hand** w
 | Review papers | `examinations.review` | admin, head_of_primary, exam_reviewer |
 | Print queue | `examinations.print` | admin, print_coordinator |
 | Exam windows | `examinations.windows.manage` | admin, heads, deputies |
+| Report card branding | `reports.templates.manage` | admin, heads |
 | School closures | `attendance.daily.manage` | admin, heads, deputies, homeroom and assistant teachers |
+
+Some items are also hidden by more than the permission (read from `AllowedNavigation`): Classes needs a leader role; School setup, Sections and Year groups are admin-only; Marks Entry, CPA, Skills, comments and absences need an assigned or homeroom class (leaders always see them); Exam papers and Print worksheets need at least one teaching assignment unless you are admin. So a teacher with the right switch and **no class assigned** sees a short menu. That is expected. School closures has no extra rule.
 
 A **parent-only** account sees none of the staff menu: the parent portal has its own fixed menu.
 
@@ -213,7 +235,7 @@ Set these in the server `.env`. Values are yours; none is written here.
 | `CACHE_STORE` | `database` | |
 | `QUEUE_CONNECTION` | `database` | **Required:** releasing results runs on the queue |
 | `FILESYSTEM_DISK` | `local` | |
-| `MAIL_MAILER` and the `MAIL_*` keys | decision (section 0, item 3) | With `log`, mail is **discarded**, so no password reset by email |
+| `MAIL_MAILER` and the `MAIL_*` keys | decision (section 0, item 3) | With `log`, mail is **discarded**: no staff set-password or forgot-password link arrives |
 | `PORTAL_INVITE_EMAIL` | `false` | Parents get an activation **code**; no invite email |
 | `RODSMS_ENABLED` | `false` | No SMS in this release |
 | `TRUSTED_PROXIES` | as the host requires | **to check** |
@@ -238,7 +260,7 @@ Set these in the server `.env`. Values are yours; none is written here.
 | `memory_limit` | at least **256M** | **to check** |
 | `max_execution_time` | at least **60** | **to check** |
 | Extensions | gd, zip, intl, mbstring, pdo_mysql, fileinfo, xml, curl, bcmath, Zend OPcache, openssl, tokenizer, ctype, dom | **to check** (`docs/deploy-test.md` 2.10) |
-| MariaDB | 10.6 or newer | **to check** |
+| MariaDB | CI tests on 10.11; the host version is unknown (older may refuse the dump or the generated columns) | **to check** |
 
 Check with the host's PHP: `php -r 'echo PHP_VERSION,"\n",ini_get("post_max_size"),"\n",ini_get("upload_max_filesize"),"\n",ini_get("memory_limit"),"\n";'` (or MultiPHP INI Editor). Below 25M/10M an upload fails; the app shows the real limit on the upload form and a clear message when a request is too big.
 
@@ -267,10 +289,22 @@ Based on `docs/deploy-test.md` (the test site) and what you told me about Habari
    - **Character set:** the dump must be `utf8mb4`. **Collation error:** if the import stops with "Unknown collation", the local MariaDB is newer than the host. Export again choosing a compatible collation, or ask the developer.
    - **Foreign keys:** a normal dump switches the checks off for the import. If the import stops at a foreign-key error, it is in the wrong order: re-export with "disable foreign key checks" on.
    - **Check:** the same three counts as the scratch copy (`users`, `students`, `migrations`).
-7. **Commands** (section f). Then the smoke test (section g).
-8. **Switch on** the cron lines last. **No demo data, no `.demo-pending` marker file** must exist in the app folder (`readiness:go-live` checks both).
+7. **Password box on from the first minute.** Put the same site password box as the test site (cPanel Directory Privacy, `docs/deploy-test.md` 1.11) on the address **before** the import, so nobody can reach a half-built site.
+8. **Commands, role switches, readiness** (sections f and c), then the **smoke test** (section g), all through the password box.
+9. **No demo data, no `.demo-pending` marker file** may exist in the app folder (`readiness:go-live` checks both).
+10. **Open:** remove the password box, **then** add the two cron lines (section e.1). Announce.
 
-**Switch off** (the emergency brake): remove the symlink in `public_html` (or rename it). The site is then unreachable and nothing else changes. Or put the whole site behind the Basic Auth gate again.
+**If the host has no terminal** (the test-site guide only mentions cron and File Manager, and SSH only "later"). Run the commands from a **one-off cron job**: in cPanel Cron Jobs, choose a single future minute (fill the minute, hour, day and month fields, so it fires once), with this line (replace `CPUSER` and `APPFOLDER`), then **delete the cron job straight after it ran**:
+
+```
+cd /home/CPUSER/APPFOLDER && ( /opt/cpanel/ea-php83/root/usr/bin/php artisan migrate --force; /opt/cpanel/ea-php83/root/usr/bin/php artisan db:seed --class=RolesAndPermissionsSeeder --force; /opt/cpanel/ea-php83/root/usr/bin/php artisan optimize; /opt/cpanel/ea-php83/root/usr/bin/php artisan readiness:go-live ) > storage/logs/golive.txt 2>&1
+```
+
+Open `storage/logs/golive.txt` in File Manager. The readiness lines in it are safe to paste into a chat. (The Term 2 switch is a screen, section f step 4.) Delete `golive.txt` afterwards.
+
+**Simplest fallback, no host commands at all:** do steps 2 to 4 of section f on a **local scratch copy** (the rehearsal in section a, including the role seeder), check the readiness output there, then dump **that** scratch copy and import it into the host database. The host then needs no artisan command except `optimize`, which can be a one-off cron too.
+
+**Switch off** (the emergency brake): remove the symlink in `public_html` (or rename it). The site is then unreachable and nothing else changes. Or put the password box back.
 
 ---
 
@@ -283,8 +317,11 @@ Run from the app folder on the server with the host's PHP (cPanel Terminal, SSH,
 | 1 | `php artisan migrate:status` | 66 `Ran`, 4 `Pending` |
 | 2 | `php artisan migrate --force` | 4 migrations, each `DONE` |
 | 3 | `php artisan db:seed --class=RolesAndPermissionsSeeder --force` | Prints the seeder name and `DONE`. Additive (section c). **Only this class.** |
-| 4 | `php artisan optimize:clear` then `php artisan optimize` | config, route and view caches built |
-| 5 | `php artisan readiness:go-live` | See below |
+| 4 | **Switch to Term 2** (a screen, not a command, see below) | Term 2 current for primary and secondary |
+| 5 | `php artisan optimize:clear` then `php artisan optimize` | config, route and view caches built |
+| 6 | `php artisan readiness:go-live` | See below |
+
+**Step 4, the Term 2 switch** (read from `SwitchCurrentTermAction`). It needs Term 2 to exist in the current academic year with the start date **Monday 4 January 2027**, and a level term for primary and for secondary (**to check** on the real data: the Academic years screen). Switching a level **closes and locks its current term** (Term 1 marks can then only be corrected through a timed edit window), opens Term 2 and makes it current. **It cannot be undone from the screen** (it refuses to go back to an earlier term). So do it only when Term 1 results are released and cards are done. It also creates the Term 2 assessment scheme links automatically from the year-group defaults; that part fails **quietly**, so the readiness command checks for the links. If it reports none, run `php artisan assessment:create-term-links` (safe to repeat) or link them on the Term Schemes screen. Until you switch, readiness will show the current term as over: that is the point of the check.
 
 **NEVER run on the real database:** `php artisan db:seed` without `--class`, `php artisan demo:seed`, `php artisan migrate:fresh`, `php artisan db:wipe`, `migrate:rollback`, `StagingAdminSeeder`. The demo seeder and `migrate:fresh` destroy or pollute real data.
 
@@ -293,7 +330,8 @@ Run from the app folder on the server with the host's PHP (cPanel Terminal, SSH,
 | Line | Expected on go-live | If not |
 |---|---|---|
 | all 70 migrations applied | OK | `FAIL`: run step 2 |
-| primary and secondary current term | OK, Term 2 from 2027-01-04 | `FAIL`: set the current term on the Terms screen |
+| primary and secondary current term | OK, Term 2 from 2027-01-04 (a start up to a week ahead is OK; later is `WARN`) | `FAIL` if the term is over, closed or missing: do step 4 |
+| assessment scheme links on the current term | OK, a count per level | `FAIL`: `php artisan assessment:create-term-links` |
 | one current academic year | OK | `FAIL` |
 | classes with no teacher assignment | 0 ideally | `WARN`: those classes have no teacher yet |
 | homeroom teachers with no subject | 0 | `WARN`: they can only view marks |
@@ -319,24 +357,25 @@ What the command **cannot** see: whether the marks and attendance data are right
 
 ## g) Day-one smoke test (after the migration, before opening)
 
-Use **one fake family made by staff** for the parent steps (a made-up name and a made-up phone number, never a real family). Nothing below changes real data except that fake family and one test post, which you withdraw at the end.
+Everything that **writes** uses **one fake pupil and one fake family**: made-up names, a made-up phone number, never a real person. You create them in step 3 and clean up in step 13. The other steps only read.
 
 | # | Do | Expect |
 |---|---|---|
 | 1 | Sign in as the super admin | Password, then the 2FA code, then the dashboard. (If 2FA fails for everyone: R2.) |
 | 2 | Open Classes, then one class page | The class list and a class with its pupils |
-| 3 | Sign in as a **teacher** (yours, or one you create for the test). Open Marks Entry, CPA Ratings, Attendance | Each opens only that teacher's classes; another teacher's class shows "not found" or nothing |
-| 4 | As that teacher: enter **one** mark and save, then **one** attendance mark | "Saved"; the value is there after a reload. Undo it, or do it on a test pupil. |
-| 5 | Report cards: preview one card for the current term | A PDF preview with the school name, motto and the right layout. It is **not** published. |
-| 6 | Planning overview (as a head or admin) | The class and subject list with counts; a teacher gets "403" |
-| 7 | As a teacher: Homework, post one with a small fake PDF | It appears in the list with "visible to N pupils" |
-| 8 | Parent Portal access: create the fake family, link one pupil, copy the activation code | The code is shown once |
-| 9 | In a private window, open the activation link and sign up as the parent | Lands on the portal Overview with only that child |
-| 10 | As the parent: open Homework, download the fake PDF | The file downloads. Try another child's number in the address bar: "not found". |
-| 11 | As the parent, try `/dashboard`, `/students` | Redirected to the portal, "403" |
-| 12 | Withdraw the test homework post. Sign out everywhere. | Signed out; the post is gone from the parent's view |
+| 3 | Students, New: add the fake pupil to one class (a class with a teacher you can sign in as). Add the fake family as that pupil's guardian. | The pupil is in the class list |
+| 4 | Sign in as that class's **teacher** (or assign yourself on the fake pupil's class). Open Marks Entry, CPA Ratings, Attendance | Each opens only that teacher's classes; another teacher's class shows "not found" or nothing |
+| 5 | As that teacher: enter **one** mark for the fake pupil and save, then **one** attendance mark for them | "Saved"; the value is there after a reload |
+| 6 | Report cards: preview one card (the fake pupil's, or any, current term) | A PDF preview with the school name, motto and the right layout. It is **not** published. |
+| 7 | Planning overview (as a head or admin) | The class and subject list with counts; a teacher gets "403" |
+| 8 | As the teacher: Homework, post one with a small fake PDF to the fake pupil's class | It appears in the list with "visible to N pupils" |
+| 9 | Parent portal access: find the fake family, issue an activation code | The code is shown once |
+| 10 | In a private window (through the password box), open the activation link and sign up as the parent | Lands on the portal Overview with only the fake pupil |
+| 11 | As the parent: open Homework, download the fake PDF; then try another pupil's number in the address bar | The file downloads; the other number says "not found" |
+| 12 | As the parent, try `/dashboard` and `/students` | Redirected to the portal, and "403" |
+| 13 | **Clean up:** as the teacher clear the fake mark and the fake attendance; withdraw the homework post; unlink the fake pupil from the fake family (Guardians screen); in Students mark the fake pupil **left**. Sign out everywhere. | The parent account can no longer see any child (the portal shows no pupil); the post is gone from the parent's view. The fake parent account itself stays; it has no data behind it. |
 
-Stop and use the way back (section a) if step 1 or 3 fails.
+Stop and use the way back (section a) if step 1 or 4 fails. Note: the fake pupil stays in the database as a "left" pupil (and the audit keeps the actions). That is the price of a real test; it is not shown to parents or in class lists.
 
 ---
 
@@ -364,7 +403,8 @@ Stop and use the way back (section a) if step 1 or 3 fails.
 | R4 | The test-site deploy script used on live | It requires `staging`, can seed or wipe | Do not use it. Manual upload (section e.2). A production deploy path is a separate, later change |
 | R5 | Import limits or collation on the host | The dump stops half-way | Import into the **new** database only; check the counts; section e.2 step 6 |
 | R6 | Queue cron missing | Results releases and exports wait forever | Both cron lines (section e.1); `readiness:go-live` shows failed jobs |
-| R7 | Mail discarded (`MAIL_MAILER=log`) | Staff password resets never arrive | Decide in section 0, item 3; admins can reset a staff password by hand |
+| R7 | Mail discarded (`MAIL_MAILER=log`) | Staff set-password and forgot-password links never arrive; an admin cannot type a password for anyone | Decide a real mailer (section 0, item 3) before go-live |
+| R13 | Term 2 switch cannot be undone from the screen | Term 1 is closed and locked; a wrong switch needs the developer | Do it only after Term 1 results are released (section f, step 4); the dump from section a is the way back |
 | R8 | Role switches not ticked | A head sees no Planning overview; a coordinator no print queue | The readiness output names each switch |
 | R9 | A parent-activation code guessed | Too many wrong guesses lock a code (known trade-off) | The code is single-use, expires, and is audited; an admin can issue a new one |
 | R10 | Open exam window on live | Review and print were only just built | `readiness:go-live` warns; keep windows closed until tried |

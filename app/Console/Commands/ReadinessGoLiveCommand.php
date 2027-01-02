@@ -7,6 +7,7 @@ use Database\Seeders\ReportingSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -24,11 +25,11 @@ class ReadinessGoLiveCommand extends Command
 
     /** role => permissions it must hold (the owner's by-hand switches; see docs/release-checklist-2027-01.md section c). */
     private const EXPECTED_ON = [
-        'admin' => ['roles.manage', 'examinations.windows.manage', 'staff.permissions.grant_below', 'attendance.daily.manage', 'planning.view', 'planning.manage', 'planning.approve', 'parents.manage'],
-        'head_of_primary' => ['examinations.windows.manage', 'examinations.review', 'staff.permissions.grant_below', 'attendance.daily.manage', 'planning.view', 'planning.manage', 'planning.approve', 'parents.manage'],
-        'head_of_secondary' => ['examinations.windows.manage', 'staff.permissions.grant_below', 'attendance.daily.manage', 'planning.view', 'planning.manage', 'planning.approve', 'parents.manage'],
-        'deputy_lower_secondary' => ['examinations.windows.manage', 'staff.permissions.grant_below', 'attendance.daily.manage', 'planning.view', 'planning.approve', 'parents.manage'],
-        'deputy_upper_secondary' => ['examinations.windows.manage', 'staff.permissions.grant_below', 'attendance.daily.manage', 'planning.view', 'planning.approve', 'parents.manage'],
+        'admin' => ['roles.manage', 'reports.approve', 'reports.templates.manage', 'examinations.windows.manage', 'staff.permissions.grant_below', 'attendance.daily.manage', 'planning.view', 'planning.manage', 'planning.approve', 'parents.manage'],
+        'head_of_primary' => ['reports.approve', 'reports.templates.manage', 'examinations.windows.manage', 'examinations.review', 'staff.permissions.grant_below', 'attendance.daily.manage', 'planning.view', 'planning.manage', 'planning.approve', 'parents.manage'],
+        'head_of_secondary' => ['reports.approve', 'reports.templates.manage', 'examinations.windows.manage', 'staff.permissions.grant_below', 'attendance.daily.manage', 'planning.view', 'planning.manage', 'planning.approve', 'parents.manage'],
+        'deputy_lower_secondary' => ['reports.approve', 'examinations.windows.manage', 'staff.permissions.grant_below', 'attendance.daily.manage', 'planning.view', 'planning.approve', 'parents.manage'],
+        'deputy_upper_secondary' => ['reports.approve', 'examinations.windows.manage', 'staff.permissions.grant_below', 'attendance.daily.manage', 'planning.view', 'planning.approve', 'parents.manage'],
         'homeroom_teacher' => ['planning.view', 'planning.manage'],
         'subject_teacher' => ['planning.view', 'planning.manage'],
         'print_coordinator' => ['examinations.print', 'examinations.edit_copies'],
@@ -87,15 +88,31 @@ class ReadinessGoLiveCommand extends Command
 
             return;
         }
+        // Compared in school time: at 01:00 on Monday in Dar es Salaam it is still Sunday in UTC.
+        $today = Carbon::now('Africa/Dar_es_Salaam')->toDateString();
         foreach (['primary', 'secondary'] as $level) {
             $row = DB::table('current_level_terms as c')
                 ->join('level_terms as lt', 'lt.id', '=', 'c.level_term_id')
                 ->join('terms as t', 't.id', '=', 'lt.term_id')
                 ->where('c.level', $level)
-                ->first(['t.name', 't.start_date', 't.end_date', 'lt.status']);
-            $this->report($row === null ? 'FAIL' : 'OK', $row === null
-                ? "no current term set for {$level}"
-                : "{$level}: current term {$row->name}, {$row->start_date} to {$row->end_date}, {$row->status}");
+                ->first(['lt.id', 't.name', 't.start_date', 't.end_date', 'lt.status']);
+            if ($row === null) {
+                $this->report('FAIL', "no current term set for {$level}");
+
+                continue;
+            }
+            $text = "{$level}: current term {$row->name}, {$row->start_date} to {$row->end_date}, {$row->status}";
+            if ($row->end_date < $today || $row->start_date > $row->end_date || $row->status === 'closed') {
+                $this->report('FAIL', $text.' (over, closed or impossible: switch to the new term)');
+            } elseif ($row->start_date > Carbon::parse($today)->addDays(7)->toDateString()) {
+                $this->report('WARN', $text.' (starts more than a week from now)');
+            } else {
+                $this->report('OK', $text);
+            }
+            $links = DB::table('level_term_schemes')->where('level_term_id', $row->id)->count();
+            $this->report($links > 0 ? 'OK' : 'FAIL', $links > 0
+                ? "{$level}: {$links} assessment scheme link(s) on the current term"
+                : "{$level}: no assessment scheme linked to the current term (run php artisan assessment:create-term-links)");
         }
         $years = DB::table('academic_years')->where('is_current', true)->count();
         $this->report($years === 1 ? 'OK' : 'FAIL', $years === 1 ? 'one current academic year' : "{$years} current academic years (must be exactly 1)");
