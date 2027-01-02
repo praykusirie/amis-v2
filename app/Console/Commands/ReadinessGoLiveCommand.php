@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Modules\Core\Support\SchoolProfile;
+use App\Modules\Reporting\Models\ReportCard;
 use Database\Seeders\ReportingSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Console\Command;
@@ -59,6 +60,7 @@ class ReadinessGoLiveCommand extends Command
         $this->content();
         $this->platform();
         $this->portalAndExams();
+        $this->heldCards();
 
         $this->line($this->fails === 0 ? 'Result: nothing blocks go-live (read the WARN lines).' : "Result: {$this->fails} FAIL line(s). Fix them before go-live.");
 
@@ -236,6 +238,30 @@ class ReadinessGoLiveCommand extends Command
         $this->report('OK', 'report e-mail dispatch (4e) is not in this release: no guard to check');
         $invite = (bool) config('portal.invite_email');
         $this->report($invite ? 'WARN' : 'OK', 'PORTAL_INVITE_EMAIL is '.($invite ? 'true (invite e-mails will be sent)' : 'false (activation codes only)'));
+    }
+
+    /**
+     * Term 1 report cards per level (primary, secondary): how many pupils have a card parents can open and how many do not.
+     * v2 has no fee hold: a "held" card is simply one nobody has published. Counts only. Pupils with no card at all are not counted here.
+     */
+    private function heldCards(): void
+    {
+        if (! Schema::hasTable('report_cards')) {
+            return;
+        }
+        $first = DB::table('terms as t')->join('academic_years as y', 'y.id', '=', 't.academic_year_id')->where('y.is_current', true)->min('t.sort_order');
+        foreach (['primary', 'secondary'] as $level) {
+            $levelTermId = DB::table('level_terms as lt')->join('terms as t', 't.id', '=', 'lt.term_id')->join('academic_years as y', 'y.id', '=', 't.academic_year_id')
+                ->where('y.is_current', true)->where('t.sort_order', $first)->where('lt.level', $level)->value('lt.id');
+            if ($levelTermId === null) {
+                continue;
+            }
+            $latest = DB::table('report_cards')->where('level_term_id', $levelTermId)->selectRaw('student_id, max(version) as v')->groupBy('student_id');
+            $rows = DB::table('report_cards as c')->joinSub($latest, 'l', fn ($j) => $j->on('l.student_id', '=', 'c.student_id')->on('l.v', '=', 'c.version'))
+                ->where('c.level_term_id', $levelTermId)->get(['c.status']);
+            $open = $rows->whereIn('status', ReportCard::LIVE)->count();
+            $this->report('OK', "{$level}: Term 1 report cards, {$open} visible to parents, ".($rows->count() - $open).' not published (these stay hidden until someone publishes them)');
+        }
     }
 
     private function portalAndExams(): void

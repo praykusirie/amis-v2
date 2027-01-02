@@ -6,10 +6,10 @@ Status of what is written here: read from the repo (migrations, seeders, config,
 
 ## 0. Read this first
 
-**Four things need an owner decision before Sunday** (details in the sections named):
+**Five things need an owner decision or action before Sunday** (details in the sections named):
 
 1. **How the files get to the server** (section e.2). The existing deploy script (`deploy/post-deploy.sh`) is for the test site only: it refuses to run unless `APP_ENV=staging` and it can seed or wipe the database. It must never be used on the real site. A production deploy path does not exist yet. This list uses a manual upload.
-2. **The address** (section e.2): recommended, the same layout as the test site on a new subdomain you choose.
+2. **The address: decided.** `https://myamis.arushameru.sc.tz`, same layout as the test site. The old `https://arushameru.sc.tz/gradebook/index.php` keeps working as a redirect (section e.3).
 3. **Real mail** (section d): `PORTAL_INVITE_EMAIL` stays `false`, so parents are activated by code. But a staff member's "set password" and "forgot password" links are **emails** (the Staff screen has "Resend set password"), and an admin cannot type a password for someone. With `MAIL_MAILER=log` no staff member can set or reset a password. Decide a real mailer before go-live (it is the existing mailer; the app never sends from local or test).
 4. **The files that are not in the database** (risk R3): pupil photos, logos, stamps and signatures live in `storage/app/private`. Copy that folder, or they are gone.
 5. **Switching to Term 2** (section f, step 4): it **closes and locks Term 1 and cannot be undone** from the screen. Do it only when Term 1 results are released and the cards are done.
@@ -23,6 +23,9 @@ Status of what is written here: read from the repo (migrations, seeders, config,
 5. Tick the role switches and sections it names, run readiness again (c).
 6. Smoke test through the password box, then clean up (g).
 7. Password box **off**, cron lines **on**, announce (e.2 step 10).
+8. **Monday morning, before any teacher enters a mark:** switch both levels to Term 2 (section f, step 4), then put the old-address redirect live (section e.3).
+
+Also before the dump, **planned and not yet built** (waits for the owner's OK on two plans): staff sign-in passwords (section j).
 
 ---
 
@@ -35,7 +38,7 @@ Status of what is written here: read from the repo (migrations, seeders, config,
 - Copy the `storage/app/private` folder (photos and report assets) to the same safe place.
 - Write down the `migrate:status` output (you already have it). Keep the `.env` of the local real setup, it holds the `APP_KEY` you will reuse (risk R2).
 
-**Rehearsal (strongly recommended, 20 minutes).** The four pending migrations (section b) have not yet run on a copy of your real data. Run them on the scratch copy. **Danger:** the app in your own folder reads the real database from its `.env`. These commands make it use the scratch one for this window only. In PowerShell, in the app folder, **one line at a time**:
+**Rehearsal (strongly recommended, 20 minutes).** The five pending migrations (section b) have not yet run on a copy of your real data. Run them on the scratch copy. **Danger:** the app in your own folder reads the real database from its `.env`. These commands make it use the scratch one for this window only. In PowerShell, in the app folder, **one line at a time**:
 
 ```
 php artisan config:clear
@@ -57,18 +60,18 @@ Remove-Item Env:DB_DATABASE
 **The way back**
 
 - The import goes into a **new, empty** database, so the local database is never touched. If anything is wrong: switch the address off (section e.2, "switch off"), drop the new database, and nothing is lost.
-- Do **not** try `migrate:rollback` on live. Two of the four pending migrations are data changes with an empty `down()`. The way back is the dump.
+- Do **not** try `migrate:rollback` on live. Three of the five pending migrations are data changes with an empty `down()`. The way back is the dump.
 - After go-live, repeat the dump every evening for the first week (phpMyAdmin Export, or the host's backup tool).
 
 ---
 
 ## b) Migrations
 
-**Baseline: the list the owner pasted** (the real local database): 66 migrations `Ran`, up to `2027_01_05_000002_grant_examination_permissions`. The repo now holds **70**. **Four are pending** and are the ones that matter on the real data. The host database is built from a dump of that database, so it has the same baseline.
+**Baseline: the list the owner pasted** (the real local database): 66 migrations `Ran`, up to `2027_01_05_000002_grant_examination_permissions`. The repo now holds **71**. **Five are pending** and are the ones that matter on the real data. The host database is built from a dump of that database, so it has the same baseline.
 
 Run order is the file name order. Two files share the date prefix `2027_01_06_000001`; they are independent of each other.
 
-**The four pending migrations**
+**The five pending migrations**
 
 | # | Migration | What it does | Risk on a database with rows |
 |---|---|---|---|
@@ -76,10 +79,11 @@ Run order is the file name order. Two files share the date prefix `2027_01_06_00
 | 68 | `2027_01_06_000001_create_role_settings_table` | New table, then fills one row per existing role | **R1** below. |
 | 69 | `2027_01_06_000002_give_admin_roles_manage` | Data only: gives `admin` the `roles.manage` permission, audited | None. Safe to run twice. |
 | 70 | `2027_01_06_000003_give_managers_grant_below` | Data only: creates `staff.permissions.grant_below` if missing; gives it to admin, both heads, both deputies, audited | None. Safe to run twice. |
+| 71 | `2027_01_06_000004_give_managers_assign_sections` | Data only: creates `staff.sections.assign_below` if missing; gives it to admin, both heads, both deputies (only where missing), one audit row per role. A role you customised keeps everything it has. | None. Safe to run twice. `down()` is empty. |
 
 **R1, `role_settings` backfill.** It needs one unique label per role (`label_key` is the role name lower-cased with `_`, `-` and spaces treated as the same). If two roles' names differ only by case or those characters, the fill stops half-way and leaves the empty-ish table behind. With the 14 built-in roles it cannot happen. **Check before:** in phpMyAdmin run `SELECT name FROM roles ORDER BY name;` and compare with the 14 built-in names (section c). If the list has an extra or look-alike role, tell the developer before migrating. **If it fails anyway:** drop the table `role_settings`, delete nothing else, fix the role names, run `migrate --force` again (or restore the dump).
 
-**All 70 migrations, in run order**
+**All 71 migrations, in run order**
 
 | # | Migration | Tables | Kind | Safe on a populated database? | On the real DB |
 |---|---|---|---|---|---|
@@ -153,6 +157,7 @@ Run order is the file name order. Two files share the date prefix `2027_01_06_00
 | 68 | `2027_01_06_000001_create_role_settings_table` | role_settings | creates | New table, then BACKFILLS one row per existing role. UNIQUE label_key: two roles whose names differ only by case, spaces, _ or - would abort the backfill half-way and leave the table behind. Check the role list first (section b risk R1). | **PENDING** |
 | 69 | `2027_01_06_000002_give_admin_roles_manage` | (data only) | data | DATA only: gives admin roles.manage, audited. Idempotent. down() is empty. | **PENDING** |
 | 70 | `2027_01_06_000003_give_managers_grant_below` | (data only) | data | DATA only: creates staff.permissions.grant_below if missing, gives it to admin, both heads, both deputies, audited. Idempotent. down() is empty. | **PENDING** |
+| 71 | `2027_01_06_000004_give_managers_assign_sections` | (data only) | data | DATA only: creates staff.sections.assign_below if missing, gives it to admin, both heads, both deputies where missing, audited. Idempotent. down() is empty. | **PENDING** |
 
 **Notes on older risky ones (already ran, listed so nothing is hidden):** the homeroom unique keys, the `users.email` nullable change, the `report_cards` approval columns and the enum widenings. None can run again on the imported dump, because `migrations` says they ran.
 
@@ -178,6 +183,7 @@ So there are two layers: the seeder adds what is new, and **you tick by hand** w
 | admin, head_of_primary, head_of_secondary, both deputies | `parents.manage` | ON | Parent portal access screen |
 | admin | `roles.manage` | ON | Migration 69 does it: verify |
 | admin, both heads, both deputies | `staff.permissions.grant_below` | ON | Migration 70 does it: verify |
+| admin, both heads, both deputies | `staff.sections.assign_below` | ON | Migration 71 does it: verify. Lets them give or take away sections for staff below them, only sections they look after |
 | admin, both heads, both deputies | `examinations.windows.manage` | ON | Exam windows (Phase 6a) |
 | head_of_primary | `examinations.review` | ON | Primary reviews its own papers |
 | print_coordinator | `examinations.print`, `examinations.edit_copies` | ON | Print queue |
@@ -224,7 +230,7 @@ Set these in the server `.env`. Values are yours; none is written here.
 | `APP_ENV` | `production` | **Not** `staging` |
 | `APP_KEY` | the **same** key as the machine that made the dump | Risk R2. Never a new one. |
 | `APP_DEBUG` | `false` | Must never be `true` |
-| `APP_URL` | the `https://` address | Used in links |
+| `APP_URL` | `https://myamis.arushameru.sc.tz` | Used in links. Must be `https`. |
 | `APP_TIMEZONE` | as on the test site | Dates on screen use Africa/Dar_es_Salaam |
 | `LOG_CHANNEL`, `LOG_STACK`, `LOG_LEVEL` | as on the test site; level `warning` or higher | |
 | `DB_CONNECTION` | `mariadb` | |
@@ -279,7 +285,7 @@ Do **not** add the third cron line from the test-site guide (the one running `de
 
 Based on `docs/deploy-test.md` (the test site) and what you told me about Habari.
 
-1. **Address: decision needed.** Recommended: the same layout as the test site, on a **new subdomain you choose**.
+1. **Address: decided.** `myamis.arushameru.sc.tz`, a new subdomain, same layout as the test site. The steps below use it; use the same address in `APP_URL` and in the smoke test.
 2. **Layout.** The app folder sits **outside** `public_html` (for example `~/amis`). A symlink from `public_html/<name>` points to `~/amis/public`. The subdomain's document root is that symlink. Check, as on the test site, that `https://<address>/.env` and `/storage/` answer "not found".
 3. **New empty database and user.** In cPanel create a **new** MariaDB database (`utf8mb4`) and a user with rights on it alone. Never reuse the test site's database.
 4. **Files up.** Upload the built release (PHP code, `vendor`, `public/build`) to the app folder. This is the same set the test site gets (`deploy/assemble.sh`); how it is built and sent for live is the decision in section 0, item 1. **Do not use `deploy/post-deploy.sh`, `.deploy-pending`, `.seed-pending` or `.wipe-pending` on live.** Then copy the `storage/app/private` folder you backed up.
@@ -306,6 +312,41 @@ Open `storage/logs/golive.txt` in File Manager. The readiness lines in it are sa
 
 **Switch off** (the emergency brake): remove the symlink in `public_html` (or rename it). The site is then unreachable and nothing else changes. Or put the password box back.
 
+
+### e.3 The old address: `https://arushameru.sc.tz/gradebook/index.php` keeps working
+
+**What must be true:** people who open an old v1 link land on the new system. On cutover the v1 folder is moved **out** of `public_html` as a backup, and a tiny redirect stands in `/gradebook`. **The v1 database is never touched.** The redirect carries no secrets and no query string.
+
+**Do this Monday morning, after the Term 2 switch (not before: until then v1 is the live system).**
+
+1. cPanel, **File Manager**, open `public_html`. Note the exact name of the v1 folder (`gradebook`).
+2. **Rename** it to `gradebook-v1-backup`, then **Move** it to your home folder (`/home/CPUSER/`), **outside** `public_html`. Nobody can reach it by address any more. (The old database stays as it is.)
+3. In `public_html`, create a new folder `gradebook`.
+4. In it create `index.php` with **exactly** this (no secrets, no query string is forwarded):
+
+```php
+<?php
+// Old AMIS v1 address: send everyone to the new system. Change 302 to 301 after one week.
+header('Cache-Control: no-store');
+header('Location: https://myamis.arushameru.sc.tz/', true, 302);
+exit;
+```
+
+5. In the same folder create `.htaccess` with exactly this (it sends every other old URL to the same file):
+
+```
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [L]
+```
+
+6. **Test**, in a private window: `https://arushameru.sc.tz/gradebook/index.php` must show the new sign-in page. Then also open `https://arushameru.sc.tz/gradebook/parent/login.php` and `https://arushameru.sc.tz/gradebook/`. **To check on the host:** the test-site guide says this host's front server serves files without reading `.htaccess`. If the deep link shows "not found" while `index.php` works, the `.htaccess` is not being used: create the same `index.php` inside the few old entry folders that matter (for example `gradebook/parent/` and any page teachers bookmarked). Do not guess: open a few real old links and fix the ones that fail.
+7. **After one week**, change `302` to `301` in `index.php` (so browsers remember it). Not before: a 301 is cached hard and is awkward to undo.
+
+**Rollback (back to v1 in two minutes):** in File Manager delete the new `public_html/gradebook` folder, move `gradebook-v1-backup` back into `public_html` and rename it `gradebook`. Because the v1 database was never touched, v1 runs as before. Anything entered in v2 meanwhile stays in v2.
+
+**To check before Monday:** whether the v1 folder runs any **cron job** or is reached by another program (for example a phone app, a parent page on the school website, a bookmark on the notice board). If it is, tell me: the redirect would break it.
+
 ---
 
 ## f) One-time commands, in order
@@ -314,8 +355,8 @@ Run from the app folder on the server with the host's PHP (cPanel Terminal, SSH,
 
 | Step | Command | Expect |
 |---|---|---|
-| 1 | `php artisan migrate:status` | 66 `Ran`, 4 `Pending` |
-| 2 | `php artisan migrate --force` | 4 migrations, each `DONE` |
+| 1 | `php artisan migrate:status` | 66 `Ran`, 5 `Pending` |
+| 2 | `php artisan migrate --force` | 5 migrations, each `DONE` |
 | 3 | `php artisan db:seed --class=RolesAndPermissionsSeeder --force` | Prints the seeder name and `DONE`. Additive (section c). **Only this class.** |
 | 4 | **Switch to Term 2** (a screen, not a command, see below) | Term 2 current for primary and secondary |
 | 5 | `php artisan optimize:clear` then `php artisan optimize` | config, route and view caches built |
@@ -329,7 +370,7 @@ Run from the app folder on the server with the host's PHP (cPanel Terminal, SSH,
 
 | Line | Expected on go-live | If not |
 |---|---|---|
-| all 70 migrations applied | OK | `FAIL`: run step 2 |
+| all 71 migrations applied | OK | `FAIL`: run step 2 |
 | primary and secondary current term | OK, Term 2 from 2027-01-04 (a start up to a week ahead is OK; later is `WARN`) | `FAIL` if the term is over, closed or missing: do step 4 |
 | assessment scheme links on the current term | OK, a count per level | `FAIL`: `php artisan assessment:create-term-links` |
 | one current academic year | OK | `FAIL` |
@@ -374,6 +415,7 @@ Everything that **writes** uses **one fake pupil and one fake family**: made-up 
 | 11 | As the parent: open Homework, download the fake PDF; then try another pupil's number in the address bar | The file downloads; the other number says "not found" |
 | 12 | As the parent, try `/dashboard` and `/students` | Redirected to the portal, and "403" |
 | 13 | **Clean up:** as the teacher clear the fake mark and the fake attendance; withdraw the homework post; unlink the fake pupil from the fake family (Guardians screen); in Students mark the fake pupil **left**. Sign out everywhere. | The parent account can no longer see any child (the portal shows no pupil); the post is gone from the parent's view. The fake parent account itself stays; it has no data behind it. |
+| 14 | (Only if the owner tried step 4 of section i first) Publish one Term 1 card of the fake pupil after the Term 2 switch | The publish action works on a closed Term 1; the parent portal then lists that card |
 
 Stop and use the way back (section a) if step 1 or 4 fails. Note: the fake pupil stays in the database as a "left" pupil (and the audit keeps the actions). That is the price of a real test; it is not shown to parents or in class lists.
 
@@ -393,6 +435,49 @@ Stop and use the way back (section a) if step 1 or 4 fails. Note: the fake pupil
 
 ---
 
+## i) Held Term 1 cards (unpaid fees)
+
+**The situation** (counts from the owner, live v1 secondary): 61 Term 1 report cards are held for unpaid fees and 24 are released; Term 2 has 134 released. In v1 the accountant released a card when the parent brought the bank slip. On Monday v1 is redirected away and the v2 finance module is on hold. **v2 has no fee hold at all** (`ReleaseHold` is an empty hook for Phase 10: it holds nobody). In v2 a card is "held" only by being **not published**. Parents see a card only when it is `published` or `sent`.
+
+**Before opening (Sunday evening):**
+
+1. Decide the list of cards that must stay held (secondary about 61; **primary: unknown, ask the owner**).
+2. In v2, for each class of Term 1, open Report cards, choose Term 1, and check that exactly those cards are **not published**. Every card that is `published` is visible to that pupil's parents from the first minute. Use **Unpublish** for any card that should be held but shows as published.
+3. `readiness:go-live` prints, per level, how many Term 1 cards parents can open and how many are not published. Compare those two numbers with the list. Pupils with **no** card at all are not counted in that line.
+4. **Question for the owner:** were the v1 Term 1 cards imported as v2 report cards, or only as results? The publish route below needs an **approved** v2 card. If Term 1 has no v2 cards, a held pupil has nothing to publish and the parent sees only the Term 1 results archive (ask what the owner wants the parent to see until the bank slip is shown).
+
+**The January routine:** when a parent shows a bank slip, an authorised person opens Report cards, chooses **Term 1** and the class, and publishes **that one pupil's** card (the publish action takes a list of pupils, so one card at a time works).
+
+**After the Term 2 switch, can a single held card still be published?** Yes, read from the code. Publishing checks two things: the person (`reports.approve` **and** a leader with the whole class in scope) and that the report-card gate for that term and section is `open` (`report_card_terms`, mode `open`). The Term 2 switch closes and locks the **level term** (marks are locked) but **does not touch** `report_card_terms`, and the screen takes the term you choose, not only the current one. So Term 1 cards stay publishable **as long as the Term 1 gate for that section stays open** and the card is approved and not marked stale. Do not close the Term 1 gate. A stale card (marks changed after approval) needs to be regenerated and approved again first. **Not run on real data; confirm once in the smoke test** (step 14).
+
+**Who can publish today, plainly:**
+
+| Who | Can publish a card? |
+|---|---|
+| super_admin, admin | Yes |
+| head_of_primary, head_of_secondary | Yes, in their own section |
+| deputy_lower_secondary, deputy_upper_secondary | Yes, only inside their band |
+| **accountant** | **No.** Holds no `reports.approve` and is not a leader. |
+| **receptionist** | **No.** No such built-in role exists (the 14 roles are in section c); whoever sits at reception has no report-card rights. |
+| teachers (homeroom, subject, assistant) | No |
+
+**Proposal until the finance module exists:** the accountant sees the bank slip and tells the head of the section (or the deputy for that band) in writing (a note or a message through the school's own channel); the head or deputy publishes that one card. **Do not** give `reports.approve` to the accountant: it also approves and unpublishes whole classes, and it is not limited to Term 1. Permission tick list for this routine: none new. Heads and deputies already hold `reports.approve` (section c, switch table). If the owner wants the accountant to publish in person, that is a **new, narrower permission** (publish one pupil's card only) and a small change in code: a decision for the owner, not a tick.
+
+**Risks:** a card published by mistake cannot be hidden from parents who already opened it (Unpublish hides it from the next visit only). Each publish is audited.
+
+---
+
+## j) Staff sign-in passwords before the dump (PLANNED, not built)
+
+Primary staff get accounts with a temporary password and must change it at first login; secondary staff may carry over their v1 password. Both are **local commands run by the owner on the real local database before the dump**, each a separate plan waiting for the owner's OK. **Nothing in this section can be done yet.** When built, it will say:
+
+1. Migrate the local database. 2. Run the command as a dry run and read the counts. 3. Apply. 4. Hand out the passwords (see below). 5. Take the dump. 6. `readiness:go-live` shows: staff accounts active, with a usable password, with a pending forced change, and with no way in (no password and no email).
+
+**Handling the password file (Mode A):** it is written **outside the repo and outside any synced folder** (OneDrive, Google Drive, Dropbox), at a path you choose. One person hands the passwords out, in person or on paper, one per person. **Delete the file afterwards and empty the recycle bin.** Never put it in a chat, an email, a ticket or the repo. The command never prints a password and never writes one to the audit log or any other log.
+
+**Login throttling that already exists:** 5 wrong tries per minute for one email from one address, 20 wrong tries per hour for one email, 50 login requests per minute from one address; the 2FA code has its own limit. `php artisan app:unlock-login <email>` clears a lock.
+
+---
 ## Known risks
 
 | # | Risk | What could go wrong | Mitigation |
@@ -410,3 +495,6 @@ Stop and use the way back (section a) if step 1 or 4 fails. Note: the fake pupil
 | R10 | Open exam window on live | Review and print were only just built | `readiness:go-live` warns; keep windows closed until tried |
 | R11 | Uploads over the host limits | Teachers see a failed upload | Limits in section e.1; the form shows the real limit |
 | R12 | Basic Auth left on | Parents cannot reach the site on Monday | Decide on Sunday evening; the smoke test runs from a private window |
+| R14 | The old-address redirect does not work for deep links | People with old bookmarks see "not found" | Test three old links (section e.3, step 6); put the same `index.php` in the old entry folders; rollback is two minutes |
+| R15 | A held Term 1 card is visible to parents | A family that has not paid sees the card | Section i: check counts before opening; unpublish; v2 has no automatic fee hold |
+| R16 | Staff cannot sign in on Monday | Primary staff have no password; secondary hashes not carried over | Section j, and a real mailer for Forgot password (section 0, item 3); the plans wait for the owner's OK |

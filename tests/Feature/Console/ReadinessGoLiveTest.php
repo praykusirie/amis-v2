@@ -14,6 +14,8 @@ use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\YearGroup;
 use App\Modules\Examinations\Models\ExaminationWindow;
 use App\Modules\Identity\Models\Guardian;
+use App\Modules\Reporting\Models\ReportCard;
+use App\Modules\Reporting\Models\ReportTemplate;
 use Database\Seeders\ReportingSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -283,6 +285,23 @@ class ReadinessGoLiveTest extends TestCase
 
         $this->assertStringContainsString('OK    1 guardian(s) have a portal login', $out);
         $this->assertStringContainsString('WARN  1 exam window(s) open', $out);
+    }
+
+    public function test_it_counts_term_one_cards_parents_can_open_and_those_that_stay_hidden(): void
+    {
+        $levelTerm = DB::table('level_terms as lt')->join('terms as t', 't.id', '=', 'lt.term_id')->where('lt.level', 'secondary')->orderBy('t.sort_order')->value('lt.id');
+        $class = $this->classOf('Year 10');
+        $template = ReportTemplate::factory()->create()->id;
+        [$a, $b, $c] = [$this->enrolStudent($class), $this->enrolStudent($class), $this->enrolStudent($class)];
+        ReportCard::factory()->create(['template_id' => $template, 'student_id' => $a->id, 'level_term_id' => $levelTerm, 'status' => 'published']);
+        ReportCard::factory()->create(['template_id' => $template, 'student_id' => $b->id, 'level_term_id' => $levelTerm, 'status' => 'approved']);
+        // An old published version is replaced by a newer draft: only the latest version counts, so this pupil is not visible.
+        ReportCard::factory()->create(['template_id' => $template, 'student_id' => $c->id, 'level_term_id' => $levelTerm, 'status' => 'superseded', 'version' => 1]);
+        ReportCard::factory()->create(['template_id' => $template, 'student_id' => $c->id, 'level_term_id' => $levelTerm, 'status' => 'draft', 'version' => 2]);
+
+        $out = $this->run_();
+
+        $this->assertStringContainsString('OK    secondary: Term 1 report cards, 1 visible to parents, 2 not published', $out);
     }
 
     public function test_it_writes_nothing_and_prints_no_personal_data(): void
