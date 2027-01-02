@@ -48,6 +48,8 @@ class AssignSectionAction
 
         DB::transaction(function () use ($actor, $target, $sectionIds, $sections, $reason, $version) {
             $locked = User::lockForUpdate()->findOrFail($target->id);
+            // The actor is read again here: a manager demoted or deactivated a moment ago must not finish the job.
+            $actor = User::findOrFail($actor->id);
             $manager = ! $actor->hasAnyRole(['super_admin', 'admin']);
 
             if ($manager) {
@@ -90,6 +92,8 @@ class AssignSectionAction
         }
 
         if ($actor->hasAnyRole(['super_admin', 'admin'])) {
+            // Called directly (staff creation and the staff import, both behind staff.manage) an admin may set another admin's sections;
+            // the staff profile route is stricter and refuses it through UserPolicy::changeSections. Do not widen this without a decision.
             // Only super_admin may change a super_admin's sections.
             if ($target->hasRole('super_admin') && ! $actor->hasRole('super_admin')) {
                 throw new \InvalidArgumentException('Only super_admin may change a super_admin\'s sections.');

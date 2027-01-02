@@ -6,9 +6,11 @@ use App\Models\User;
 use App\Modules\Core\Models\AcademicYear;
 use App\Modules\Core\Models\AuditEvent;
 use App\Modules\Core\Models\Section;
+use App\Modules\Identity\Actions\AssignSectionAction;
 use App\Modules\Identity\Services\EffectivePermissionService;
 use App\Modules\Identity\Support\SectionsCard;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -209,6 +211,37 @@ class DelegatedSectionAssignmentTest extends TestCase
         $this->assignSections($admin, $super, ['igcse'])->assertForbidden();
         $this->assignSections($super, $otherAdmin, ['primary', 'igcse'])->assertSessionHasNoErrors();
         $this->assertSame(['primary', 'igcse'], $this->heldCodes($otherAdmin));
+    }
+
+    public function test_a_manager_who_lost_the_role_a_moment_ago_cannot_finish_the_change(): void
+    {
+        $head = $this->makeUser('head_of_secondary', 'lower_secondary', 'igcse');
+        $teacher = $this->makeUser('subject_teacher', 'lower_secondary');
+        $staleHead = User::findOrFail($head->id);
+        $staleHead->getAllPermissions();
+
+        User::findOrFail($head->id)->syncRoles(['subject_teacher']);
+
+        $this->expectException(AuthorizationException::class);
+
+        try {
+            (new AssignSectionAction)->execute($staleHead, $teacher, $this->ids(['lower_secondary', 'igcse']), self::REASON, app(EffectivePermissionService::class)->sectionsVersion($teacher));
+        } finally {
+            $this->assertSame(['lower_secondary'], $this->heldCodes($teacher));
+        }
+    }
+
+    public function test_the_import_and_creation_path_still_lets_an_admin_set_another_admins_sections_but_never_a_super_admins(): void
+    {
+        $admin = $this->makeUser('admin');
+        $otherAdmin = $this->makeUser('admin', 'primary');
+        $super = $this->makeUser('super_admin', 'primary');
+
+        (new AssignSectionAction)->execute($admin, $otherAdmin, $this->ids(['primary', 'igcse']), self::REASON);
+        $this->assertSame(['primary', 'igcse'], $this->heldCodes($otherAdmin));
+
+        $this->expectException(\InvalidArgumentException::class);
+        (new AssignSectionAction)->execute($admin, $super, $this->ids(['igcse']), self::REASON);
     }
 
     public function test_a_teacher_a_parent_and_a_head_who_lost_the_permission_are_refused(): void
