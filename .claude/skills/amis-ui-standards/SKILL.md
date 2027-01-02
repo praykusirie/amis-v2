@@ -190,3 +190,8 @@ All sign-in style pages render inside `layouts/auth/auth-simple-layout.tsx` (for
 
 ## 22. Showing results to staff
 Never show an overall average, rank or comment for a pupil: no report card layout prints one. Staff-facing result cards read through `Assessment\Support\StudentLatestResults` (released, not withdrawn, latest version, subject + mark + grade only, section scope from `ResultSnapshotPolicy::staffSectionIds`). Parents only ever read through `ParentResults`.
+
+## 23. Roles screens (delegated roles)
+- Roles list `/roles` (`pages/identity/roles/index.tsx`): KPI strip, one `ListCard` with search and quick chips (All, Custom, Built in, Nobody holds), `StickyTable`, icon row actions (Edit role, Edit permissions, Copy as new role, Delete role last). A role the viewer stands above is the only kind listed; the people count comes from the server and is never guessed.
+- Create and edit `/roles/create`, `/roles/{role}/edit` (`pages/identity/roles/form.tsx`): name and level, "who may hand this role out" switch, permissions by area with the shared `PermissionGroup`, `lockReason` and `CopyFromRoleDialog`, reason box, Save. Saving asks for the password: the draft is kept in the browser session (`lib/role-draft.ts`) and is cleared only once the list page is shown (a redirect to the password page also counts as a successful visit, so never clear on `onSuccess` alone).
+- Wording comes from `lib/role-levels.ts` (levels Owner/Admin/Head/Deputy/Leader/Staff/Parent, Staff or Leader for custom roles, "N people hold this role. Move them first."). Delete is a `ConfirmDialog` with a reason; it is switched off while anyone holds the role.

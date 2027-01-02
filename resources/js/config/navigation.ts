@@ -70,8 +70,8 @@ export const navigation: AppNavGroup[] = [
                 keywords: ['teachers', 'employees', 'HR', 'personnel'],
             },
             {
-                title: 'Role Permissions',
-                routeName: 'identity.role-permissions.index',
+                title: 'Roles',
+                routeName: 'identity.roles.index',
                 icon: ShieldCheck,
                 permission: 'roles.manage',
                 keywords: ['access', 'rights', 'security', 'roles'],

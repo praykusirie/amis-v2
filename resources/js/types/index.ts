@@ -373,3 +373,29 @@ export interface RoleColumn {
     version: string;
     editable: boolean;
 }
+
+/** One row of the Roles list (identity.roles.index). */
+export interface RoleRow {
+    name: string;
+    label: string;
+    description: string | null;
+    rank: number;
+    is_system: boolean;
+    managers_may_assign: boolean;
+    holders: number;
+    permission_count: number;
+    can_edit_permissions: boolean;
+    can_edit: boolean;
+}
+
+/** The custom role the edit page loads. */
+export interface CustomRole {
+    name: string;
+    label: string;
+    description: string | null;
+    level: 'staff' | 'leader';
+    managers_may_assign: boolean;
+    permissions: string[];
+    version: string;
+    holders: number;
+}

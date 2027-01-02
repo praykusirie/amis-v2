@@ -243,3 +243,6 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 
 ## 2026-12-31: print queue and worksheets (Phase 6c)
 - Print queue, Print worksheets and Send a worksheet use the shared list, form, chip and dialog patterns. Row selection is a checkbox column local to the print queue. No new shared component.
+
+## 2027-01-02: delegated roles P2b (Roles list, create and edit pages)
+- New: Roles list `/roles`, create `/roles/create`, edit `/roles/{role}/edit` (custom roles only); sidebar Roles now opens the list; built-in roles keep their permissions on the existing Role permissions screen. Files: `pages/identity/roles/{index,form}.tsx`, `lib/role-levels.ts`, `lib/role-draft.ts`, server `Identity/Support/RoleListing.php`. Skill section 23.

@@ -43,6 +43,9 @@ Route::middleware(['web', 'auth'])->group(function () {
         ->middleware(['password.confirm', 'throttle:role-admin'])->name('identity.role-permissions.update');
 
     // Custom roles (delegated roles, P2): create, edit, delete. Password-confirmed and throttled.
+    Route::get('roles', [RoleController::class, 'index'])->name('identity.roles.index');
+    Route::get('roles/create', [RoleController::class, 'create'])->name('identity.roles.create');
+    Route::get('roles/{role}/edit', [RoleController::class, 'edit'])->name('identity.roles.edit');
     Route::middleware(['password.confirm', 'throttle:role-admin'])->group(function () {
         Route::post('roles', [RoleController::class, 'store'])->name('identity.roles.store');
         Route::patch('roles/{role}', [RoleController::class, 'update'])->name('identity.roles.update');
