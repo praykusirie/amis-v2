@@ -16,6 +16,7 @@ use App\Modules\Identity\Http\Requests\UpdateStaffRequest;
 use App\Modules\Identity\Models\StaffProfile;
 use App\Modules\Identity\Notifications\StaffEmailChangedNotification;
 use App\Modules\Identity\Services\EffectivePermissionService;
+use App\Modules\Identity\Support\PermissionRefusals;
 use App\Modules\Imports\Models\Import;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -167,7 +168,8 @@ class StaffController extends Controller
             'canManageUserPermissions' => false,
         ];
 
-        if (! $limited && ! $staff->hasRole('super_admin') && $actor->can('managePermissions', $staff)) {
+        // Heads and deputies see the limited profile but may manage the extra permissions of people below them (staff.permissions.grant_below).
+        if (! $staff->hasRole('super_admin') && $actor->can('managePermissions', $staff)) {
             $props['canManageUserPermissions'] = true;
             $props['permissionCatalog'] = config('permissions_catalog.modules');
             $props['permissionDescriptions'] = config('permissions_catalog.descriptions');
@@ -176,6 +178,7 @@ class StaffController extends Controller
             $props['viewerIsAdmin'] = $actor->hasAnyRole(['super_admin', 'admin']);
             $props['userPermissionSources'] = $permissions->describeForUser($staff);
             $props['sensitivePermissions'] = [...config('permissions_catalog.pinned'), ...config('permissions_catalog.sensitive')];
+            $props['permissionRefusals'] = PermissionRefusals::forPanel($actor, $staff, array_keys($props['userPermissionSources']));
         }
 
         return Inertia::render('staff/show', $props);

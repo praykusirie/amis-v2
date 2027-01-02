@@ -4,7 +4,7 @@ return [
     // Only super_admin may grant these (password + reason). trash.purge and sms.manage
     // are never granted to anyone but super_admin, whoever grants.
     // A direct grant of any of these makes the holder set up 2FA, like an admin.
-    'two_factor_when_granted' => ['permissions.user.manage', 'roles.manage', 'staff.manage', 'staff.roles.assign_limited'],
+    'two_factor_when_granted' => ['permissions.user.manage', 'roles.manage', 'staff.manage', 'staff.roles.assign_limited', 'staff.permissions.grant_below'],
 
     'pinned' => ['trash.purge', 'sms.manage', 'roles.manage', 'permissions.user.manage'],
 
@@ -19,7 +19,7 @@ return [
         // school-wide operations and data export
         'users.edit_others', 'sections.manage', 'rollover.manage', 'stream_transfer.manage', 'files.download',
         // permissions that confer power over other accounts
-        'staff.manage', 'staff.roles.assign_limited',
+        'staff.manage', 'staff.roles.assign_limited', 'staff.permissions.grant_below',
         // approving a withdrawal request closes the student's enrolment and marks them left
         'students.leave.approve',
         // controls grading schemes and scales
@@ -143,6 +143,7 @@ return [
             'users.edit_others' => 'Edit other staff accounts',
             'management.assign_users' => 'Assign staff to roles and classes',
             'staff.roles.assign_limited' => 'Assign teaching roles in own sections',
+            'staff.permissions.grant_below' => 'Give extra permissions to staff below you',
             'roles.manage' => 'Change role permissions',
             'permissions.user.manage' => 'Grant and revoke per-person permissions',
         ],
@@ -222,6 +223,7 @@ return [
         'users.edit_others' => 'Edit other staff members\' accounts.',
         'management.assign_users' => 'Assign staff to roles and classes.',
         'staff.roles.assign_limited' => 'Give teaching roles to staff in your own sections.',
+        'staff.permissions.grant_below' => 'Give or take away extra permissions for staff below you in your own sections, only permissions you hold yourself.',
         'roles.manage' => 'Change which permissions each role has.',
         'permissions.user.manage' => 'Give or take away permissions for one person.',
     ],

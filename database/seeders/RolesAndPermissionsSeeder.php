@@ -348,6 +348,12 @@ class RolesAndPermissionsSeeder extends Seeder
             'head_of_primary', 'head_of_secondary',
             'deputy_lower_secondary', 'deputy_upper_secondary',
         ],
+        // Heads and deputies may give or take away extra permissions for staff below them in their own sections (only ones they hold).
+        'staff.permissions.grant_below' => [
+            'super_admin', 'admin',
+            'head_of_primary', 'head_of_secondary',
+            'deputy_lower_secondary', 'deputy_upper_secondary',
+        ],
 
         // ── Guardians ─────────────────────────────────────────────────────────
         // guardians.* is separate from the v1 parents.manage permission, which
