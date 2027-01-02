@@ -1,6 +1,6 @@
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
-import { LockNote, SensitiveNote } from '@/components/identity/lock-note';
+import { LockNote, RefusalNote, SensitiveNote } from '@/components/identity/lock-note';
 import { PermissionGroup } from '@/components/identity/permission-group';
 import ReasonField from '@/components/identity/reason-field';
 import InputError from '@/components/input-error';
@@ -8,7 +8,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { lockReason, matchesSearch } from '@/lib/permissions';
+import { previewChange, previewReset, resetSentence, serverRefusal, type PanelAction, type PermissionRefusals } from '@/lib/permission-preview';
+import { flattenCatalog, lockReason, matchesSearch } from '@/lib/permissions';
 import { type Auth, type PermissionCatalog, type PermissionDescriptions, type PermissionSource } from '@/types';
 import { router, usePage } from '@inertiajs/react';
 import { Ban, CircleMinus, Plus, ShieldCheck, type LucideIcon } from 'lucide-react';
@@ -16,6 +17,9 @@ import { useState } from 'react';
 
 interface Props {
     staffId: number;
+    staffName: string;
+    /** The server's words for why a switch is off, per action. Null for old callers. */
+    refusals?: PermissionRefusals;
     catalog: PermissionCatalog;
     descriptions: PermissionDescriptions;
     sources: Record<string, PermissionSource>;
@@ -49,6 +53,8 @@ const passes = (filter: Filter, source: PermissionSource) =>
 
 export default function UserPermissionsPanel({
     staffId,
+    staffName,
+    refusals,
     catalog,
     descriptions,
     sources,
@@ -64,15 +70,9 @@ export default function UserPermissionsPanel({
     const [filter, setFilter] = useState<Filter>('all');
     const [closed, setClosed] = useState<Record<string, boolean>>({});
     const [resetting, setResetting] = useState(false);
+    const [pending, setPending] = useState<{ action: PanelAction; key: string } | null>(null);
+    const labels = flattenCatalog(catalog);
     const ctx = { pinned, adminFloor: [], abilities: auth.abilities, viewerIsSuperAdmin, viewerIsAdmin, sensitive, superAdminOnly: [] };
-
-    function send(action: 'grant' | 'revoke' | 'reset', permission?: string) {
-        router.post(
-            `/staff/${staffId}/permissions/${action}`,
-            { permission, reason: reason || null, version },
-            { preserveScroll: true, onSuccess: () => setReason('') },
-        );
-    }
 
     const groups = Object.entries(catalog)
         .map(([module, perms]) => ({
@@ -145,7 +145,9 @@ export default function UserPermissionsPanel({
                             {rows.map((key) => {
                                 const source = sources[key] ?? 'none';
                                 const held = isHeld(source);
-                                const lock = lockReason(key, ctx, { kind: 'person', held });
+                                const action: PanelAction = held ? 'revoke' : 'grant';
+                                const refusal = serverRefusal(refusals, action, key);
+                                const lock = refusal ? null : lockReason(key, ctx, { kind: 'person', held });
                                 const { label, icon: SourceIcon } = SOURCE[source];
 
                                 return (
@@ -160,14 +162,20 @@ export default function UserPermissionsPanel({
                                                 </Badge>
                                             </div>
                                             {descriptions[key] && <p className="text-muted-foreground text-sm">{descriptions[key]}</p>}
-                                            {lock ? <LockNote kind={lock} /> : !held && sensitive.includes(key) && <SensitiveNote />}
+                                            {refusal ? (
+                                                <RefusalNote text={refusal} />
+                                            ) : lock ? (
+                                                <LockNote kind={lock} />
+                                            ) : (
+                                                !held && sensitive.includes(key) && <SensitiveNote />
+                                            )}
                                         </div>
                                         <Button
                                             variant="ghost"
                                             className="min-h-11 w-20"
-                                            disabled={!!lock}
+                                            disabled={!!lock || !!refusal}
                                             aria-label={`${held ? 'Revoke' : 'Grant'} ${perms[key]}`}
-                                            onClick={() => send(held ? 'revoke' : 'grant', key)}
+                                            onClick={() => setPending({ action, key })}
                                         >
                                             {held ? 'Revoke' : 'Grant'}
                                         </Button>
@@ -183,7 +191,7 @@ export default function UserPermissionsPanel({
                 open={resetting}
                 onOpenChange={setResetting}
                 title="Reset to role defaults?"
-                description="Every extra grant and revoke for this person will be removed. They keep only what their roles give them."
+                description={resetSentence(staffName, previewReset(labels, sources))}
                 confirmLabel="Reset permissions"
                 cancelLabel="Keep permissions"
                 destructive
@@ -195,6 +203,30 @@ export default function UserPermissionsPanel({
                             { preserveScroll: true, onSuccess: () => setReason(''), onFinish: () => resolve() },
                         ),
                     )
+                }
+            />
+
+            <ConfirmDialog
+                open={pending !== null}
+                onOpenChange={(o) => !o && setPending(null)}
+                title={
+                    pending?.action === 'grant'
+                        ? `Give ${labels[pending.key] ?? ''} to ${staffName}?`
+                        : `Take away ${pending ? (labels[pending.key] ?? '') : ''} from ${staffName}?`
+                }
+                description={pending ? previewChange(staffName, pending.action, labels[pending.key] ?? pending.key) : ''}
+                confirmLabel={pending?.action === 'grant' ? 'Give permission' : 'Take away permission'}
+                cancelLabel="Keep as it is"
+                destructive={pending?.action === 'revoke'}
+                onConfirm={() =>
+                    new Promise<void>((resolve) => {
+                        if (!pending) return resolve();
+                        router.post(
+                            `/staff/${staffId}/permissions/${pending.action}`,
+                            { permission: pending.key, reason: reason || null, version },
+                            { preserveScroll: true, onSuccess: () => setReason(''), onFinish: () => resolve() },
+                        );
+                    })
                 }
             />
         </section>

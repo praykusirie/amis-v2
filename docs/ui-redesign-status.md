@@ -246,3 +246,6 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 
 ## 2027-01-02: delegated roles P2b (Roles list, create and edit pages)
 - New: Roles list `/roles`, create `/roles/create`, edit `/roles/{role}/edit` (custom roles only); sidebar Roles now opens the list; built-in roles keep their permissions on the existing Role permissions screen. Files: `pages/identity/roles/{index,form}.tsx`, `lib/role-levels.ts`, `lib/role-draft.ts`, server `Identity/Support/RoleListing.php`. Skill section 23.
+
+## 2027-01-02: delegated roles P3b (manager access panel screen)
+- The staff profile access panel now also opens for heads and deputies over staff below them in their own sections. Every Grant, Revoke and Reset asks first with a one-sentence preview. Switches that are off show the server's own refusal text. Heads and deputies see a one-line note instead of the panel for a head or deputy (admin-only). No new shared component; skill section 23 updated.

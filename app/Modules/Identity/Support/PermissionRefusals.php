@@ -25,6 +25,23 @@ class PermissionRefusals
 
     private const SUPER_ADMIN_HOLDS = ['trash.purge', 'sms.manage'];
 
+    /**
+     * The sentence shown instead of the panel when a leader who would otherwise manage extra permissions meets a head or deputy:
+     * those accounts stay admin-only (UserPolicy::PROTECTED_FROM_LEADERS). Null for everyone else.
+     */
+    public static function panelNote(User $actor, User $target): ?string
+    {
+        if ($actor->id === $target->id || $actor->hasAnyRole(['super_admin', 'admin']) || ! $actor->can('staff.permissions.grant_below')) {
+            return null;
+        }
+
+        return match (true) {
+            $target->hasAnyRole(['deputy_lower_secondary', 'deputy_upper_secondary']) => "Only an admin changes a deputy's extra permissions.",
+            $target->hasAnyRole(['head_of_primary', 'head_of_secondary']) => "Only an admin changes a head's extra permissions.",
+            default => null,
+        };
+    }
+
     /** Why $actor may not GIVE $permission to $target, or null when they may. */
     public static function grant(User $actor, User $target, string $permission): ?string
     {

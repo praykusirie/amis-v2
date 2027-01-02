@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import { inertiaAction } from '@/lib/inertia-action';
+import { type PermissionRefusals } from '@/lib/permission-preview';
 import { roleLabel } from '@/lib/roles';
 import {
     type AccessHistoryEntry,
@@ -37,6 +38,9 @@ interface SharedProps {
     viewerIsAdmin?: boolean;
     userPermissionSources?: Record<string, PermissionSource>;
     sensitivePermissions?: string[];
+    permissionRefusals?: PermissionRefusals;
+    /** Why a leader sees no panel for a head or deputy (admin-only accounts). */
+    permissionPanelNote?: string | null;
 }
 
 type Props = SharedProps & ({ limited: false; staff: StaffMember } | { limited: true; staff: LimitedStaffMember });
@@ -158,6 +162,8 @@ export default function StaffShow(props: Props) {
                 {props.canManageUserPermissions && props.permissionCatalog && props.userPermissionSources && (
                     <UserPermissionsPanel
                         staffId={staff.id}
+                        staffName={staff.name}
+                        refusals={props.permissionRefusals}
                         catalog={props.permissionCatalog}
                         descriptions={props.permissionDescriptions ?? {}}
                         pinned={props.pinnedPermissions ?? []}
@@ -167,6 +173,13 @@ export default function StaffShow(props: Props) {
                         sensitive={props.sensitivePermissions ?? []}
                         version={props.permissionVersion}
                     />
+                )}
+
+                {!props.canManageUserPermissions && props.permissionPanelNote && (
+                    <section className="bg-card mt-8 rounded-xl border p-4">
+                        <h2 className="text-sm font-medium">Permissions</h2>
+                        <p className="text-muted-foreground mt-1 text-sm">{props.permissionPanelNote}</p>
+                    </section>
                 )}
 
                 <AccessHistoryList entries={props.accessHistory} />
