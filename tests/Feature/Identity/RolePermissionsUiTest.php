@@ -50,7 +50,7 @@ class RolePermissionsUiTest extends TestCase
                 ->has('catalog')
                 ->has('pinnedPermissions')
                 ->has('adminFloorPermissions')
-                ->has('descriptions', 74)
+                ->has('descriptions', 75)
                 ->has('sensitivePermissions')
                 ->has('superAdminOnlyPermissions')
                 ->where('viewerIsSuperAdmin', true)

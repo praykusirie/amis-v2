@@ -17,6 +17,7 @@ use App\Modules\Identity\Models\StaffProfile;
 use App\Modules\Identity\Notifications\StaffEmailChangedNotification;
 use App\Modules\Identity\Services\EffectivePermissionService;
 use App\Modules\Identity\Support\PermissionRefusals;
+use App\Modules\Identity\Support\SectionsCard;
 use App\Modules\Imports\Models\Import;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -167,6 +168,7 @@ class StaffController extends Controller
             'canManage' => ! $limited && $actor->can('staff.manage'),
             'canManageUserPermissions' => false,
             'permissionPanelNote' => PermissionRefusals::panelNote($actor, $staff),
+            ...SectionsCard::forViewer($actor, $staff),
         ];
 
         // Heads and deputies see the limited profile but may manage the extra permissions of people below them (staff.permissions.grant_below).

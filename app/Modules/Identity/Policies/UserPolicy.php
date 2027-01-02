@@ -58,6 +58,31 @@ class UserPolicy
         return $user->can('staff.permissions.grant_below') && app(RoleLadder::class)->mayManagePerson($user, $target);
     }
 
+    /**
+     * Change the sections of $target (sections decide what a person sees). Needs staff.sections.assign_below. Admin: anyone but a super_admin
+     * or another admin. Heads and deputies: the ladder, so only people strictly below them whose sections are all inside their own. Never yourself.
+     */
+    public function changeSections(User $user, User $target): bool
+    {
+        if ($user->id === $target->id || ! $user->can('staff.sections.assign_below')) {
+            return false;
+        }
+
+        if ($target->hasRole('super_admin') && ! $user->hasRole('super_admin')) {
+            return false;
+        }
+
+        if ($this->isAnotherAdmin($user, $target)) {
+            return false;
+        }
+
+        if ($user->hasAnyRole(['super_admin', 'admin'])) {
+            return true;
+        }
+
+        return app(RoleLadder::class)->mayManagePerson($user, $target);
+    }
+
     public function viewLimitedAny(User $user): bool
     {
         return $user->can('staff.roles.assign_limited');

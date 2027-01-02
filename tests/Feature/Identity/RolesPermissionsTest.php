@@ -165,7 +165,7 @@ class RolesPermissionsTest extends TestCase
             'users.edit_others', 'users.manage',
             'year_groups.manage', 'year_groups.view',
             // 3 new permissions added in task 2.2, and the delegated-roles permission
-            'permissions.user.manage', 'roles.manage', 'staff.roles.assign_limited', 'staff.permissions.grant_below',
+            'permissions.user.manage', 'roles.manage', 'staff.roles.assign_limited', 'staff.permissions.grant_below', 'staff.sections.assign_below',
         ];
 
         // admin = everything except trash.purge and sms.manage (roles.manage joined admin with delegated roles)
@@ -192,7 +192,7 @@ class RolesPermissionsTest extends TestCase
             'trash.restore', 'trash.view',
             'users.manage',
             'year_groups.manage', 'year_groups.view',
-            'staff.roles.assign_limited', 'staff.permissions.grant_below',
+            'staff.roles.assign_limited', 'staff.permissions.grant_below', 'staff.sections.assign_below',
         ];
 
         $deputiesPermissions = [
@@ -214,7 +214,7 @@ class RolesPermissionsTest extends TestCase
             'trash.restore', 'trash.view',
             'users.manage',
             'year_groups.manage', 'year_groups.view',
-            'staff.roles.assign_limited', 'staff.permissions.grant_below',
+            'staff.roles.assign_limited', 'staff.permissions.grant_below', 'staff.sections.assign_below',
         ];
 
         return [

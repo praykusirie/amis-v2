@@ -399,3 +399,18 @@ export interface CustomRole {
     version: string;
     holders: number;
 }
+
+/** The "Sections" card of a staff profile, decided by the server (Identity\Support\SectionsCard). Keys of the maps are section ids. */
+export interface SectionsCardData {
+    sections: { id: number; name: string }[];
+    held: number[];
+    /** Why a section cannot be ticked (outside your sections, or not allowed for this person's role). */
+    disabled: Record<string, string>;
+    /** Held sections a manager cannot take away yet, with the reason. */
+    locked: Record<string, string>;
+    /** Held sections an admin may take away but should know about. */
+    warnings: Record<string, string>;
+    /** Only an admin may leave a person with no section. */
+    canEmpty: boolean;
+    version: string;
+}

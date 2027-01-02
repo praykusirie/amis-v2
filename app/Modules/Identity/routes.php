@@ -9,6 +9,7 @@ use App\Modules\Identity\Http\Controllers\RoleController;
 use App\Modules\Identity\Http\Controllers\RolePermissionController;
 use App\Modules\Identity\Http\Controllers\StaffController;
 use App\Modules\Identity\Http\Controllers\StaffPhotoController;
+use App\Modules\Identity\Http\Controllers\StaffSectionController;
 use App\Modules\Identity\Http\Controllers\UserPermissionController;
 use App\Modules\Identity\Http\Controllers\UserRoleController;
 use Illuminate\Support\Facades\Route;
@@ -61,6 +62,10 @@ Route::middleware(['web', 'auth'])->group(function () {
         ->middleware(['password.confirm', 'throttle:role-delegate'])->name('identity.user-permissions.revoke');
     Route::post('staff/{staff}/permissions/reset', [UserPermissionController::class, 'reset'])
         ->middleware(['password.confirm', 'throttle:role-delegate'])->name('identity.user-permissions.reset');
+
+    // Sections of a person (delegated roles P4): admin, or a head or deputy for people below them. Throttled; the ladder decides.
+    Route::put('staff/{staff}/sections', [StaffSectionController::class, 'update'])
+        ->middleware('throttle:role-delegate')->name('identity.staff.sections.update');
 
     // Guardians
     Route::post('guardians', [GuardianController::class, 'store'])->name('guardians.store');

@@ -20,12 +20,14 @@ export function SensitiveNote({ id }: { id?: string }) {
     );
 }
 
-/** The server's own words for why a switch is off (same look as LockNote). */
-export function RefusalNote({ text, id }: { text: string; id?: string }) {
+/** The server's own words for why a switch is off (same look as LockNote). `inline` renders spans, for use inside a label. */
+export function RefusalNote({ text, id, inline }: { text: string; id?: string; inline?: boolean }) {
+    const Tag = inline ? 'span' : 'p';
+
     return (
-        <p id={id} className="text-muted-foreground flex items-start gap-1.5 text-xs">
+        <Tag id={id} className={`text-muted-foreground flex items-start gap-1.5 text-xs ${inline ? 'font-normal' : ''}`}>
             <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
             <span>{text}</span>
-        </p>
+        </Tag>
     );
 }
