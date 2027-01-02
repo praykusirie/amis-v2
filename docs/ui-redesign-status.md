@@ -252,3 +252,6 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 
 ## 2027-01-02: delegated roles P4 (managers assign sections)
 - New: a Sections card on the staff profile (`PUT /staff/{staff}/sections`). Heads and deputies give or take away sections for staff below them, only sections they look after, never leaving someone with none, and not while the person still has class staff or this year's subject assignments there. Admin may also leave someone with none and sees a warning instead of a lock. Permission `staff.sections.assign_below` (data migration, run `php artisan migrate`). A teacher who works in both primary and secondary can only be changed by an admin. No new shared component; skill section 23 updated.
+
+## 2027-01-02: staff photo for section leaders
+- `/staff/{id}/photo` now also opens for a head or deputy when the staff member is in the limited staff view for them (own sections, never a super admin), so the avatar on that page loads instead of a 403. Changing or removing a photo still needs `staff.manage`. Route sweep entry accepts `staff.view` or `staff.roles.assign_limited`.
