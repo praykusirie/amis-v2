@@ -166,6 +166,7 @@ class StaffController extends Controller
             'permissionVersion' => $permissions->userVersion($staff),
             'canManage' => ! $limited && $actor->can('staff.manage'),
             'canManageUserPermissions' => false,
+            'permissionPanelNote' => PermissionRefusals::panelNote($actor, $staff),
         ];
 
         // Heads and deputies see the limited profile but may manage the extra permissions of people below them (staff.permissions.grant_below).

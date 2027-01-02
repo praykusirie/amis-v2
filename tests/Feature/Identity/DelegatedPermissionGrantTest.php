@@ -285,6 +285,33 @@ class DelegatedPermissionGrantTest extends TestCase
         $this->grant($head, $deputy, self::HELD)->assertForbidden();
     }
 
+    public function test_a_leader_is_told_why_there_is_no_panel_for_a_head_or_deputy_and_nobody_else_gets_the_note(): void
+    {
+        $head = $this->staff('head_of_secondary');
+        $deputy = $this->staff('deputy_lower_secondary');
+        $teacher = $this->staff('homeroom_teacher');
+
+        $this->actingAs($head)->get(route('staff.show', $deputy))->assertInertia(fn ($page) => $page
+            ->where('permissionPanelNote', "Only an admin changes a deputy's extra permissions."));
+        $this->actingAs($this->staff('deputy_upper_secondary'))->get(route('staff.show', $this->staff('head_of_secondary')))->assertInertia(fn ($page) => $page
+            ->where('permissionPanelNote', "Only an admin changes a head's extra permissions."));
+        $this->actingAs($head)->get(route('staff.show', $teacher))->assertInertia(fn ($page) => $page->where('permissionPanelNote', null));
+        $this->actingAs($this->staff('admin'))->get(route('staff.show', $deputy))->assertInertia(fn ($page) => $page->where('permissionPanelNote', null));
+        $this->actingAs($this->staff('subject_teacher'))->get(route('staff.show', $deputy))->assertForbidden();
+    }
+
+    public function test_the_note_is_not_shown_on_your_own_profile_or_to_a_leader_who_lost_the_permission(): void
+    {
+        $head = $this->staff('head_of_secondary');
+        $this->actingAs($head)->get(route('staff.show', $head))->assertInertia(fn ($page) => $page->where('permissionPanelNote', null));
+
+        Role::findByName('head_of_secondary')->revokePermissionTo('staff.permissions.grant_below');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $deputy = $this->staff('deputy_lower_secondary');
+
+        $this->actingAs($this->staff('head_of_secondary'))->get(route('staff.show', $deputy))->assertInertia(fn ($page) => $page->where('permissionPanelNote', null));
+    }
+
     public function test_a_stale_form_is_refused_and_nothing_changes(): void
     {
         $head = $this->staff('head_of_primary');

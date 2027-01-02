@@ -19,3 +19,13 @@ export function SensitiveNote({ id }: { id?: string }) {
         </p>
     );
 }
+
+/** The server's own words for why a switch is off (same look as LockNote). */
+export function RefusalNote({ text, id }: { text: string; id?: string }) {
+    return (
+        <p id={id} className="text-muted-foreground flex items-start gap-1.5 text-xs">
+            <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            <span>{text}</span>
+        </p>
+    );
+}
