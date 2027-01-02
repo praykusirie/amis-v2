@@ -249,3 +249,6 @@ Study: /mnt/project-files/findings/pr115-gap-study-2026-12-28/gap-study.md
 
 ## 2027-01-02: delegated roles P3b (manager access panel screen)
 - The staff profile access panel now also opens for heads and deputies over staff below them in their own sections. Every Grant, Revoke and Reset asks first with a one-sentence preview. Switches that are off show the server's own refusal text. Heads and deputies see a one-line note instead of the panel for a head or deputy (admin-only). No new shared component; skill section 23 updated.
+
+## 2027-01-02: delegated roles P4 (managers assign sections)
+- New: a Sections card on the staff profile (`PUT /staff/{staff}/sections`). Heads and deputies give or take away sections for staff below them, only sections they look after, never leaving someone with none, and not while the person still has class staff or this year's subject assignments there. Admin may also leave someone with none and sees a warning instead of a lock. Permission `staff.sections.assign_below` (data migration, run `php artisan migrate`). A teacher who works in both primary and secondary can only be changed by an admin. No new shared component; skill section 23 updated.

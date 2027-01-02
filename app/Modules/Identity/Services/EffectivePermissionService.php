@@ -66,6 +66,22 @@ class EffectivePermissionService
         ]);
     }
 
+    /** Fingerprint of a person's section ids, so two people changing their sections cannot overwrite each other. */
+    public function sectionsVersion(User $user): string
+    {
+        return $this->hash([$user->sections()->pluck('sections.id')->map(fn ($id) => (string) (int) $id)->sort()->values()->all()]);
+    }
+
+    /** @throws ValidationException */
+    public function assertSectionsCurrent(User $user, ?string $version): void
+    {
+        if ($version !== null && ! hash_equals($this->sectionsVersion($user), $version)) {
+            throw ValidationException::withMessages([
+                'version' => 'This record changed since you opened it. Reload the page and try again.',
+            ]);
+        }
+    }
+
     /** Fingerprint of a role's permissions and its ladder settings (label, level, flag), so two editors cannot overwrite each other. */
     /** @param  Collection<int, RoleSetting>|null  $settings  every role's settings keyed by role id, so a list does not query once per role */
     public function roleVersion(Role $role, ?Collection $settings = null): string

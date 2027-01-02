@@ -328,6 +328,7 @@ return [
         'identity.user-permissions.grant' => $any(['permissions.user.manage', 'staff.permissions.grant_below'], ['body' => ['permission' => 'planning.view', 'version' => '#version.staff']]),
         'identity.user-permissions.revoke' => $any(['permissions.user.manage', 'staff.permissions.grant_below'], ['confirm' => true, 'body' => ['permission' => 'planning.view', 'reason' => 'Sweep check reason', 'version' => '#version.staff']]),
         'identity.user-permissions.reset' => $any(['permissions.user.manage', 'staff.permissions.grant_below'], ['confirm' => true, 'body' => ['reason' => 'Sweep check reason', 'version' => '#version.staff']]),
+        'identity.staff.sections.update' => $any('staff.sections.assign_below', ['body' => ['section_ids' => ['@section.id'], 'reason' => 'Sweep check reason', 'version' => 'sweep']]),
         'identity.role-permissions.index' => $any('roles.manage'),
         'identity.role-permissions.update' => $any('roles.manage', ['confirm' => true, 'body' => ['permissions' => ['planning.view'], 'reason' => 'Sweep check reason', 'version' => '#version.role']]),
         'identity.roles.index' => $any('roles.manage'),

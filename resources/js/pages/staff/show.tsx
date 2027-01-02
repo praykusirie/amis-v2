@@ -2,6 +2,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import AccessHistoryList from '@/components/identity/access-history-list';
 import UserPermissionsPanel from '@/components/identity/user-permissions-panel';
 import UserRolesPanel from '@/components/identity/user-roles-panel';
+import UserSectionsCard from '@/components/identity/user-sections-card';
 import { PageHeader } from '@/components/page-header';
 import { PersonAvatar } from '@/components/person-avatar';
 import { StatusPill } from '@/components/status-pill';
@@ -18,6 +19,7 @@ import {
     type LimitedStaffMember,
     type PermissionCatalog,
     type PermissionSource,
+    type SectionsCardData,
     type StaffMember,
 } from '@/types';
 import { Head, Link } from '@inertiajs/react';
@@ -41,6 +43,9 @@ interface SharedProps {
     permissionRefusals?: PermissionRefusals;
     /** Why a leader sees no panel for a head or deputy (admin-only accounts). */
     permissionPanelNote?: string | null;
+    /** The Sections card (only when the viewer may change this person's sections) or the reason there is none. */
+    sectionsCard?: SectionsCardData | null;
+    sectionsNote?: string | null;
 }
 
 type Props = SharedProps & ({ limited: false; staff: StaffMember } | { limited: true; staff: LimitedStaffMember });
@@ -157,6 +162,17 @@ export default function StaffShow(props: Props) {
                         assignableRoles={props.assignableRoles}
                         version={props.permissionVersion}
                     />
+                )}
+
+                {props.sectionsCard ? (
+                    <UserSectionsCard key={props.sectionsCard.version} staffId={staff.id} staffName={staff.name} card={props.sectionsCard} />
+                ) : (
+                    props.sectionsNote && (
+                        <section className="bg-card mt-8 rounded-xl border p-4">
+                            <h2 className="text-sm font-medium">Sections</h2>
+                            <p className="text-muted-foreground mt-1 text-sm">{props.sectionsNote}</p>
+                        </section>
+                    )
                 )}
 
                 {props.canManageUserPermissions && props.permissionCatalog && props.userPermissionSources && (
