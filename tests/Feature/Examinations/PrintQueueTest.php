@@ -191,7 +191,7 @@ class PrintQueueTest extends TestCase
         $this->assertSame('approved', $paper->fresh()->status);
     }
 
-    public function test_the_coordinator_never_sees_the_review_or_the_teacher(): void
+    public function test_the_coordinator_sees_who_collects_but_not_the_review_email_or_file_name(): void
     {
         $reviewer = $this->makeUser('exam_reviewer', 'igcse');
         $first = $this->job(['status' => 'rejected']);
@@ -199,12 +199,14 @@ class PrintQueueTest extends TestCase
 
         $response = $this->actingAs($this->secondary)->get(route('exams.show', $paper));
         $response->assertInertia(fn (AssertableInertia $p) => $p->where('paper.instructions', 'Stapled')->where('paper.copies', 10)
-            ->where('paper.comment', null)->where('paper.reviewed_by', null)->where('paper.submitted_by', null)->where('paper.file_name', null)->where('paper.replaces', null));
+            ->where('paper.comment', null)->where('paper.reviewed_by', null)->where('paper.submitted_by', $this->teacher->name)->where('paper.file_name', null)->where('paper.replaces', null));
         $this->assertStringNotContainsString('Zebra', (string) $response->getContent());
 
         $queue = $this->actingAs($this->secondary)->get(route('exams.print'));
-        foreach (['Zebra', $reviewer->name, $this->teacher->name] as $secret) {
+        $queue->assertInertia(fn (AssertableInertia $p) => $p->where('papers.data.0.teacher', $this->teacher->name));
+        foreach (['Zebra', $reviewer->name, $this->teacher->email, $paper->original_filename] as $secret) {
             $this->assertStringNotContainsString($secret, (string) $queue->getContent());
+            $this->assertStringNotContainsString($secret, (string) $response->getContent());
         }
         $this->actingAs($reviewer)->get(route('exams.show', $paper))->assertInertia(fn (AssertableInertia $p) => $p->where('paper.comment', 'Zebra remark'));
     }

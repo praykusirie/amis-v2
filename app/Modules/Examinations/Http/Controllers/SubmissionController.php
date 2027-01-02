@@ -103,7 +103,7 @@ class SubmissionController extends Controller
         $next = ExaminationSubmission::where('revision_of', $paper->id)->value('uuid');
         $mine = $paper->submitted_by === $user->id;
 
-        // A print coordinator gets only what printing needs: no teacher, no review, no other versions.
+        // A print coordinator gets what printing needs and whose copies they are: no file name, no review, no other versions.
         $full = ExamAccess::seesReview($user, $paper);
 
         return Inertia::render('examinations/show', [
@@ -111,7 +111,7 @@ class SubmissionController extends Controller
                 'instructions' => $paper->printing_instructions,
                 'file_name' => $full ? $paper->original_filename : null,
                 'size_kb' => (int) ceil($paper->file_size / 1024),
-                'submitted_by' => $full ? $paper->submitter?->name : null,
+                'submitted_by' => $paper->submitter?->name,
                 'comment' => $full ? $paper->reviewer_comment : null,
                 'reviewed_by' => $full ? $paper->reviewer?->name : null,
                 'reviewed_at' => $full ? $paper->reviewed_at?->copy()->setTimezone(ExaminationWindow::TZ)->format('d M Y H:i') : null,

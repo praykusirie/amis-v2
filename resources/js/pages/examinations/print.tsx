@@ -15,7 +15,7 @@ import { type BreadcrumbItem, type Paginated } from '@/types';
 import { Head, router, usePage } from '@inertiajs/react';
 import { CircleAlert, Copy, Eye, FileCheck2, Printer, RotateCcw } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { NeededBy } from './status';
+import { NeededBy, TypeChip } from './status';
 
 interface Job {
     uuid: string;
@@ -23,6 +23,7 @@ interface Job {
     type: 'exam' | 'worksheet';
     class: string;
     subject: string;
+    teacher: string | null;
     copies: number;
     copies_printed: number | null;
     needed_by: string;
@@ -83,11 +84,12 @@ export default function PrintQueue({ papers, counts, sections, filters, max_copi
             cell: (j) => (
                 <div>
                     <p className="font-medium">{j.title}</p>
-                    <p className="text-muted-foreground text-sm">{j.type === 'exam' ? 'Exam paper' : 'Worksheet'}</p>
+                    <TypeChip type={j.type} />
                 </div>
             ),
         },
         { id: 'class', header: 'Class', cell: (j) => `${j.class}, ${j.subject}` },
+        { id: 'teacher', header: 'Teacher', cell: (j) => j.teacher },
         { id: 'copies', header: 'Copies', cell: (j) => (waiting ? j.copies : `${j.copies_printed} of ${j.copies}`) },
         { id: 'needed', header: 'Needed by', cell: (j) => <NeededBy date={j.needed_by} past={j.past_needed_by} /> },
         waiting
@@ -189,8 +191,9 @@ export default function PrintQueue({ papers, counts, sections, filters, max_copi
                                     {waiting && pick(j)}
                                     <p className="font-medium">{j.title}</p>
                                 </div>
+                                <TypeChip type={j.type} />
                                 <p className="text-muted-foreground text-sm">
-                                    {j.type === 'exam' ? 'Exam paper' : 'Worksheet'}. {j.class}, {j.subject}
+                                    {j.class}, {j.subject}. {j.teacher}
                                 </p>
                                 <p className="text-sm">{waiting ? `${j.copies} copies` : `${j.copies_printed} of ${j.copies} copies`}</p>
                                 <div className="text-sm">

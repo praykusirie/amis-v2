@@ -22,7 +22,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** What the print coordinator prints: how many copies, and by when. No teacher names and no review comments here. */
+/** What the print coordinator prints: how many copies, and by when. The teacher's name says who collects the copies; no email, file name or review comment. */
 class PrintController extends Controller
 {
     use AuthorizesRequests;
@@ -36,7 +36,7 @@ class PrintController extends Controller
         $today = PrintQueue::today();
         $jobs = PrintQueue::query($user, $status)
             ->when($section, fn (Builder $q) => $q->whereHas('schoolClass.yearGroup', fn (Builder $g) => $g->where('section_id', $section)))
-            ->with(['schoolClass.yearGroup', 'subject:id,name', 'printer:id,name']);
+            ->with(['schoolClass.yearGroup', 'subject:id,name', 'printer:id,name', 'submitter:id,name']);
         $status === 'printed' ? $jobs->latest('printed_at')->latest('id') : $jobs->orderBy('needed_by')->orderBy('id');
 
         $papers = $jobs->paginate(50)->withQueryString();
@@ -49,7 +49,7 @@ class PrintController extends Controller
 
         return Inertia::render('examinations/print', [
             'papers' => $papers->through(fn (ExaminationSubmission $p) => [
-                'uuid' => $p->uuid, 'title' => $p->title, 'type' => $p->document_type, 'class' => $p->schoolClass->display_name, 'subject' => $p->subject->name,
+                'uuid' => $p->uuid, 'title' => $p->title, 'type' => $p->document_type, 'class' => $p->schoolClass->display_name, 'subject' => $p->subject->name, 'teacher' => $p->submitter?->name,
                 'copies' => $p->copies_required, 'copies_printed' => $p->copies_printed, 'needed_by' => $p->needed_by->toDateString(),
                 'past_needed_by' => $p->status === 'approved' && $p->needed_by->toDateString() < $today, 'instructions' => $p->printing_instructions,
                 'printed_by' => $p->printer?->name, 'printed_at' => $p->printed_at?->copy()->setTimezone(ExaminationWindow::TZ)->format('d M Y H:i'),

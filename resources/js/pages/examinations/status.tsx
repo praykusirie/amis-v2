@@ -28,6 +28,15 @@ export function PaperStatusPill({ status }: { status: PaperStatus }) {
     return <StatusPill variant={VARIANT[status]}>{STATUS_LABEL[status]}</StatusPill>;
 }
 
+export function TypeChip({ type }: { type: PaperRow['type'] }) {
+    // An exam sent as a worksheet skips review, so a worksheet says so wherever it is printed from.
+    return type === 'exam' ? (
+        <StatusPill variant="inactive">Exam paper</StatusPill>
+    ) : (
+        <StatusPill variant="warning">Worksheet (not reviewed)</StatusPill>
+    );
+}
+
 export function NeededBy({ date, past }: { date: string; past: boolean }) {
     return (
         <span className="flex flex-wrap items-center gap-2">

@@ -8,15 +8,15 @@ import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { Check, Download, FileText, Save, Upload, X } from 'lucide-react';
 import { useState } from 'react';
 import { DecisionDialog, type Decision } from './decision-dialog';
-import { NeededBy, PaperStatusPill, type PaperRow } from './status';
+import { NeededBy, PaperStatusPill, TypeChip, type PaperRow } from './status';
 
 interface Props {
     paper: PaperRow & {
         instructions: string | null;
         file_name: string | null;
         size_kb: number;
-        /** Null, like the review fields, for a print coordinator. */
         submitted_by: string | null;
+        /** The review fields are null for a print coordinator. */
         comment: string | null;
         reviewed_by: string | null;
         reviewed_at: string | null;
@@ -87,6 +87,7 @@ export default function ExamShow({ paper, can_change_copies, can_review, can_res
                 )}
                 <div className="bg-card space-y-4 rounded-xl border p-5">
                     <div className="flex flex-wrap items-center gap-2 text-sm">
+                        <TypeChip type={paper.type} />
                         <PaperStatusPill status={paper.status} />
                         <span>{paper.copies_printed ? `${paper.copies_printed} of ${paper.copies} copies printed` : `${paper.copies} copies`}</span>
                         <span>Needed by</span>
