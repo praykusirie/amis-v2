@@ -121,6 +121,17 @@ class RoleLadder
         return array_values(array_diff($added, $service->effectiveAbilities($actor)));
     }
 
+    /**
+     * Whether $actor stands above $target on the ladder AND every section of $target is also the actor's. Used for the per-person
+     * permission panel: a head or deputy may manage someone only when both hold. Admin and super_admin are judged by their own permission.
+     */
+    public function mayManagePerson(User $actor, User $target): bool
+    {
+        return $actor->id !== $target->id
+            && $this->rankOfUser($actor) > $this->rankOfUser($target)
+            && $this->sectionsWithin($target, $actor);
+    }
+
     /** Non-empty, and every one of the target's sections is also the actor's. */
     private function sectionsWithin(User $target, User $actor): bool
     {

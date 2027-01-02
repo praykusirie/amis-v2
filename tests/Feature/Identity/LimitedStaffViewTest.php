@@ -66,10 +66,12 @@ class LimitedStaffViewTest extends TestCase
                 $page->component('staff/show')
                     ->where('limited', true)
                     ->where('canManage', false)
-                    ->where('canManageUserPermissions', false)
+                    // Heads and deputies may manage the extra permissions of people below them in their own sections (delegated roles P3).
+                    ->where('canManageUserPermissions', true)
                     ->has('accessHistory')
-                    ->missing('userPermissionSources')
-                    ->missing('permissionCatalog');
+                    ->has('userPermissionSources')
+                    ->has('permissionCatalog')
+                    ->has('permissionRefusals');
 
                 $staff = $page->toArray()['props']['staff'];
                 $this->assertSame(['id', 'name', 'roles', 'sections', 'staff_profile', 'has_photo'], array_keys($staff));
@@ -96,6 +98,17 @@ class LimitedStaffViewTest extends TestCase
                 $this->assertArrayNotHasKey('email', $rows[0]);
                 $this->assertArrayNotHasKey('phone', $rows[0]['staff_profile']);
             });
+    }
+
+    public function test_a_leader_gets_no_access_panel_for_a_colleague_at_their_own_level(): void
+    {
+        $head = $this->staff('head_of_primary', ['primary']);
+        $colleague = $this->staff('head_of_secondary', ['primary']);
+
+        $this->actingAs($head)->get(route('staff.show', $colleague))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canManageUserPermissions', false)
+            ->missing('userPermissionSources')
+            ->missing('permissionRefusals'));
     }
 
     public function test_leader_cannot_search_by_email(): void

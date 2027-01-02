@@ -55,11 +55,12 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::post('staff/{staff}/roles', [UserRoleController::class, 'store'])->name('identity.user-roles.assign');
     Route::delete('staff/{staff}/roles/{role}', [UserRoleController::class, 'destroy'])->name('identity.user-roles.remove');
 
-    Route::post('staff/{staff}/permissions/grant', [UserPermissionController::class, 'grant'])->name('identity.user-permissions.grant');
+    Route::post('staff/{staff}/permissions/grant', [UserPermissionController::class, 'grant'])
+        ->middleware('throttle:role-delegate')->name('identity.user-permissions.grant');
     Route::post('staff/{staff}/permissions/revoke', [UserPermissionController::class, 'revoke'])
-        ->middleware('password.confirm')->name('identity.user-permissions.revoke');
+        ->middleware(['password.confirm', 'throttle:role-delegate'])->name('identity.user-permissions.revoke');
     Route::post('staff/{staff}/permissions/reset', [UserPermissionController::class, 'reset'])
-        ->middleware('password.confirm')->name('identity.user-permissions.reset');
+        ->middleware(['password.confirm', 'throttle:role-delegate'])->name('identity.user-permissions.reset');
 
     // Guardians
     Route::post('guardians', [GuardianController::class, 'store'])->name('guardians.store');

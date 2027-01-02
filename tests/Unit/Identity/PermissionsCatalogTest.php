@@ -28,7 +28,7 @@ class PermissionsCatalogTest extends TestCase
             'sms.send', 'sms.center', 'sms.audit.all',
             'examinations.review', 'examinations.print', 'examinations.edit_copies',
             'users.edit_others', 'sections.manage', 'rollover.manage', 'stream_transfer.manage', 'files.download',
-            'staff.manage', 'staff.roles.assign_limited',
+            'staff.manage', 'staff.roles.assign_limited', 'staff.permissions.grant_below',
             'students.leave.approve',
             'settings.manage',
         ], config('permissions_catalog.sensitive'));
@@ -84,5 +84,9 @@ class PermissionsCatalogTest extends TestCase
             'admin', 'deputy_lower_secondary', 'deputy_upper_secondary',
             'head_of_primary', 'head_of_secondary', 'super_admin',
         ], $holders('staff.roles.assign_limited'));
+        $this->assertSame([
+            'admin', 'deputy_lower_secondary', 'deputy_upper_secondary',
+            'head_of_primary', 'head_of_secondary', 'super_admin',
+        ], $holders('staff.permissions.grant_below'));
     }
 }

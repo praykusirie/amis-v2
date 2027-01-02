@@ -45,6 +45,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('role-admin', fn (Request $r) => Limit::perMinute(30)->by('role-admin:'.($r->user()->id ?? $r->ip()))
             ->response(fn (Request $r, array $headers) => response('You are changing things very fast. Wait a minute and try again.', 429, $headers)));
 
+        // Managers (heads and deputies) changing a person's extra permissions: 20 a minute per person.
+        RateLimiter::for('role-delegate', fn (Request $r) => Limit::perMinute(20)->by('role-delegate:'.($r->user()->id ?? $r->ip()))
+            ->response(fn (Request $r, array $headers) => response('You are changing things very fast. Wait a minute and try again.', 429, $headers)));
+
         RateLimiter::for('portal-activation', fn (Request $r) => [
             Limit::perMinute(10)->by($r->ip()),
             Limit::perHour(30)->by(Str::lower(PortalIdentifier::parse((string) $r->input('identifier', ''))['value'] ?? (string) $r->input('identifier', '')).'|'.$r->ip()),

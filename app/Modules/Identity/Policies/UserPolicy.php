@@ -46,7 +46,16 @@ class UserPolicy
             return false;
         }
 
-        return $user->id !== $target->id && $user->can('permissions.user.manage');
+        if ($user->id === $target->id) {
+            return false;
+        }
+
+        if ($user->can('permissions.user.manage')) {
+            return true;
+        }
+
+        // Heads and deputies: only people below them, inside their own sections (the Actions then limit what they may give or take).
+        return $user->can('staff.permissions.grant_below') && app(RoleLadder::class)->mayManagePerson($user, $target);
     }
 
     public function viewLimitedAny(User $user): bool
