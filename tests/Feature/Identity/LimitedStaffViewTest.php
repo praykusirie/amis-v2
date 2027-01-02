@@ -8,6 +8,7 @@ use App\Modules\Identity\Models\StaffProfile;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\SectionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\PermissionRegistrar;
@@ -144,7 +145,29 @@ class LimitedStaffViewTest extends TestCase
 
         $this->actingAs($leader)->get(route('staff.edit', $target))->assertForbidden();
         $this->actingAs($leader)->get(route('staff.create'))->assertForbidden();
-        $this->actingAs($leader)->get(route('staff.photo', $target))->assertForbidden();
+        $this->actingAs($leader)->post(route('staff.photo.update', $target))->assertForbidden();
+        $this->actingAs($leader)->delete(route('staff.photo.destroy', $target))->assertForbidden();
+    }
+
+    public function test_a_leader_can_load_the_photo_of_own_section_staff_and_nobody_else_s(): void
+    {
+        Storage::fake('private');
+        Storage::disk('private')->put('staff-photos/sample.jpg', 'fake-image-bytes');
+
+        $leader = $this->staff('head_of_primary', ['primary']);
+        $own = $this->staff('subject_teacher', ['primary']);
+        $other = $this->staff('subject_teacher', ['igcse']);
+        $admin = $this->staff('super_admin', ['primary']);
+        $teacher = $this->staff('homeroom_teacher', ['primary']);
+
+        foreach ([$own, $other, $admin] as $member) {
+            $member->staffProfile->update(['photo_path' => 'staff-photos/sample.jpg']);
+        }
+
+        $this->actingAs($leader)->get(route('staff.photo', $own))->assertOk();
+        $this->actingAs($leader)->get(route('staff.photo', $other))->assertForbidden();
+        $this->actingAs($leader)->get(route('staff.photo', $admin))->assertForbidden();
+        $this->actingAs($teacher)->get(route('staff.photo', $own))->assertForbidden();
     }
 
     public function test_teacher_without_the_permission_cannot_open_the_staff_area(): void
