@@ -73,10 +73,11 @@ it('agrees with the catalog on which roles a leader may assign', function () {
 });
 
 it('keeps pinned and admin-floor permissions with their intended holders', function () {
-    foreach (['trash.purge', 'sms.manage', 'roles.manage'] as $key) {
+    foreach (['trash.purge', 'sms.manage'] as $key) {
         expect(Matrix::holders($key))->toBe(['super_admin'], $key);
     }
     expect(Matrix::holders('permissions.user.manage'))->toBe(['super_admin', 'admin']);
+    expect(Matrix::holders('roles.manage'))->toBe(['super_admin', 'admin']);
     foreach (Matrix::flagged('admin_floor') as $key) {
         expect(Matrix::holders($key))->toBe(['super_admin', 'admin'], $key);
     }

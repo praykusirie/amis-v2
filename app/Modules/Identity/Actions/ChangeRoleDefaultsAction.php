@@ -4,7 +4,9 @@ namespace App\Modules\Identity\Actions;
 
 use App\Models\User;
 use App\Modules\Core\Services\AuditService;
+use App\Modules\Identity\Models\RoleSetting;
 use App\Modules\Identity\Services\EffectivePermissionService;
+use App\Modules\Identity\Support\RoleDefaultsRules;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -19,7 +21,8 @@ class ChangeRoleDefaultsAction
      *  - super_admin is not editable.
      *  - pinned permissions cannot be added to or removed from any role here.
      *  - the admin_floor permissions can only be added to admin; parent gets none.
-     *  - a non-super_admin cannot add what they do not hold.
+     *  - a non-super_admin cannot add what they do not hold, and cannot edit a role at or above their own level.
+     *  - a role marked "managers may assign" cannot gain a permission managers must not hand out.
      *
      * @param  string[]  $permissionNames
      *
@@ -43,7 +46,9 @@ class ChangeRoleDefaultsAction
             app(EffectivePermissionService::class)->assertCurrent($role, $version);
 
             $before = $role->permissions()->pluck('name')->all();
-            $this->assertRules($actor, $roleName, $before, $permissionNames);
+            RoleDefaultsRules::assertLevel($actor, $roleName);
+            RoleDefaultsRules::assertPermissions($actor, $roleName, $before, $permissionNames);
+            $this->assertFlaggedRoleStaysFlaggable($roleName, $before, $permissionNames);
 
             $role->syncPermissions(Permission::whereIn('name', $permissionNames)->get());
 
@@ -67,46 +72,20 @@ class ChangeRoleDefaultsAction
     }
 
     /**
+     * A role heads and deputies may hand out cannot gain a permission they must not hand out. Only what is ADDED is checked,
+     * so a built-in teaching role keeps working exactly as it does today.
+     *
      * @param  string[]  $before
      * @param  string[]  $after
      */
-    private function assertRules(User $actor, string $roleName, array $before, array $after): void
+    private function assertFlaggedRoleStaysFlaggable(string $roleName, array $before, array $after): void
     {
-        if ($roleName === 'super_admin') {
-            throw new \InvalidArgumentException('The super_admin role cannot be edited.');
-        }
+        $flagged = RoleSetting::query()
+            ->whereIn('role_id', Role::query()->where('name', $roleName)->select('id'))
+            ->value('managers_may_assign');
 
-        $added = array_diff($after, $before);
-        $changed = [...$added, ...array_diff($before, $after)];
-        $pinned = array_intersect($changed, config('permissions_catalog.pinned'));
-
-        if ($pinned !== []) {
-            throw new \InvalidArgumentException('Pinned permissions cannot be changed on a role: '.implode(', ', $pinned).'.');
-        }
-
-        if (! $actor->hasAnyRole(['super_admin', 'admin']) && array_intersect($changed, config('permissions_catalog.sensitive')) !== []) {
-            throw new \InvalidArgumentException('Only an admin may change sensitive permissions on a role.');
-        }
-
-        if ($roleName !== 'admin' && array_intersect($added, config('permissions_catalog.admin_floor')) !== []) {
-            throw new \InvalidArgumentException('These permissions cannot be a default below admin.');
-        }
-
-        if (! $actor->hasRole('super_admin') && $roleName !== 'admin'
-            && array_intersect($added, config('permissions_catalog.two_factor_when_granted')) !== []) {
-            throw new \InvalidArgumentException('Only super_admin may give staff-management permissions to a role other than admin.');
-        }
-
-        if ($roleName === 'parent' && $added !== []) {
-            throw new \InvalidArgumentException('The parent role holds no permissions.');
-        }
-
-        if (! $actor->hasRole('super_admin')) {
-            foreach ($added as $permission) {
-                if (! $actor->can($permission)) {
-                    throw new \InvalidArgumentException("You cannot add a permission you do not hold: '{$permission}'.");
-                }
-            }
+        if ($flagged) {
+            RoleDefaultsRules::assertFlaggable(array_values(array_diff($after, $before)));
         }
     }
 }

@@ -168,8 +168,8 @@ class RolesPermissionsTest extends TestCase
             'permissions.user.manage', 'roles.manage', 'staff.roles.assign_limited',
         ];
 
-        // admin = everything except trash.purge, sms.manage and roles.manage
-        $adminPermissions = array_values(array_diff($allPermissions, ['trash.purge', 'sms.manage', 'roles.manage']));
+        // admin = everything except trash.purge and sms.manage (roles.manage joined admin with delegated roles)
+        $adminPermissions = array_values(array_diff($allPermissions, ['trash.purge', 'sms.manage']));
 
         $headsPermissions = [
             'academic_years.view',

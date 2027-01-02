@@ -414,15 +414,8 @@ class AccessEscalationTest extends TestCase
             'version' => $version(),
         ];
 
-        // An admin has no roles.manage, so the toggle route is closed to them.
-        $this->confirmed($this->staff('admin'))
-            ->patch(route('identity.role-permissions.update', 'subject_teacher'), $toggle('staff.manage'))
-            ->assertForbidden();
-
-        // Even an admin a super_admin has trusted with roles.manage may not add these to another role.
-        $trusted = $this->staff('admin');
-        $trusted->givePermissionTo('roles.manage');
-        $this->confirmed($trusted);
+        // An admin holds roles.manage (delegated roles) but may not add these to another role: only super_admin may.
+        $this->confirmed($this->staff('admin'));
 
         foreach (['staff.manage', 'staff.roles.assign_limited'] as $permission) {
             $this->patch(route('identity.role-permissions.update', 'subject_teacher'), $toggle($permission))
@@ -430,10 +423,20 @@ class AccessEscalationTest extends TestCase
             $this->assertFalse(Role::findByName('subject_teacher')->hasPermissionTo($permission));
         }
 
-        // A super_admin can, with the password and a reason.
+        // A super_admin can, with the password and a reason, on a role managers do not hand out ...
+        $accountant = Role::findByName('accountant');
         $this->confirmed($this->staff('super_admin'))
-            ->patch(route('identity.role-permissions.update', 'subject_teacher'), $toggle('staff.roles.assign_limited'))
+            ->patch(route('identity.role-permissions.update', 'accountant'), [
+                'permissions' => [...$accountant->permissions->pluck('name')->all(), 'staff.roles.assign_limited'],
+                'reason' => 'Reason long enough to pass',
+                'version' => app(EffectivePermissionService::class)->roleVersion($accountant),
+            ])
             ->assertSessionHasNoErrors();
-        $this->assertTrue(Role::findByName('subject_teacher')->hasPermissionTo('staff.roles.assign_limited'));
+        $this->assertTrue(Role::findByName('accountant')->hasPermissionTo('staff.roles.assign_limited'));
+
+        // ... but not on a role heads and deputies may hand out (the teaching roles): that would let them pass it on.
+        $this->patch(route('identity.role-permissions.update', 'subject_teacher'), $toggle('staff.roles.assign_limited'))
+            ->assertSessionHasErrors('managers_may_assign');
+        $this->assertFalse(Role::findByName('subject_teacher')->hasPermissionTo('staff.roles.assign_limited'));
     }
 }
