@@ -340,7 +340,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'staff.manage' => ['super_admin', 'admin'],
 
         // ── Access management (task 2.2) ──────────────────────────────────────
-        'roles.manage' => ['super_admin'],
+        'roles.manage' => ['super_admin', 'admin'],
         'permissions.user.manage' => ['super_admin', 'admin'],
         // Limited to three teaching roles within the holder's own sections.
         'staff.roles.assign_limited' => [

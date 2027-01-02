@@ -3,6 +3,8 @@
 namespace App\Modules\Identity\Services;
 
 use App\Models\User;
+use App\Modules\Identity\Models\RoleSetting;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -64,9 +66,22 @@ class EffectivePermissionService
         ]);
     }
 
-    public function roleVersion(Role $role): string
+    /** Fingerprint of a role's permissions and its ladder settings (label, level, flag), so two editors cannot overwrite each other. */
+    /** @param  Collection<int, RoleSetting>|null  $settings  every role's settings keyed by role id, so a list does not query once per role */
+    public function roleVersion(Role $role, ?Collection $settings = null): string
     {
-        return $this->hash([$role->permissions()->pluck('name')->all()]);
+        $setting = $settings !== null
+            ? $settings->get($role->id)
+            : RoleSetting::query()->where('role_id', $role->id)->first(['label', 'description', 'rank', 'managers_may_assign']);
+
+        $settings = $setting === null ? [] : [
+            'label='.$setting->label,
+            'description='.$setting->description,
+            'rank='.$setting->rank,
+            'flag='.(int) $setting->managers_may_assign,
+        ];
+
+        return $this->hash([$role->permissions()->pluck('name')->all(), $settings]);
     }
 
     /** Call inside a transaction, after locking the row. A null version skips the check. */
