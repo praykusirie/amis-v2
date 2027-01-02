@@ -273,6 +273,18 @@ class DelegatedPermissionGrantTest extends TestCase
         $this->assertFalse($this->holds($other, self::HELD));
     }
 
+    public function test_a_head_gets_no_panel_data_or_change_rights_for_a_deputy_even_in_their_own_section(): void
+    {
+        $head = $this->staff('head_of_secondary');
+        $deputy = $this->staff('deputy_lower_secondary');
+
+        $this->actingAs($head)->get(route('staff.show', $deputy))->assertOk()->assertInertia(fn ($page) => $page
+            ->where('canManageUserPermissions', false)
+            ->missing('userPermissionSources')
+            ->missing('permissionRefusals'));
+        $this->grant($head, $deputy, self::HELD)->assertForbidden();
+    }
+
     public function test_a_stale_form_is_refused_and_nothing_changes(): void
     {
         $head = $this->staff('head_of_primary');

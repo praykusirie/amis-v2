@@ -9,7 +9,7 @@ use Spatie\Permission\PermissionRegistrar;
 /**
  * Delegated roles: heads and deputies (and admin) may give or take away extra permissions for staff below them in their own sections
  * ("staff.permissions.grant_below"). The seeder gives it to a NEW database; this creates the permission on one that already has
- * roles and gives it to the six roles only where it is missing, with one audit row per role. Nothing else about any role changes, and
+ * roles and gives it to the five roles only where it is missing, with one audit row per role. Nothing else about any role changes, and
  * a role the owner has customised keeps everything it has. On a database with no roles yet this does nothing.
  */
 return new class extends Migration
