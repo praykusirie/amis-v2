@@ -1,10 +1,12 @@
 <?php
 
 use App\Modules\Examinations\Http\Controllers\ExcuseController;
+use App\Modules\Examinations\Http\Controllers\PrintController;
 use App\Modules\Examinations\Http\Controllers\ReviewController;
 use App\Modules\Examinations\Http\Controllers\SubmissionController;
 use App\Modules\Examinations\Http\Controllers\SubmissionFileController;
 use App\Modules\Examinations\Http\Controllers\WindowController;
+use App\Modules\Examinations\Http\Controllers\WorksheetController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth'])->prefix('exams')->name('exams.')->group(function () {
@@ -18,6 +20,15 @@ Route::middleware(['web', 'auth'])->prefix('exams')->name('exams.')->group(funct
     Route::get('windows/{window}/edit', [WindowController::class, 'edit'])->whereNumber('window')->name('windows.edit');
     Route::put('windows/{window}', [WindowController::class, 'update'])->whereNumber('window')->middleware('throttle:30,1,exams')->name('windows.update');
     Route::post('windows/{window}/close', [WindowController::class, 'close'])->whereNumber('window')->middleware('throttle:30,1,exams')->name('windows.close');
+
+    Route::get('worksheets', [WorksheetController::class, 'index'])->name('worksheets.index');
+    Route::get('worksheets/create', [WorksheetController::class, 'create'])->name('worksheets.create');
+    Route::post('worksheets', [WorksheetController::class, 'store'])->middleware('throttle:30,1,exams')->name('worksheets.store');
+
+    Route::get('print', [PrintController::class, 'index'])->name('print');
+    Route::post('print', [PrintController::class, 'mark'])->middleware('throttle:60,1,exams-print')->name('print.mark');
+    Route::post('{paper}/reprint', [PrintController::class, 'reprint'])->whereUuid('paper')->middleware('throttle:60,1,exams-print')->name('print.reprint');
+    Route::put('{paper}/print-copies', [PrintController::class, 'copies'])->whereUuid('paper')->middleware('throttle:60,1,exams-print')->name('print.copies');
 
     Route::get('review', [ReviewController::class, 'index'])->name('review');
     Route::get('excuses', [ExcuseController::class, 'index'])->name('excuses.index');

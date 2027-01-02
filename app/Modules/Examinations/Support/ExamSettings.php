@@ -29,12 +29,24 @@ final class ExamSettings
         );
     }
 
-    /** @return list<string> extensions, comma separated in the setting */
+    /** @return list<string> */
     public static function examTypes(): array
     {
-        $value = (string) (Setting::where('key', 'examinations.exam_types')->value('value') ?: self::DEFAULT_EXAM_TYPES);
+        return self::types('examinations.exam_types', self::DEFAULT_EXAM_TYPES);
+    }
+
+    /** @return list<string> extensions, comma separated in the setting */
+    private static function types(string $key, string $default): array
+    {
+        $value = (string) (Setting::where('key', $key)->value('value') ?: $default);
 
         return array_values(array_filter(array_map(fn (string $t) => strtolower(trim($t)), explode(',', $value))));
+    }
+
+    /** @return list<string> */
+    public static function worksheetTypes(): array
+    {
+        return self::types('examinations.worksheet_types', 'pdf,docx,jpg,jpeg,png');
     }
 
     private static function number(string $key, int $default): int

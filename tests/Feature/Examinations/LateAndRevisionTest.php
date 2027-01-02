@@ -325,6 +325,16 @@ class LateAndRevisionTest extends TestCase
         $this->actingAs($this->teacher)->get(route('exams.excuses.index'))->assertInertia(fn (AssertableInertia $p) => $p->where('excuses.0.expired', true));
     }
 
+    public function test_a_pending_request_from_a_past_year_leaves_the_reviewers_queue(): void
+    {
+        $this->excuseFor($this->window, $this->y10, $this->physics->id, $this->teacher->id);
+        $this->actingAs($this->reviewer)->get(route('exams.review'))->assertInertia(fn (AssertableInertia $p) => $p->has('excuses', 1));
+
+        $this->nextYear();
+
+        $this->actingAs($this->reviewer)->get(route('exams.review'))->assertInertia(fn (AssertableInertia $p) => $p->has('excuses', 0));
+    }
+
     public function test_a_past_years_window_takes_nothing_even_if_left_open(): void
     {
         $this->nextYear();

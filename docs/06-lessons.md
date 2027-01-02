@@ -40,3 +40,4 @@ Each line: pattern → rule → test that guards it.
 - The profile page called `route('staff.photo.show')`, which never existed, and only a staff member with a photo saw the break -> every literal `route()` name in the front end must exist in the router -> `tests/Unit/FrontendRouteNamesTest.php`
 - Laravel's inline `throttle:30,1` counts per user across every route that uses it, so two new limited POSTs made an unrelated route answer 429 in the route sweep -> give each module's limits their own prefix (`throttle:30,1,exams`) -> `RouteSweepTest`
 - An audit test that only checked the row does not contain a secret passed with no row at all -> assert the row exists first -> `ReviewTest`
+- A redirect from the page that `back()->with(...)` lands on drops the flashed message and errors -> call `session()->reflash()` before redirecting again, and test with `followingRedirects()` -> `PrintQueueTest`

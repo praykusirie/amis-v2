@@ -1,18 +1,15 @@
-import { FileField } from '@/components/form/file-field';
 import { FormActions } from '@/components/form/form-actions';
-import { FormField } from '@/components/form/form-field';
 import { FormPage } from '@/components/form/form-page';
 import { SelectField } from '@/components/form/select-field';
-import { TextField } from '@/components/form/text-field';
-import { Textarea } from '@/components/ui/textarea';
 import { type BreadcrumbItem } from '@/types';
 import { useForm, usePage } from '@inertiajs/react';
 import { type OpenWindow } from './index';
+import { isOverSize, PaperFields, type PaperLimits } from './paper-fields';
 
 interface Props {
     windows: OpenWindow[];
     pairs: { key: string; class_id: number; subject_id: number; section_id: number; label: string }[];
-    limits: { max_mb: string; types: string[]; max_copies: number };
+    limits: PaperLimits;
     too_large: boolean;
     /** Set when a rejected paper is sent again: its window, class and subject stay as they were. */
     resubmit: {
@@ -48,7 +45,7 @@ export default function ExamForm({ windows, pairs, limits, too_large, resubmit }
     });
     const { data, setData } = form;
     const window = windows.find((w) => String(w.id) === data.window_id);
-    const overSize = data.file !== null && data.file.size > Number(limits.max_mb) * 1048576;
+    const overSize = isOverSize(data.file, limits);
     const errors: Record<string, string | undefined> = {
         ...form.errors,
         ...(too_large ? { file: `The file was too big to upload. Use a file of at most ${limits.max_mb} MB.` } : {}),
@@ -127,57 +124,7 @@ export default function ExamForm({ windows, pairs, limits, too_large, resubmit }
                     />
                 </>
             )}
-            <TextField
-                id="title"
-                label="Title"
-                required
-                maxLength={255}
-                value={data.title}
-                onChange={(v) => setData('title', v)}
-                error={errors.title}
-            />
-            <TextField
-                id="copies_required"
-                label="Copies"
-                type="number"
-                inputMode="numeric"
-                required
-                helper={`1 to ${limits.max_copies}.`}
-                value={data.copies_required}
-                onChange={(v) => setData('copies_required', v)}
-                error={errors.copies_required}
-            />
-            <TextField
-                id="needed_by"
-                label="Needed by"
-                type="date"
-                required
-                value={data.needed_by}
-                onChange={(v) => setData('needed_by', v)}
-                error={errors.needed_by}
-            />
-            <FormField id="printing_instructions" label="Printing instructions" error={errors.printing_instructions}>
-                {(c) => (
-                    <Textarea
-                        {...c}
-                        rows={3}
-                        maxLength={2000}
-                        value={data.printing_instructions}
-                        onChange={(e) => setData('printing_instructions', e.target.value)}
-                    />
-                )}
-            </FormField>
-            <FileField
-                id="file"
-                label="Exam paper"
-                files={data.file ? [data.file] : []}
-                onChange={(files) => setData('file', files.at(-1) ?? null)}
-                maxFiles={1}
-                limitsText={`At most ${limits.max_mb} MB.`}
-                typesText={limits.types.join(', ').toUpperCase()}
-                accept={limits.types.map((t) => `.${t}`).join(',')}
-                error={errors.file ?? (overSize ? `The file is larger than ${limits.max_mb} MB.` : undefined)}
-            />
+            <PaperFields data={data} set={(v) => setData((d) => ({ ...d, ...v }))} errors={errors} limits={limits} fileLabel="Exam paper" />
             <FormActions
                 processing={form.processing}
                 submitLabel="Send for review"

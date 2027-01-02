@@ -55,6 +55,31 @@ class ExaminationSubmissionPolicy
         return $paper->submitted_by === $user->id && ExamAccess::canSubmit($user, $paper->schoolClass, $paper->subject);
     }
 
+    public function viewPrintQueue(User $user): bool
+    {
+        return $user->is_active && $user->can('examinations.print');
+    }
+
+    /** The coordinator of the job's section, or an admin. Which state it must be in is checked under a lock in the action. */
+    public function print(User $user, ExaminationSubmission $paper): Response
+    {
+        return $this->inPrintScope($user, $paper, 'examinations.print');
+    }
+
+    public function editCopies(User $user, ExaminationSubmission $paper): Response
+    {
+        return $this->inPrintScope($user, $paper, 'examinations.edit_copies');
+    }
+
+    private function inPrintScope(User $user, ExaminationSubmission $paper, string $permission): Response
+    {
+        if (! $user->is_active || ! $user->can($permission)) {
+            return Response::deny();
+        }
+
+        return ExamAccess::isAdmin($user) || in_array($paper->sectionId(), ExamAccess::sectionIds($user), true) ? Response::allow() : Response::denyAsNotFound();
+    }
+
     public function download(User $user, ExaminationSubmission $paper): Response
     {
         return $this->view($user, $paper);

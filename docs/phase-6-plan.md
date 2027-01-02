@@ -56,6 +56,7 @@
 - R23 Every change records who/when; audit rows ids and counts only.
 - R24 Events: submitted, approved, rejected, printed, excuse decided; nothing sent.
 - R25 Homework "Request printing". R26 Server menu list, Policy and route-abilities per route.
+- Owner, 2026-12-31, on 6c: a coordinator sees the teacher's name (who collects the copies), never their email or the file's original name; every print job carries a type chip, a worksheet's reading "Worksheet (not reviewed)"; a pending late request from a past year leaves the reviewers' queue.
 - R27 Home cards (coordinator in 6c with TeacherDashboardTest assertion updated; reviewer and teacher in 6d).
 - R28 UI standards, shared components only, no new shared component.
 - R29 Not built: parent timetable, notices, marks/CPA/skills/attendance grid changes, v1 import.

@@ -27,18 +27,23 @@ class SubmitPaperRequest extends FormRequest
         ] + self::paperRules();
     }
 
-    /** @return array<string, mixed> what every submission of a paper carries */
-    protected static function paperRules(): array
+    /**
+     * @param  list<string>|null  $types  accepted extensions; exam types when not given
+     * @return array<string, mixed> what every submission of a paper carries
+     */
+    protected static function paperRules(?array $types = null): array
     {
+        $types ??= ExamSettings::examTypes();
+
         return [
             'title' => ['required', 'string', 'max:255'],
             'copies_required' => ['required', 'integer', 'min:1', 'max:'.ExamSettings::maxCopies()],
             'printing_instructions' => ['nullable', 'string', 'max:2000'],
             'needed_by' => ['required', 'date_format:Y-m-d'],
-            'file' => ['bail', 'required', function (string $attribute, mixed $value, Closure $fail): void {
+            'file' => ['bail', 'required', function (string $attribute, mixed $value, Closure $fail) use ($types): void {
                 if (! $value instanceof UploadedFile) {
                     $fail('Choose a file to upload.');
-                } elseif (($problem = AttachmentChecker::problem($value, ExamSettings::maxBytes(), ExamSettings::examTypes())) !== null) {
+                } elseif (($problem = AttachmentChecker::problem($value, ExamSettings::maxBytes(), $types)) !== null) {
                     $fail($problem);
                 }
             }],

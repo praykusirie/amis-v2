@@ -36,7 +36,8 @@ class ReviewController extends Controller
                     'teacher' => $p->submitter?->name, 'copies' => $p->copies_required, 'needed_by' => $p->needed_by->toDateString(),
                 ]),
             'excuses' => ExaminationExcuseRequest::where('status', 'pending')->where('teacher_id', '!=', $user->id)
-                ->whereHas('window', fn (Builder $q) => $this->inScope($q, $user))
+                // A past year's approval would already be expired, so its request is not offered.
+                ->whereHas('window', fn (Builder $q) => $this->inScope($q, $user)->where('academic_year_id', ExamAccess::currentYearId()))
                 ->with(['window:id,title', 'teacher:id,name', 'schoolClass.yearGroup', 'subject:id,name'])->oldest('id')->limit(100)->get()
                 ->map(fn (ExaminationExcuseRequest $e) => [
                     'id' => $e->id, 'teacher' => $e->teacher?->name, 'window' => $e->window->title, 'class' => $e->schoolClass->display_name,
